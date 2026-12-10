@@ -21,7 +21,7 @@ add_executable(pickygit src/main.cpp)
 target_link_libraries(pickygit PRIVATE pickygit_core)
 
 enable_testing()
-file(GLOB unit_sources CONFIGURE_DEPENDS tests/unit/*.cpp)
+file(GLOB_RECURSE unit_sources CONFIGURE_DEPENDS tests/unit/*.cpp)
 add_executable(pickygit_unit ${unit_sources})
 set_source_files_properties(tests/unit/main.cpp PROPERTIES
   COMPILE_DEFINITIONS DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN)
