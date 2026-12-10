@@ -231,13 +231,15 @@ TEST_CASE("a type change is one commit, and its hunk ids differ") {
       parse_diff(std::string(link_to_file) + std::string(empty_to_link) + std::string(file_to_link))
           .value_or(std::vector<FileDiff>{});
   std::vector<std::string> ids;
+  std::vector<ChangedFile> changes;
   for (const FileDiff& file : files) {
+    changes.push_back(ChangedFile{.diff = file});
     for (const Hunk& hunk : file.hunks) {
       ids.push_back(file.new_path + ":" + std::to_string(hunk.old_start));
     }
   }
   CHECK(ids == std::vector<std::string>{"l.cpp:1", "l.cpp:0", "e.txt:0", "a.cpp:1", "a.cpp:0"});
-  CHECK(plan(files) == Plan{.commits = {{.files = {2}}, {.files = {1}}, {.files = {0}}},
-                            .hunk_commit = {2, 2, 1, 0, 0}});
+  CHECK(plan(changes) == Plan{.commits = {{.files = {2}}, {.files = {1}}, {.files = {0}}},
+                              .hunk_commit = {2, 2, 1, 0, 0}});
 }
 }
