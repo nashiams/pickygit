@@ -44,23 +44,25 @@ jobs:
       - uses: ./.github/actions/toolchain
       - run: cmake --workflow --preset check
   commits:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     env:
       CC: gcc-14
       CXX: g++-14
       PR_BASE: ${{ github.event.pull_request.base.sha }}
-      PR_HEAD: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: subjects, trailers and sizes
         run: |
+          base=${PR_BASE:-$(git merge-base origin/main HEAD)}
+          range=$base..$(git rev-parse HEAD)
+          shas=$(git rev-list --reverse "$range")
+          echo "RANGE=$range" >> "$GITHUB_ENV"
           status=0
-          for sha in $(git rev-list --reverse "$PR_BASE..$PR_HEAD"); do
+          for sha in $shas; do
             subject=$(git log -1 --format=%s "$sha")
             if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|build|ci|docs|style|refactor|test|chore|perf)(\((core|lang|git|check|app|tui|cli|nvim|ci|build|docs)\))?: [a-z0-9]' \
               || printf '%s\n' "$subject" | grep -q '[[:upper:]]' || [ "${#subject}" -gt 72 ]; then
@@ -81,7 +83,7 @@ jobs:
       - uses: ./.github/actions/toolchain
       - name: every commit passes the check
         run: |
-          for sha in $(git rev-list --reverse "$PR_BASE..$PR_HEAD"); do
+          for sha in $(git rev-list --reverse "$RANGE"); do
             git checkout --quiet "$sha"
             rm -rf build
             cmake --workflow --preset check || { echo "::error::$sha does not pass the check"; exit 1; }
