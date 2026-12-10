@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/diff/diff.hpp"
+#include "core/plan/plan.hpp"
 
 namespace pickygit {
 namespace {
@@ -223,5 +224,20 @@ TEST_CASE("a deleted file and a new file under its path stay two files") {
                                         .new_start = 1,
                                         .new_count = 1,
                                         .lines = {"+x"}}}}});
+}
+
+TEST_CASE("a type change is one commit, and its hunk ids differ") {
+  const std::vector<FileDiff> files =
+      parse_diff(std::string(link_to_file) + std::string(empty_to_link) + std::string(file_to_link))
+          .value_or(std::vector<FileDiff>{});
+  std::vector<std::string> ids;
+  for (const FileDiff& file : files) {
+    for (const Hunk& hunk : file.hunks) {
+      ids.push_back(file.new_path + ":" + std::to_string(hunk.old_start));
+    }
+  }
+  CHECK(ids == std::vector<std::string>{"l.cpp:1", "l.cpp:0", "e.txt:0", "a.cpp:1", "a.cpp:0"});
+  CHECK(plan(files) == Plan{.commits = {{.files = {2}}, {.files = {1}}, {.files = {0}}},
+                            .hunk_commit = {2, 2, 1, 0, 0}});
 }
 }
