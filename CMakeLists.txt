@@ -11,7 +11,7 @@ include(cmake/llvm.cmake)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
 
-file(GLOB core_sources CONFIGURE_DEPENDS src/core/*.cpp)
+file(GLOB_RECURSE core_sources CONFIGURE_DEPENDS src/core/*.cpp)
 configure_file(src/core/version.cpp.in version.cpp @ONLY)
 add_library(pickygit_core STATIC ${core_sources} ${CMAKE_CURRENT_BINARY_DIR}/version.cpp)
 target_include_directories(pickygit_core PUBLIC src/core/include)
