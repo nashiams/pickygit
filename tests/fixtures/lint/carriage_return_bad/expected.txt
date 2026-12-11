@@ -1,0 +1,5 @@
+src/core/include/core/w:1: comment: no comments, names and types carry the meaning
+src/core/include/core/w:1: preprocessor: no carriage return without a line feed after it
+src/core/include/core/x:1: preprocessor: no carriage return without a line feed after it
+tests/unit/v:1: preprocessor: no carriage return without a line feed after it
+tests/unit/y:1: preprocessor: no carriage return without a line feed after it

@@ -1,0 +1,5 @@
+src/core/include/core/x int a = 1@semicolon@@cr@#define X 1
+tests/unit/y int b = 2@semicolon@@cr@#pragma GCC poison z
+src/z.txt int d = 4@semicolon@@cr@
+src/core/include/core/w int e = 5@semicolon@@cr@#define Y /*
+tests/unit/v int f = 6@semicolon@@cr@#define Z R"(
