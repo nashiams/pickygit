@@ -1,5 +1,6 @@
 #include <tree_sitter/api.h>
 #include <tree_sitter/tree-sitter-cpp.h>
+#include <tree_sitter/tree-sitter-go.h>
 #include <tree_sitter/tree-sitter-python.h>
 #include <tree_sitter/tree-sitter-rust.h>
 #include <tree_sitter/tree-sitter-tsx.h>
@@ -133,6 +134,10 @@ std::optional<Code> code_of(std::string_view path, std::string_view text) {
   if (extension == ".py") {
     return Code{.language = Language::python,
                 .imports = lang_detail::python_imports(*tree_sitter_python(), text)};
+  }
+  if (extension == ".go") {
+    return Code{.language = Language::go,
+                .imports = lang_detail::go_imports(*tree_sitter_go(), text)};
   }
   return std::nullopt;
 }
