@@ -3,6 +3,8 @@
 /cmake/ @nashiams
 /CMakePresets.json @nashiams
 /vcpkg.json @nashiams
+/vcpkg-configuration.json @nashiams
+/ports/ @nashiams
 /tools/lint.cmake @nashiams
 /.github/ @nashiams
 /LICENSE @nashiams
