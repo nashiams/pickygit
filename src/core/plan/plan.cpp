@@ -12,6 +12,8 @@
 
 namespace pickygit {
 namespace plan_detail {
+bool added(const FileDiff& diff) { return diff.old_mode.empty() && !diff.new_mode.empty(); }
+
 bool deleted(const FileDiff& diff) { return diff.new_mode.empty() && !diff.old_mode.empty(); }
 
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other) {
