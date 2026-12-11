@@ -12,6 +12,8 @@
 
 namespace pickygit {
 namespace plan_detail {
+bool deleted(const FileDiff& diff) { return diff.new_mode.empty() && !diff.old_mode.empty(); }
+
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other) {
   const std::uint32_t from = std::max(group[one], group[other]);
   const std::uint32_t to = std::min(group[one], group[other]);

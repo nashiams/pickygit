@@ -1,0 +1,123 @@
+#include <doctest/doctest.h>
+
+#include <vector>
+
+#include "changes.hpp"
+#include "core/imports/imports.hpp"
+#include "core/plan/plan.hpp"
+
+namespace pickygit {
+TEST_CASE("b comes before a when a imports b") {
+  const std::vector<ChangedFile> files{Change("a.cpp").uses({"b.cpp"}).hunk(1, 3),
+                                       Change("b.cpp").hunk(1, 3)};
+  CHECK(plan(files) == Plan{.commits = {{.files = {1}}, {.files = {0}}}, .hunk_commit = {1, 0}});
+  CHECK(shown({Change("b.cpp"), Change("a.cpp").uses({"b.cpp"})}) == Shown{"b.cpp", "a.cpp"});
+  CHECK(shown({Change("l.cpp").uses({"m.cpp"}).old_mode("120000"), Change("m.cpp")}) ==
+        Shown{"m.cpp", "l.cpp"});
+}
+
+TEST_CASE("a chain of three goes from the last import to the first importer") {
+  CHECK(shown({Change("a.cpp").uses({"b.cpp"}), Change("b.cpp").uses({"c.cpp"}),
+               Change("c.cpp")}) == Shown{"c.cpp", "b.cpp", "a.cpp"});
+  CHECK(shown({Change("c.cpp"), Change("a.cpp").uses({"b.cpp"}),
+               Change("b.cpp").uses({"c.cpp"})}) == Shown{"c.cpp", "b.cpp", "a.cpp"});
+  CHECK(shown({Change("a.cpp").uses({"c.cpp"}), Change("e.cpp"), Change("c.cpp").uses({"d.cpp"}),
+               Change("d.cpp")}) == Shown{"d.cpp", "c.cpp", "a.cpp", "e.cpp"});
+}
+
+TEST_CASE("two files that import each other become one commit, placed by its first path") {
+  CHECK(shown({Change("m.cpp"), Change("z.cpp").uses({"b.cpp"}),
+               Change("b.cpp").uses({"z.cpp"})}) == Shown{"b.cpp z.cpp", "m.cpp"});
+  CHECK(shown({Change("b.cpp").uses({"z.cpp"}), Change("z.cpp").uses({"b.cpp"}),
+               Change("m.cpp")}) == Shown{"b.cpp z.cpp", "m.cpp"});
+}
+
+TEST_CASE("a three-file cycle is one commit, and the files around it keep their order") {
+  const std::vector<ChangedFile> files{Change("a.cpp").uses({"m3.cpp"}),
+                                       Change("m1.cpp").uses({"m2.cpp"}),
+                                       Change("z.cpp"),
+                                       Change("m2.cpp").uses({"m3.cpp", "z.cpp"}),
+                                       Change("m3.cpp").uses({"m1.cpp"}),
+                                       Change("b.cpp").uses({"a.cpp"})};
+  CHECK(shown(files) == Shown{"z.cpp", "m1.cpp m2.cpp m3.cpp", "a.cpp", "b.cpp"});
+  CHECK(shown({Change("p.cpp").uses({"q.cpp"}), Change("q.cpp").uses({"r.cpp"}),
+               Change("r.cpp").uses({"p.cpp"}), Change("s.cpp").uses({"r.cpp"}),
+               Change("r2.cpp").uses({"s.cpp"})}) == Shown{"p.cpp q.cpp r.cpp", "s.cpp", "r2.cpp"});
+}
+
+TEST_CASE("a cycle waits for every file that any of its files imports") {
+  CHECK(shown({Change("a/0.json").code(false), Change("a/p.cpp").uses({"a/q.cpp"}),
+               Change("a/q.cpp").uses({"a/p.cpp", "z/z.cpp"}), Change("z/z.cpp")}) ==
+        Shown{"a/0.json", "z/z.cpp", "a/p.cpp a/q.cpp"});
+  CHECK(shown({Change("a/0.json").code(false), Change("a/q.cpp").uses({"a/p.cpp"}),
+               Change("a/p.cpp").uses({"a/q.cpp", "z/z.cpp"}), Change("z/z.cpp")}) ==
+        Shown{"a/0.json", "z/z.cpp", "a/p.cpp a/q.cpp"});
+}
+
+TEST_CASE("the same input gives the same order, whatever order it comes in") {
+  const std::vector<ChangedFile> files{Change("src/a.cpp").uses({"src/c.cpp"}), Change("src/e.cpp"),
+                                       Change("src/c.cpp").uses({"src/d.cpp"}),
+                                       Change("src/d.cpp").uses({"src/c.cpp"})};
+  const Shown expected{"src/c.cpp src/d.cpp", "src/a.cpp", "src/e.cpp"};
+  CHECK(shown(files) == expected);
+  CHECK(shown({files[3], files[1], files[0], files[2]}) == expected);
+  CHECK(shown({files[2], files[0], files[3], files[1]}) == expected);
+  CHECK(plan(files) == plan(files));
+}
+
+TEST_CASE("code that imports a migration lands after every migration, in base-name order") {
+  CHECK(shown({Change("db/migrations/2_b.sql").code(false),
+               Change("app/use.cpp").uses({"db/migrations/1_a.sql"}),
+               Change("app/main.cpp").uses({"app/use.cpp"}),
+               Change("api/migrations/3_c.sql").code(false),
+               Change("db/migrations/1_a.sql").code(false), Change("app/zz.cpp")}) ==
+        Shown{"app/zz.cpp", "db/migrations/1_a.sql", "db/migrations/2_b.sql",
+              "api/migrations/3_c.sql", "app/use.cpp", "app/main.cpp"});
+  CHECK(shown({Change("migrations/1.sql").code(false), Change("b.cpp"),
+               Change("a.cpp").uses({"migrations/1.sql", "b.cpp"}),
+               Change("migrations/2.sql").code(false)}) ==
+        Shown{"b.cpp", "migrations/1.sql", "migrations/2.sql", "a.cpp"});
+}
+
+TEST_CASE("code that imports code after the migrations is ordered among the commits there") {
+  CHECK(shown({Change("z.py").uses({"a.py"}), Change("m.py").uses({"db/migrations/1.py"}),
+               Change("a.py").uses({"db/migrations/1.py"}), Change("db/migrations/1.py")}) ==
+        Shown{"db/migrations/1.py", "a.py", "m.py", "z.py"});
+}
+
+TEST_CASE("code that imports config or an asset keeps its place among the other code") {
+  CHECK(shown({Change("c.json").code(false), Change("a.cpp").uses({"c.json"}), Change("b.cpp")}) ==
+        Shown{"c.json", "a.cpp", "b.cpp"});
+  CHECK(shown({Change("c.json").code(false), Change("z.cpp").uses({"c.json"}), Change("b.cpp")}) ==
+        Shown{"c.json", "b.cpp", "z.cpp"});
+  CHECK(shown({Change("i.png").code(false).binary(true), Change("a.cpp").uses({"i.png"}),
+               Change("b.cpp")}) == Shown{"mechanical: i.png", "a.cpp", "b.cpp"});
+}
+
+TEST_CASE("imports between migrations, or from config, leave rule 2's ends as they are") {
+  CHECK(shown({Change("migrations/1_a.py").uses({"migrations/2_b.py"}), Change("migrations/2_b.py"),
+               Change("app.py")}) == Shown{"app.py", "migrations/1_a.py", "migrations/2_b.py"});
+  CHECK(shown({Change("z.json").code(false).uses({"a.cpp"}), Change("a.cpp"),
+               Change("y.json").code(false)}) == Shown{"y.json", "z.json", "a.cpp"});
+  CHECK(shown({Change("migrations/1_a.py").uses({"app.py"}), Change("app.py").uses({"lib.py"}),
+               Change("lib.py")}) == Shown{"lib.py", "app.py", "migrations/1_a.py"});
+}
+
+TEST_CASE("a commit merged with a migration keeps base-name order, whatever its code imports") {
+  CHECK(shown({Change("c.py").uses({"db/migrations/1.py", "a/l.py"}),
+               Change("db/migrations/1.py").uses({"c.py"}),
+               Change("a/l.py").uses({"db/migrations/2.py"}), Change("db/migrations/2.py")}) ==
+        Shown{"db/migrations/1.py c.py", "db/migrations/2.py", "a/l.py"});
+}
+
+TEST_CASE("an import finds a renamed file by its new path, and never a deleted file") {
+  const ChangedFile gone = Change("c/util.hpp").new_mode("");
+  ChangedFile user = Change("b.cpp");
+  user.imports.push_back({Candidate{.suffix = true, .text = "util.hpp"}});
+  CHECK(shown({Change("a/util.hpp"), user, gone}) == Shown{"a/util.hpp", "b.cpp", "c/util.hpp"});
+  CHECK(shown({gone, user, Change("a/util.hpp")}) == Shown{"a/util.hpp", "b.cpp", "c/util.hpp"});
+  const ChangedFile moved = Change("d/pure.hpp").from("a/pure.hpp").old_mode("").new_mode("");
+  CHECK(shown({Change("b.cpp").uses({"d/pure.hpp"}), moved}) == Shown{"d/pure.hpp", "b.cpp"});
+  CHECK(shown({Change("b.cpp").uses({"a/pure.hpp"}), moved}) == Shown{"b.cpp", "d/pure.hpp"});
+}
+}

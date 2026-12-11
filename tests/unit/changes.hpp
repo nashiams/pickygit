@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/diff/diff.hpp"
+#include "core/imports/imports.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
@@ -48,6 +49,13 @@ class Change {
 
   Change& hunk(std::uint32_t old_start, std::uint32_t new_start) {
     file_.diff.hunks.push_back(Hunk{.old_start = old_start, .new_start = new_start});
+    return *this;
+  }
+
+  Change& uses(const std::vector<std::string>& paths) {
+    for (const std::string& path : paths) {
+      file_.imports.push_back({Candidate{.suffix = false, .text = path}});
+    }
     return *this;
   }
 
