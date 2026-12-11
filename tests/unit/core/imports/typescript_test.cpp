@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -14,61 +15,69 @@ Paths found(const Paths& changed, const std::string& importer, const std::string
   return matched(Language::typescript, changed, importer, specifier);
 }
 
-std::vector<Import> all(bool suffix, const Paths& texts) {
+std::vector<Import> all(Match match, const Paths& texts) {
   Import import;
   for (const std::string& text : texts) {
-    import.push_back(Candidate{.suffix = suffix, .text = text});
+    import.push_back(Candidate{.match = match, .text = text});
   }
   return {import};
 }
+
+void check_order(const std::string& importer, const std::string& specifier, const Paths& order) {
+  for (std::size_t at = 0; at < order.size(); ++at) {
+    CAPTURE(at);
+    CHECK(found(Paths(order.begin() + static_cast<std::ptrdiff_t>(at), order.end()), importer,
+                specifier) == Paths{order[at]});
+  }
+}
 }
 
-TEST_CASE("a relative specifier gives full paths: as written, each extension, then index") {
-  CHECK(candidates(Language::typescript, "a/b/m.ts", "./x") ==
-        all(false, {"a/b/x", "a/b/x.ts", "a/b/x.tsx", "a/b/x.mts", "a/b/x.cts", "a/b/x.js",
-                    "a/b/x.jsx", "a/b/x.mjs", "a/b/x.cjs", "a/b/x/index.ts", "a/b/x/index.tsx",
-                    "a/b/x/index.mts", "a/b/x/index.cts", "a/b/x/index.js", "a/b/x/index.jsx",
-                    "a/b/x/index.mjs", "a/b/x/index.cjs"}));
+TEST_CASE("a relative specifier tries full paths: as written, each extension, then index") {
+  check_order("a/b/m.ts", "./x",
+              {"a/b/x", "a/b/x.ts", "a/b/x.tsx", "a/b/x.mts", "a/b/x.cts", "a/b/x.js", "a/b/x.jsx",
+               "a/b/x.mjs", "a/b/x.cjs", "a/b/x/index.ts", "a/b/x/index.tsx", "a/b/x/index.mts",
+               "a/b/x/index.cts", "a/b/x/index.js", "a/b/x/index.jsx", "a/b/x/index.mjs",
+               "a/b/x/index.cjs"});
 }
 
 TEST_CASE("a bare specifier gives the same candidates as suffixes") {
-  CHECK(candidates(Language::typescript, "a/b/m.ts", "pkg/z") ==
-        all(true, {"pkg/z", "pkg/z.ts", "pkg/z.tsx", "pkg/z.mts", "pkg/z.cts", "pkg/z.js",
-                   "pkg/z.jsx", "pkg/z.mjs", "pkg/z.cjs", "pkg/z/index.ts", "pkg/z/index.tsx",
-                   "pkg/z/index.mts", "pkg/z/index.cts", "pkg/z/index.js", "pkg/z/index.jsx",
-                   "pkg/z/index.mjs", "pkg/z/index.cjs"}));
+  CHECK(
+      candidates(Language::typescript, "a/b/m.ts", "pkg/z") ==
+      all(Match::suffix, {"pkg/z", "pkg/z.ts", "pkg/z.tsx", "pkg/z.mts", "pkg/z.cts", "pkg/z.js",
+                          "pkg/z.jsx", "pkg/z.mjs", "pkg/z.cjs", "pkg/z/index.ts",
+                          "pkg/z/index.tsx", "pkg/z/index.mts", "pkg/z/index.cts", "pkg/z/index.js",
+                          "pkg/z/index.jsx", "pkg/z/index.mjs", "pkg/z/index.cjs"}));
   CHECK(found({"src/pkg/z.ts", "pkg/zz.ts", "xpkg/z.ts"}, "a/b/x.ts", "pkg/z") ==
         Paths{"src/pkg/z.ts"});
 }
 
 TEST_CASE("a javascript extension is swapped for typescript's right after the path as written") {
-  CHECK(
-      candidates(Language::typescript, "a/m.ts", "./x.js") ==
-      all(false, {"a/x.js", "a/x.ts", "a/x.tsx", "a/x.js.ts", "a/x.js.tsx", "a/x.js.mts",
-                  "a/x.js.cts", "a/x.js.js", "a/x.js.jsx", "a/x.js.mjs", "a/x.js.cjs",
-                  "a/x.js/index.ts", "a/x.js/index.tsx", "a/x.js/index.mts", "a/x.js/index.cts",
-                  "a/x.js/index.js", "a/x.js/index.jsx", "a/x.js/index.mjs", "a/x.js/index.cjs"}));
+  check_order("a/m.ts", "./x.js",
+              {"a/x.js", "a/x.ts", "a/x.tsx", "a/x.js.ts", "a/x.js.tsx", "a/x.js.mts", "a/x.js.cts",
+               "a/x.js.js", "a/x.js.jsx", "a/x.js.mjs", "a/x.js.cjs", "a/x.js/index.ts",
+               "a/x.js/index.tsx", "a/x.js/index.mts", "a/x.js/index.cts", "a/x.js/index.js",
+               "a/x.js/index.jsx", "a/x.js/index.mjs", "a/x.js/index.cjs"});
   CHECK(candidates(Language::typescript, "a/m.ts", "pkg/x.mjs") ==
-        all(true, {"pkg/x.mjs", "pkg/x.mts", "pkg/x.mjs.ts", "pkg/x.mjs.tsx", "pkg/x.mjs.mts",
-                   "pkg/x.mjs.cts", "pkg/x.mjs.js", "pkg/x.mjs.jsx", "pkg/x.mjs.mjs",
-                   "pkg/x.mjs.cjs", "pkg/x.mjs/index.ts", "pkg/x.mjs/index.tsx",
-                   "pkg/x.mjs/index.mts", "pkg/x.mjs/index.cts", "pkg/x.mjs/index.js",
-                   "pkg/x.mjs/index.jsx", "pkg/x.mjs/index.mjs", "pkg/x.mjs/index.cjs"}));
+        all(Match::suffix,
+            {"pkg/x.mjs", "pkg/x.mts", "pkg/x.mjs.ts", "pkg/x.mjs.tsx", "pkg/x.mjs.mts",
+             "pkg/x.mjs.cts", "pkg/x.mjs.js", "pkg/x.mjs.jsx", "pkg/x.mjs.mjs", "pkg/x.mjs.cjs",
+             "pkg/x.mjs/index.ts", "pkg/x.mjs/index.tsx", "pkg/x.mjs/index.mts",
+             "pkg/x.mjs/index.cts", "pkg/x.mjs/index.js", "pkg/x.mjs/index.jsx",
+             "pkg/x.mjs/index.mjs", "pkg/x.mjs/index.cjs"}));
 }
 
 TEST_CASE("jsx, mjs and cjs each swap only for their own typescript extension") {
-  CHECK(
-      candidates(Language::typescript, "a/m.ts", "./x.jsx") ==
-      all(false, {"a/x.jsx", "a/x.tsx", "a/x.jsx.ts", "a/x.jsx.tsx", "a/x.jsx.mts", "a/x.jsx.cts",
-                  "a/x.jsx.js", "a/x.jsx.jsx", "a/x.jsx.mjs", "a/x.jsx.cjs", "a/x.jsx/index.ts",
-                  "a/x.jsx/index.tsx", "a/x.jsx/index.mts", "a/x.jsx/index.cts", "a/x.jsx/index.js",
-                  "a/x.jsx/index.jsx", "a/x.jsx/index.mjs", "a/x.jsx/index.cjs"}));
-  CHECK(
-      candidates(Language::typescript, "a/m.ts", "./x.cjs") ==
-      all(false, {"a/x.cjs", "a/x.cts", "a/x.cjs.ts", "a/x.cjs.tsx", "a/x.cjs.mts", "a/x.cjs.cts",
-                  "a/x.cjs.js", "a/x.cjs.jsx", "a/x.cjs.mjs", "a/x.cjs.cjs", "a/x.cjs/index.ts",
-                  "a/x.cjs/index.tsx", "a/x.cjs/index.mts", "a/x.cjs/index.cts", "a/x.cjs/index.js",
-                  "a/x.cjs/index.jsx", "a/x.cjs/index.mjs", "a/x.cjs/index.cjs"}));
+  check_order("a/m.ts", "./x.jsx",
+              {"a/x.jsx", "a/x.tsx", "a/x.jsx.ts", "a/x.jsx.tsx", "a/x.jsx.mts", "a/x.jsx.cts",
+               "a/x.jsx.js", "a/x.jsx.jsx", "a/x.jsx.mjs", "a/x.jsx.cjs", "a/x.jsx/index.ts",
+               "a/x.jsx/index.tsx", "a/x.jsx/index.mts", "a/x.jsx/index.cts", "a/x.jsx/index.js",
+               "a/x.jsx/index.jsx", "a/x.jsx/index.mjs", "a/x.jsx/index.cjs"});
+  check_order("a/m.ts", "./x.cjs",
+              {"a/x.cjs", "a/x.cts", "a/x.cjs.ts", "a/x.cjs.tsx", "a/x.cjs.mts", "a/x.cjs.cts",
+               "a/x.cjs.js", "a/x.cjs.jsx", "a/x.cjs.mjs", "a/x.cjs.cjs", "a/x.cjs/index.ts",
+               "a/x.cjs/index.tsx", "a/x.cjs/index.mts", "a/x.cjs/index.cts", "a/x.cjs/index.js",
+               "a/x.cjs/index.jsx", "a/x.cjs/index.mjs", "a/x.cjs/index.cjs"});
+  check_order("a/m.ts", "./x.mjs", {"a/x.mjs", "a/x.mts", "a/x.mjs.ts"});
 }
 
 TEST_CASE("./x.js from a/m.ts finds a/x.ts") {
