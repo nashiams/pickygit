@@ -1,0 +1,32 @@
+--- a/common/scanner.h
++++ b/common/scanner.h
+@@ -113,2 +113,29 @@
+ 
++    while (iswspace(lexer->lookahead)) {
++        skip(lexer);
++    }
++    if (lexer->lookahead == '/') {
++        skip(lexer);
++        if (lexer->lookahead != '*') {
++            return false;
++        }
++        skip(lexer);
++        while (lexer->lookahead != 0) {
++            if (lexer->lookahead == '*') {
++                skip(lexer);
++                if (lexer->lookahead == '/') {
++                    skip(lexer);
++                    break;
++                }
++            } else {
++                skip(lexer);
++            }
++        }
++        while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\r') {
++            skip(lexer);
++        }
++        if (lexer->lookahead == '\n') {
++            return false;
++        }
++    }
+     if (!scan_whitespace_and_comments(lexer, scanned_comment)) {
