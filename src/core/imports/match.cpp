@@ -60,6 +60,9 @@ Import candidates(Language language, std::string_view importer, std::string_view
     case Language::rust:
       found = imports_detail::rust_candidates(importer, text);
       break;
+    case Language::python:
+      found = imports_detail::python_candidates(importer, text);
+      break;
   }
   return found;
 }

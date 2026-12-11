@@ -1,5 +1,6 @@
 #include <tree_sitter/api.h>
 #include <tree_sitter/tree-sitter-cpp.h>
+#include <tree_sitter/tree-sitter-python.h>
 #include <tree_sitter/tree-sitter-rust.h>
 #include <tree_sitter/tree-sitter-tsx.h>
 #include <tree_sitter/tree-sitter-typescript.h>
@@ -108,6 +109,7 @@ constexpr auto tsx_extensions =
 constexpr auto cpp_extensions =
     std::to_array<std::string_view>({".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"});
 constexpr auto rust_extensions = std::to_array<std::string_view>({".rs"});
+constexpr auto python_extensions = std::to_array<std::string_view>({".py"});
 
 bool ends_with_any(std::string_view path, std::span<const std::string_view> extensions) {
   return std::ranges::any_of(
@@ -131,6 +133,10 @@ std::optional<Code> code_of(std::string_view path, std::string_view text) {
   if (ends_with_any(path, rust_extensions)) {
     return Code{.language = Language::rust,
                 .imports = lang_detail::rust_imports(*tree_sitter_rust(), text)};
+  }
+  if (ends_with_any(path, python_extensions)) {
+    return Code{.language = Language::python,
+                .imports = lang_detail::python_imports(*tree_sitter_python(), text)};
   }
   return std::nullopt;
 }
