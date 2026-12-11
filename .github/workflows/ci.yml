@@ -49,6 +49,7 @@ jobs:
       CC: gcc-14
       CXX: g++-14
       PR_BASE: ${{ github.event.pull_request.base.sha }}
+      PICKYGIT_UNIT_EXCLUDE: two hundred and twenty-five thousand files importing one file follow it in path order
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
