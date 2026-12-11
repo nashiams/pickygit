@@ -13,10 +13,6 @@
 
 namespace pickygit::plan_detail {
 namespace {
-std::string folder_of(std::string_view path) {
-  return std::string(path.substr(0, path.rfind('/') + 1));
-}
-
 std::vector<bool> join_asset_folders(std::span<const ChangedFile> files,
                                      std::span<std::uint32_t> group) {
   std::map<std::string, std::uint32_t> asset_folders;
@@ -78,6 +74,10 @@ std::vector<std::uint32_t> ordered(std::span<const Key> keys) {
 }
 }
 
+std::string folder_of(std::string_view path) {
+  return std::string(path.substr(0, path.rfind('/') + 1));
+}
+
 Place place_of(const ChangedFile& file) {
   if (("/" + file.diff.new_path).find("/migrations/") != std::string::npos) {
     return Place::last;
@@ -96,7 +96,8 @@ std::vector<Commit> place_commits(std::span<const ChangedFile> files) {
   order_detail::merge_cycles(next, group);
   std::vector<std::uint32_t> order = ordered(keys_of(files));
   const std::vector<std::uint32_t> rank =
-      order_detail::ranks(files, next, group, group_places(files, group), order);
+      order_detail::ranks(files, next, group, group_places(files, group), order,
+                          order_detail::ties_of(files, group, next));
   std::ranges::stable_sort(order, {}, [&rank](std::uint32_t at) { return rank[at]; });
   std::vector<Commit> commits = commits_in(order, rank);
   for (Commit& commit : commits) {
