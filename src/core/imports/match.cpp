@@ -46,6 +46,14 @@ std::vector<std::span<const PathKey>> matches_of(const PathIndex& index,
       found = imports_detail::module_matches(
           {.names = index.names, .keys = index.tails, .depth = 0}, candidate.text);
       break;
+    case Match::package: {
+      const std::string folder = candidate.text + "/";
+      for (const std::string_view tail : tails(folder)) {
+        found.push_back(imports_detail::whole(imports_detail::narrowed(
+            {.names = index.names, .keys = index.folders, .depth = 0}, tail)));
+      }
+      break;
+    }
   }
   return found;
 }
@@ -77,11 +85,15 @@ PathIndex index_paths(std::span<const std::string> paths) {
       index.tails.push_back(
           PathKey{.path = at, .from = path.size() - tail.size(), .size = tail.size()});
     }
+    if (path.ends_with(".go") && path.contains('/')) {
+      index.folders.push_back(PathKey{.path = at, .from = 0, .size = path.rfind('/') + 1});
+    }
     ++at;
   }
   const auto text = [&index](const PathKey& key) { return text_of(index.names, key); };
   std::ranges::sort(index.paths, {}, text);
   std::ranges::sort(index.tails, {}, text);
+  std::ranges::sort(index.folders, {}, text);
   return index;
 }
 
@@ -124,6 +136,9 @@ std::vector<Import> candidates(Language language, std::string_view importer,
       break;
     case Language::python:
       found = imports_detail::python_candidates(importer, text);
+      break;
+    case Language::go:
+      found = imports_detail::go_candidates(text);
       break;
   }
   return found;
