@@ -47,8 +47,10 @@ class Change {
     return *this;
   }
 
-  Change& hunk(std::uint32_t old_start, std::uint32_t new_start) {
-    file_.diff.hunks.push_back(Hunk{.old_start = old_start, .new_start = new_start});
+  Change& hunk(std::uint32_t old_start, std::uint32_t new_start,
+               const std::vector<std::string>& lines = {}) {
+    file_.diff.hunks.push_back(
+        Hunk{.old_start = old_start, .new_start = new_start, .lines = lines});
     return *this;
   }
 
@@ -63,6 +65,11 @@ class Change {
     for (const std::string& path : paths) {
       file_.old_imports.push_back({Candidate{.suffix = false, .text = path}});
     }
+    return *this;
+  }
+
+  Change& bytes(std::uint64_t count) {
+    file_.new_bytes = count;
     return *this;
   }
 
