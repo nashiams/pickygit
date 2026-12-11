@@ -249,4 +249,13 @@ TEST_CASE("a pure rename is an edit, never a deletion") {
                    .uses({"a.ts"}),
                Change("a.ts")}) == Shown{"cfg/x.json", "a.ts"});
 }
+
+TEST_CASE("files deleted together after one old import matched them go after its file") {
+  ChangedFile user = Change("m.py");
+  user.old_imports.push_back({Candidate{.suffix = true, .text = "u.py"}});
+  CHECK(shown({user, Change("a/u.py").new_mode(""), Change("b/u.py"), Change("y/u.py"),
+               Change("z/u.py").new_mode(""), Change("c1.py").tails({"u.py"}),
+               Change("c2.py").tails({"u.py"}), Change("c3.py").tails({"u.py"})}) ==
+        Shown{"b/u.py", "y/u.py", "m.py", "c1.py", "c2.py", "c3.py", "a/u.py", "z/u.py"});
+}
 }

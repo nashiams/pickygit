@@ -59,6 +59,15 @@ class Change {
     return *this;
   }
 
+  Change& tails(const std::vector<std::string>& suffixes) {
+    Import import;
+    for (const std::string& suffix : suffixes) {
+      import.push_back(Candidate{.suffix = true, .text = suffix});
+    }
+    file_.imports.push_back(import);
+    return *this;
+  }
+
   Change& used(const std::vector<std::string>& paths) {
     for (const std::string& path : paths) {
       file_.old_imports.push_back({Candidate{.suffix = false, .text = path}});

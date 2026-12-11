@@ -42,7 +42,7 @@ void flatten(std::span<std::uint32_t> group) {
   }
 }
 
-std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files) {
+std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files, std::size_t nodes) {
   std::multimap<std::string, std::uint32_t> paths;
   std::uint32_t at = 0;
   for (const ChangedFile& file : files) {
@@ -50,7 +50,7 @@ std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files) {
     paths.emplace(file.diff.new_path, at);
     ++at;
   }
-  std::vector<std::uint32_t> group(files.size());
+  std::vector<std::uint32_t> group(nodes);
   std::iota(group.begin(), group.end(), std::uint32_t{});
   for (const auto& [path, owner] : paths) {
     for (const auto& inside :

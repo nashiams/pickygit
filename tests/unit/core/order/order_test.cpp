@@ -165,4 +165,45 @@ TEST_CASE("a chain of thirty thousand imports goes from its last import" * docte
   std::ranges::reverse(chain);
   CHECK(shown(files) == chain);
 }
+
+TEST_CASE("an import whose candidate matches several files waits for each of them") {
+  CHECK(shown({Change("a/u.py"), Change("m.py").tails({"u.py"}), Change("z/u.py")}) ==
+        Shown{"a/u.py", "z/u.py", "m.py"});
+}
+
+TEST_CASE("the first candidate that matches wins, though a later one matches more files") {
+  CHECK(shown({Change("m.py").tails({"none.py", "x/u.py", "u.py"}), Change("x/u.py"),
+               Change("a/u.py")}) == Shown{"x/u.py", "a/u.py", "m.py"});
+}
+
+TEST_CASE("imports that match different files each wait for their own") {
+  CHECK(shown({Change("x/u.py"), Change("y/u.py"), Change("a/v.py"), Change("b/v.py"),
+               Change("m1.py").tails({"u.py"}), Change("m2.py").tails({"v.py"}),
+               Change("m3.py").tails({"v.py"})}) ==
+        Shown{"a/v.py", "b/v.py", "x/u.py", "y/u.py", "m1.py", "m2.py", "m3.py"});
+}
+
+TEST_CASE("a file whose import matches its own path depends on the other files it matches") {
+  CHECK(shown({Change("a/u.py").tails({"u.py"}), Change("b/u.py").tails({"u.py"}),
+               Change("c.py")}) == Shown{"a/u.py b/u.py", "c.py"});
+  CHECK(shown({Change("a/u.py").tails({"u.py"}), Change("b/u.py"), Change("c.py")}) ==
+        Shown{"b/u.py", "a/u.py", "c.py"});
+}
+
+TEST_CASE("ten thousand imports that match ten thousand same-named files follow them all" *
+          doctest::timeout(120)) {
+  Shown names;
+  Shown importers;
+  std::vector<ChangedFile> files;
+  for (const std::uint32_t at : std::views::iota(std::uint32_t{100000}, std::uint32_t{110000})) {
+    const std::string folder = "pkg" + std::to_string(at) + "/";
+    names.push_back(folder + "utils.py");
+    importers.push_back(folder + "mod.py");
+    files.push_back(Change(names.back()));
+    files.push_back(Change(importers.back()).tails({"utils.py", "utils/__init__.py"}));
+  }
+  names.push_back(importers.back());
+  names.insert(names.end(), importers.begin(), importers.end() - 1);
+  CHECK(shown(files) == names);
+}
 }
