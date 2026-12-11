@@ -91,4 +91,16 @@ inline Shown shown(const std::vector<ChangedFile>& files) {
   }
   return commits;
 }
+
+inline std::vector<std::string> matched(Language language, std::vector<std::string> changed,
+                                        const std::string& importer, const std::string& text) {
+  changed.push_back(importer);
+  const std::vector<Import> imports{candidates(language, importer, text)};
+  std::vector<std::string> names;
+  for (const std::uint32_t at :
+       imported(index_paths(changed), static_cast<std::uint32_t>(changed.size() - 1), imports)) {
+    names.push_back(changed[at]);
+  }
+  return names;
+}
 }
