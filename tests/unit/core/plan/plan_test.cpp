@@ -8,7 +8,7 @@
 namespace pickygit {
 TEST_CASE("no changed file gives no commit") { CHECK(plan({}) == Plan{}); }
 
-TEST_CASE("each changed file is one commit, in byte order of its path") {
+TEST_CASE("each changed file is one commit, in byte order of its path within a folder") {
   const std::vector<ChangedFile> files{
       Change("a/z.cpp").hunk(10, 10), Change("\xC3\xA9.cpp").hunk(10, 10),
       Change("a.cpp").hunk(10, 10),   Change("B.cpp").hunk(10, 10),
@@ -16,10 +16,10 @@ TEST_CASE("each changed file is one commit, in byte order of its path") {
   CHECK(plan(files) == Plan{.commits = {{.files = {3}},
                                         {.files = {4}},
                                         {.files = {2}},
-                                        {.files = {0}},
                                         {.files = {5}},
-                                        {.files = {1}}},
-                            .hunk_commit = {3, 5, 2, 0, 1, 4}});
+                                        {.files = {1}},
+                                        {.files = {0}}},
+                            .hunk_commit = {5, 4, 2, 0, 1, 3}});
 }
 
 TEST_CASE("every hunk sits in exactly one commit, with the other hunks of its file") {
@@ -55,7 +55,7 @@ TEST_CASE("a file that becomes a folder, or a folder that becomes a file, is one
 TEST_CASE("a renamed file joins the files under its old or its new path") {
   CHECK(shown({Change("r/x").old_mode(""), Change("t").from("u").old_mode("").new_mode(""),
                Change("m"), Change("s").from("r").old_mode("").new_mode(""),
-               Change("t/old").new_mode("")}) == Shown{"m", "r/x s", "t t/old"});
+               Change("t/old").new_mode("")}) == Shown{"m", "t t/old", "r/x s"});
 }
 
 TEST_CASE("the same input gives the same plan") {

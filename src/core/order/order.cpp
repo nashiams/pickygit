@@ -1,5 +1,10 @@
 #include <algorithm>
+#include <compare>
+#include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <map>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -15,15 +20,85 @@ using plan_detail::indexes;
 using plan_detail::Place;
 
 namespace {
-std::vector<std::set<std::uint32_t>> needs_of(std::span<const ChangedFile> files, const Graph& next,
-                                              std::span<const std::uint32_t> group,
-                                              std::span<const Place> own) {
+struct Key {
+  Place place;
+  std::optional<Tie> tie;
+  std::uint32_t position;
+  auto operator<=>(const Key&) const = default;
+};
+
+struct Ready {
+  std::set<Key> all{};
+  std::map<std::pair<std::string, Place>, std::set<Key>> in_folder{};
+};
+
+struct Queue {
+  const Ties& ties;
+  std::span<const Place> own;
+  std::vector<Place> place;
+  std::vector<std::uint32_t> position;
+  std::ptrdiff_t unplaced;
+  Ready ready;
+};
+
+void add(Ready& ready, const Key& key, const std::string& folder) {
+  ready.all.insert(key);
+  ready.in_folder[{folder, key.place}].insert(key);
+}
+
+void remove(Ready& ready, const Key& key, const std::string& folder) {
+  ready.all.erase(key);
+  std::set<Key>& near = ready.in_folder[{folder, key.place}];
+  near.erase(key);
+  if (near.empty()) {
+    ready.in_folder.erase({folder, key.place});
+  }
+}
+
+Key best_of(const Ready& ready, const std::string& previous) {
+  const Key first = *ready.all.begin();
+  if (first.tie && ready.in_folder.contains({previous, first.place})) {
+    return *ready.in_folder.at({previous, first.place}).begin();
+  }
+  return first;
+}
+
+void enter(Queue& queue, std::uint32_t node) {
+  const bool held = queue.own[node] == Place::last && queue.unplaced > 0;
+  add(queue.ready,
+      Key{.place = queue.place[node],
+          .tie = held ? std::optional<Tie>{} : tie_of(queue.ties, node),
+          .position = queue.position[node]},
+      queue.ties.folder[node]);
+}
+
+void release(Queue& queue, std::span<const std::uint32_t> left) {
+  std::vector<Key> held;
+  std::ranges::copy_if(queue.ready.all, std::back_inserter(held),
+                       [](const Key& key) { return !key.tie; });
+  for (Key key : held) {
+    const std::string& folder = queue.ties.folder[left[key.position]];
+    remove(queue.ready, key, folder);
+    key.tie = tie_of(queue.ties, left[key.position]);
+    add(queue.ready, key, folder);
+  }
+}
+
+std::vector<bool> migrations_of(std::span<const ChangedFile> files,
+                                std::span<const std::uint32_t> group) {
   std::vector<bool> migrates(group.size());
   for (const std::uint32_t at : indexes(group.size())) {
     if (plan_detail::place_of(files[at]) == Place::last && !plan_detail::deleted(files[at].diff)) {
       migrates[group[at]] = true;
     }
   }
+  return migrates;
+}
+
+std::vector<std::set<std::uint32_t>> needs_of(std::span<const ChangedFile> files, const Graph& next,
+                                              std::span<const std::uint32_t> group,
+                                              std::span<const Place> own,
+                                              const std::vector<bool>& migrates) {
   std::vector<std::set<std::uint32_t>> needs(group.size());
   for (const std::uint32_t from : indexes(group.size())) {
     const bool counts = own[from] == Place::middle ||
@@ -82,8 +157,9 @@ void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
 
 std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph& next,
                                  std::span<const std::uint32_t> group, std::span<const Place> own,
-                                 std::span<const std::uint32_t> placed) {
-  const std::vector<std::set<std::uint32_t>> needs = needs_of(files, next, group, own);
+                                 std::span<const std::uint32_t> placed, const Ties& ties) {
+  const std::vector<bool> migrates = migrations_of(files, group);
+  const std::vector<std::set<std::uint32_t>> needs = needs_of(files, next, group, own, migrates);
   std::vector<std::uint32_t> waits(group.size());
   std::vector<std::vector<std::uint32_t>> needed_by(group.size());
   for (const std::uint32_t node : indexes(group.size())) {
@@ -92,26 +168,38 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph
       needed_by[need].push_back(node);
     }
   }
-  std::vector<Place> place(own.begin(), own.end());
   const std::vector<std::uint32_t> left = nodes_in(placed, group);
-  std::vector<std::uint32_t> position(group.size());
-  std::set<std::pair<Place, std::uint32_t>> ready;
+  Queue queue{.ties = ties,
+              .own = own,
+              .place = std::vector<Place>(own.begin(), own.end()),
+              .position = std::vector<std::uint32_t>(group.size()),
+              .unplaced = std::ranges::count(migrates, true),
+              .ready = {}};
   for (const std::uint32_t at : indexes(left.size())) {
-    position[left[at]] = at;
+    queue.position[left[at]] = at;
     if (waits[left[at]] == 0) {
-      ready.emplace(place[left[at]], at);
+      enter(queue, left[at]);
     }
   }
   std::vector<std::uint32_t> rank(group.size());
+  std::optional<std::string> previous;
   for (const std::uint32_t step : indexes(left.size())) {
-    const std::uint32_t node = left[ready.begin()->second];
-    ready.erase(ready.begin());
+    const Key best = previous ? best_of(queue.ready, *previous) : *queue.ready.all.begin();
+    const std::uint32_t node = left[best.position];
+    remove(queue.ready, best, ties.folder[node]);
     rank[node] = step;
+    previous = ties.folder[node];
+    if (migrates[node]) {
+      --queue.unplaced;
+      if (queue.unplaced == 0) {
+        release(queue, left);
+      }
+    }
     for (const std::uint32_t after : needed_by[node]) {
       --waits[after];
-      place[after] = std::max(place[after], place[node]);
+      queue.place[after] = std::max(queue.place[after], queue.place[node]);
       if (waits[after] == 0) {
-        ready.emplace(place[after], position[after]);
+        enter(queue, after);
       }
     }
   }
