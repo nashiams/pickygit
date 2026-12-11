@@ -1,0 +1,140 @@
+diff --git a/lib/include/tree_sitter/api.h b/lib/include/tree_sitter/api.h
+index 334b25f..cc2c242 100644
+--- a/lib/include/tree_sitter/api.h
++++ b/lib/include/tree_sitter/api.h
+@@ -381,2 +381,3 @@ TSTree *ts_parser_parse_string_encoding(
+ void ts_parser_reset(TSParser *self);
++void ts_parser_set_work_limit(TSParser *self, uint64_t limit);
+ 
+diff --git a/lib/src/lexer.c b/lib/src/lexer.c
+index b0ac3b6..ea6e202 100644
+--- a/lib/src/lexer.c
++++ b/lib/src/lexer.c
+@@ -207,2 +207,3 @@ static void ts_lexer_goto(Lexer *self, Length position) {
+ static void ts_lexer__do_advance(Lexer *self, bool skip) {
++  self->work++;
+   if (self->lookahead_size) {
+@@ -282,2 +283,3 @@ static void ts_lexer__advance(TSLexer *_self, bool skip) {
+     if (next_byte < 0x80) {
++      self->work++;
+       ts_lexer__increment_column_data(self);
+diff --git a/lib/src/lexer.h b/lib/src/lexer.h
+index 7f451e3..b0184fe 100644
+--- a/lib/src/lexer.h
++++ b/lib/src/lexer.h
+@@ -34,2 +34,3 @@ typedef struct {
+   bool did_get_column;
++  uint64_t work;
+   ColumnData column_data;
+diff --git a/lib/src/parser.c b/lib/src/parser.c
+index dd77e5d..df9848c 100644
+--- a/lib/src/parser.c
++++ b/lib/src/parser.c
+@@ -1170,2 +1170,3 @@ static bool ts_parser__do_all_potential_reductions(
+         if (iter.symbol == ts_builtin_sym_end || iter.symbol >= self->language->token_count) continue;
++        self->tree_pool.work++;
+         if (ts_parser__process_candidate_recovery_actions(self, iter.actions, iter.action_count))
+@@ -1504,2 +1505,3 @@ static void ts_parser__handle_error(
+       ) {
++        self->tree_pool.work++;
+         TSStateId state_after_missing_symbol = ts_language_next_state(
+@@ -1578,2 +1580,3 @@ static bool ts_parser__check_progress(TSParser *self, Subtree *lookahead, const
+   self->operation_count += operations;
++  self->tree_pool.work += 2 * (uint64_t)operations;
+   if (self->operation_count >= OP_COUNT_PER_PARSER_CALLBACK_CHECK) {
+@@ -1586,4 +1589,6 @@ static bool ts_parser__check_progress(TSParser *self, Subtree *lookahead, const
+   if (
+-    self->operation_count == 0 &&
+-    (self->parse_options.progress_callback && self->parse_options.progress_callback(&self->parse_state))
++    (self->tree_pool.limit && (self->tree_pool.work + self->lexer.work > self->tree_pool.limit ||
++                               self->tree_pool.live > (self->tree_pool.limit >> 8) + 4096)) ||
++    (self->operation_count == 0 &&
++    (self->parse_options.progress_callback && self->parse_options.progress_callback(&self->parse_state)))
+   ) {
+@@ -2096,3 +2101,9 @@ const TSRange *ts_parser_included_ranges(const TSParser *self, uint32_t *count)
+ 
++void ts_parser_set_work_limit(TSParser *self, uint64_t limit) {
++  self->tree_pool.limit = limit;
++}
++
+ void ts_parser_reset(TSParser *self) {
++  self->tree_pool.work = 0;
++  self->lexer.work = 0;
+   ts_parser__external_scanner_destroy(self);
+@@ -2232,2 +2243,3 @@ balance:
+   ts_assert(self->finished_tree.ptr);
++  if (self->tree_pool.limit && self->tree_pool.work + self->lexer.work > self->tree_pool.limit) return NULL;
+   if (!ts_parser__balance_subtree(self)) {
+diff --git a/lib/src/stack.c b/lib/src/stack.c
+index 9142007..1e239f7 100644
+--- a/lib/src/stack.c
++++ b/lib/src/stack.c
+@@ -94,2 +94,3 @@ static void stack_node_release(
+ ) {
++  StackNodeArray pending = array_new();
+ recur:
+@@ -97,3 +98,4 @@ recur:
+   self->ref_count--;
+-  if (self->ref_count > 0) return;
++  if (self->ref_count > 0) goto next;
++  subtree_pool->live--;
+ 
+@@ -104,3 +106,3 @@ recur:
+       if (link.subtree.ptr) ts_subtree_release(subtree_pool, link.subtree);
+-      stack_node_release(link.node, pool, subtree_pool);
++      array_push(&pending, link.node);
+     }
+@@ -121,2 +123,8 @@ recur:
+   }
++next:
++  if (pending.size > 0) {
++    self = array_pop(&pending);
++    goto recur;
++  }
++  array_delete(&pending);
+ }
+@@ -204,2 +212,3 @@ static void stack_node_add_link(
+ ) {
++  subtree_pool->work += 32;
+   if (link.node == self) return;
+@@ -350,3 +359,9 @@ static StackSliceArray stack__iter(
+   while (self->iterators.size > 0) {
++    bool over = self->subtree_pool->limit && self->subtree_pool->work > self->subtree_pool->limit;
++    while (over && self->iterators.size > 1) {
++      ts_subtree_array_delete(self->subtree_pool, &array_back(&self->iterators)->subtrees);
++      self->iterators.size--;
++    }
+     for (uint32_t i = 0, size = self->iterators.size; i < size; i++) {
++      self->subtree_pool->work += 2;
+       StackIterator *iterator = array_get(&self->iterators, i);
+@@ -388,3 +403,3 @@ static StackSliceArray stack__iter(
+         } else {
+-          if (self->iterators.size >= MAX_ITERATOR_COUNT) continue;
++          if (over || self->iterators.size >= MAX_ITERATOR_COUNT) continue;
+           link = node->links[j];
+@@ -394,2 +409,3 @@ static StackSliceArray stack__iter(
+           ts_subtree_array_copy(next_iterator->subtrees, &next_iterator->subtrees);
++          self->subtree_pool->work += next_iterator->subtrees.size;
+         }
+@@ -520,2 +536,3 @@ void ts_stack_push(
+   StackNode *new_node = stack_node_new(head->node, subtree, pending, state, &self->node_pool);
++  self->subtree_pool->live++;
+   if (!subtree.ptr) head->node_count_at_last_error = new_node->node_count;
+diff --git a/lib/src/subtree.c b/lib/src/subtree.c
+index 91674fd..82d1a99 100644
+--- a/lib/src/subtree.c
++++ b/lib/src/subtree.c
+@@ -613,2 +613,3 @@ int ts_subtree_compare(Subtree left, Subtree right, SubtreePool *pool) {
+   while (pool->tree_stack.size > 0) {
++    pool->work++;
+     right = ts_subtree_from_mut(array_pop(&pool->tree_stack));
+diff --git a/lib/src/subtree.h b/lib/src/subtree.h
+index 5d390c7..def862e 100644
+--- a/lib/src/subtree.h
++++ b/lib/src/subtree.h
+@@ -172,2 +172,5 @@ typedef struct {
+   MutableSubtreeArray tree_stack;
++  uint64_t work;
++  uint64_t limit;
++  uint64_t live;
+ } SubtreePool;
