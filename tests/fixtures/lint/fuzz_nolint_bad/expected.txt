@@ -1,0 +1,1 @@
+fuzz/code/nolint.cpp:1: nolint: no lint suppressions

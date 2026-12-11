@@ -1,0 +1,1 @@
+fuzz/code/directive.cpp:1: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
