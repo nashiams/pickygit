@@ -3,6 +3,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/order/order.hpp"
@@ -16,12 +17,13 @@ Ties ties_of(std::span<const ChangedFile> files, std::span<const std::uint32_t> 
   Ties ties{.folder = {},
             .dependents = std::vector<std::int64_t>(files.size()),
             .fresh = std::vector<bool>(files.size(), true)};
+  std::vector<std::pair<bool, std::string>> first;
   for (const ChangedFile& file : files) {
-    ties.folder.push_back(file.diff.new_path);
+    first.emplace_back(plan_detail::is_test(file), file.diff.new_path);
   }
   for (const std::uint32_t at : indexes(files.size())) {
     const std::uint32_t node = group[at];
-    ties.folder[node] = std::min(ties.folder[node], files[at].diff.new_path);
+    first[node] = std::min(first[node], first[at]);
     if (!plan_detail::added(files[at].diff)) {
       ties.fresh[node] = false;
     }
@@ -31,8 +33,8 @@ Ties ties_of(std::span<const ChangedFile> files, std::span<const std::uint32_t> 
       }
     }
   }
-  for (std::string& folder : ties.folder) {
-    folder = plan_detail::folder_of(folder);
+  for (const std::pair<bool, std::string>& file : first) {
+    ties.folder.push_back(plan_detail::folder_of(file.second));
   }
   return ties;
 }

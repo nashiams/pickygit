@@ -95,4 +95,28 @@ TEST_CASE("commits after the migrations take the tie-breaks, and the migrations 
                Change("z.py").uses({"a.py"}), Change("db/migrations/2.py")}) ==
         Shown{"db/migrations/2.py", "a.py", "db/migrations/1.py", "z.py", "y.py"});
 }
+
+TEST_CASE("the folder after a commit with tests is that of its first non-test file") {
+  CHECK(
+      shown({Change("src/a.py").uses({"lib/s_test.py"}),
+             Change("lib/s_test.py").uses({"tests/h.py"}), Change("tests/h.py").uses({"src/a.py"}),
+             Change("z/k.py").uses({"src/a.py"}), Change("src/b.py"), Change("lib/c.py")}) ==
+      Shown{"lib/s_test.py src/a.py tests/h.py", "src/b.py", "lib/c.py", "z/k.py"});
+  CHECK(
+      shown({Change("x_test.go").new_mode(""), Change("x_test.go/b.go").old_mode(""),
+             Change("z.go").uses({"x_test.go/b.go"}), Change("a/k.go").uses({"x_test.go/b.go"})}) ==
+      Shown{"x_test.go x_test.go/b.go", "a/k.go", "z.go"});
+}
+
+TEST_CASE(
+    "the folder after a commit of tests only is that of its first test that did not join it") {
+  CHECK(shown({Change("m/z.go"), Change("b/y.go"), Change("m/lonely_test.go").old_mode("")}) ==
+        Shown{"m/lonely_test.go", "m/z.go", "b/y.go"});
+  CHECK(shown({Change("b/y.go"), Change("b/t2_test.go").old_mode("").uses({"a/t1_test.go"}),
+               Change("a/x.go"), Change("a/t1_test.go").old_mode("").uses({"b/t2_test.go"})}) ==
+        Shown{"a/t1_test.go b/t2_test.go", "a/x.go", "b/y.go"});
+  CHECK(shown({Change("z/lonely_test.go").old_mode(""),
+               Change("a/j_test.go").uses({"z/lonely_test.go"}), Change("a/k.go"),
+               Change("z/k.go")}) == Shown{"a/j_test.go z/lonely_test.go", "z/k.go", "a/k.go"});
+}
 }

@@ -90,14 +90,20 @@ Place place_of(const ChangedFile& file) {
 std::vector<Commit> place_commits(std::span<const ChangedFile> files) {
   std::vector<std::uint32_t> group = path_groups(files);
   const std::vector<bool> mechanical = join_asset_folders(files, group);
-  order_detail::Graph next = order_detail::import_edges(files);
+  const Graph imports = order_detail::import_edges(files);
+  Graph next = imports;
   order_detail::add_deletion_edges(files, next);
+  const Graph joins = joins_of(files, group, imports, next);
+  reroute(joins, next);
   const std::vector<std::vector<bool>> seen = order_detail::reach(next, group);
   order_detail::merge_cycles(seen, group);
   std::vector<std::uint32_t> order = ordered(keys_of(files));
-  const std::vector<std::uint32_t> rank =
-      order_detail::ranks(files, next, group, group_places(files, group), order,
+  std::vector<std::uint32_t> placed = order;
+  std::erase_if(placed, [&joins](std::uint32_t at) { return !joins[at].empty(); });
+  std::vector<std::uint32_t> rank =
+      order_detail::ranks(files, next, group, group_places(files, group), placed,
                           order_detail::ties_of(files, group, seen));
+  join_tests(joins, rank);
   std::ranges::stable_sort(order, {}, [&rank](std::uint32_t at) { return rank[at]; });
   std::vector<Commit> commits = commits_in(order, rank);
   for (Commit& commit : commits) {
