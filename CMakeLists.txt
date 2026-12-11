@@ -62,3 +62,6 @@ foreach(driver IN ITEMS code/literals code/directives tree/paths tree/semicolons
     -DCLANG_FORMAT=${CLANG_FORMAT} -DSCRATCH=${PROJECT_BINARY_DIR}/property/${name}
     -P ${PROJECT_SOURCE_DIR}/tests/lint/${driver}.cmake)
 endforeach()
+add_test(NAME llvm.property COMMAND ${CMAKE_COMMAND} -DLLVM=${PROJECT_SOURCE_DIR}/cmake/llvm.cmake
+  -DCLANG_FORMAT=${CLANG_FORMAT} -DSCRATCH=${PROJECT_BINARY_DIR}/property/llvm
+  -P ${PROJECT_SOURCE_DIR}/tests/build/llvm.cmake)
