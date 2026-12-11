@@ -12,6 +12,8 @@
 
 namespace pickygit {
 namespace plan_detail {
+bool deleted(const FileDiff& diff) { return diff.new_mode.empty() && !diff.old_mode.empty(); }
+
 namespace {
 std::uint32_t root_of(std::span<std::uint32_t> group, std::uint32_t at) {
   for ([[maybe_unused]] const std::size_t step : std::views::iota(std::size_t{}, group.size())) {
