@@ -9,6 +9,27 @@ expect("" "${usage}" 2 ${PICKYGIT} version)
 expect("" "${usage}" 2 ${PICKYGIT} --version extra)
 expect("" "${usage}" 2 ${PICKYGIT} extra --version)
 
+function(expect_bytes stdout stderr exit)
+  execute_process(COMMAND ${ARGN} OUTPUT_FILE out.bin ERROR_FILE err.bin RESULT_VARIABLE code)
+  file(READ out.bin out HEX)
+  file(READ err.bin err HEX)
+  string(HEX "${stdout}" want_out)
+  string(HEX "${stderr}" want_err)
+  if(NOT out STREQUAL want_out OR NOT err STREQUAL want_err OR NOT code STREQUAL exit)
+    message(SEND_ERROR "${ARGN} byte for byte\n"
+      " stdout ${out}\n   want ${want_out}\n"
+      " stderr ${err}\n   want ${want_err}\n"
+      " exit ${code}, want ${exit}")
+  endif()
+endfunction()
+expect_bytes("pickygit 0.0.1\n" "" 0 ${PICKYGIT} --version)
+expect_bytes("" "${usage}" 2 ${PICKYGIT})
+if(MISSING_HANDLE)
+  expect_bytes("pickygit 0.0.1\n" "" 0 ${MISSING_HANDLE} in ${PICKYGIT} --version)
+  expect_bytes("" "pickygit: cannot write to stdout\n" 1 ${MISSING_HANDLE} out ${PICKYGIT} --version)
+  expect_bytes("pickygit 0.0.1\n" "" 0 ${MISSING_HANDLE} err ${PICKYGIT} --version)
+endif()
+
 expect("continued\n" "" 0 ${PROBE})
 
 function(expect_bug stdout)
