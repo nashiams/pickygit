@@ -1,4 +1,5 @@
 #include <tree_sitter/api.h>
+#include <tree_sitter/tree-sitter-cpp.h>
 #include <tree_sitter/tree-sitter-tsx.h>
 #include <tree_sitter/tree-sitter-typescript.h>
 
@@ -100,6 +101,8 @@ namespace {
 constexpr auto typescript_extensions = std::to_array<std::string_view>({".ts", ".mts", ".cts"});
 constexpr auto tsx_extensions =
     std::to_array<std::string_view>({".tsx", ".jsx", ".js", ".mjs", ".cjs"});
+constexpr auto cpp_extensions =
+    std::to_array<std::string_view>({".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"});
 
 bool ends_with_any(std::string_view path, std::span<const std::string_view> extensions) {
   return std::ranges::any_of(
@@ -115,6 +118,10 @@ std::optional<Code> code_of(std::string_view path, std::string_view text) {
   if (ends_with_any(path, tsx_extensions)) {
     return Code{.language = Language::typescript,
                 .imports = lang_detail::typescript_imports(*tree_sitter_tsx(), text)};
+  }
+  if (ends_with_any(path, cpp_extensions)) {
+    return Code{.language = Language::cpp,
+                .imports = lang_detail::cpp_imports(*tree_sitter_cpp(), text)};
   }
   return std::nullopt;
 }

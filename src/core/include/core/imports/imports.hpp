@@ -18,10 +18,11 @@ using PathIndex = std::multimap<Candidate, std::uint32_t>;
 PathIndex index_paths(std::span<const std::string> paths);
 std::vector<std::uint32_t> imported(const PathIndex& index, std::uint32_t importer,
                                     std::span<const Import> imports);
-enum class Language { typescript };
+enum class Language { typescript, cpp };
 Import candidates(Language language, std::string_view importer, std::string_view text);
 namespace imports_detail {
 std::optional<std::string> resolve(std::string_view importer, std::string_view relative);
 Import typescript_candidates(std::string_view importer, std::string_view specifier);
+Import cpp_candidates(std::string_view importer, std::string_view include);
 }
 }

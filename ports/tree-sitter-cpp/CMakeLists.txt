@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.29)
+project(tree-sitter-cpp LANGUAGES C)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+add_library(tree-sitter-cpp STATIC src/parser.c src/scanner.c)
+target_include_directories(tree-sitter-cpp PRIVATE src INTERFACE $<INSTALL_INTERFACE:include>)
+install(TARGETS tree-sitter-cpp EXPORT unofficial-tree-sitter-cpp)
+install(FILES bindings/c/tree-sitter-cpp.h DESTINATION include/tree_sitter)
+install(EXPORT unofficial-tree-sitter-cpp NAMESPACE unofficial::tree-sitter-cpp:: FILE unofficial-tree-sitter-cpp-config.cmake
+  DESTINATION share/unofficial-tree-sitter-cpp)

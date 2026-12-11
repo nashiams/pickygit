@@ -20,4 +20,5 @@ TSNode field(TSNode node, std::string_view name);
 std::string text_of(TSNode node, std::string_view text);
 std::string inside_quotes(TSNode node, std::string_view text);
 std::vector<std::string> typescript_imports(const TSLanguage& grammar, std::string_view text);
+std::vector<std::string> cpp_imports(const TSLanguage& grammar, std::string_view text);
 }
