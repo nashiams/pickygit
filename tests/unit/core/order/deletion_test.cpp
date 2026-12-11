@@ -10,7 +10,8 @@
 namespace pickygit {
 namespace {
 Import either(const std::string& path, const std::string& other) {
-  return {Candidate{.suffix = false, .text = path}, Candidate{.suffix = false, .text = other}};
+  return {Candidate{.match = Match::path, .text = path},
+          Candidate{.match = Match::path, .text = other}};
 }
 }
 
