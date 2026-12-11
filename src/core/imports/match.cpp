@@ -55,6 +55,9 @@ std::vector<Import> candidates(Language language, std::string_view importer,
     case Language::typescript:
       found = imports_detail::typescript_candidates(importer, text);
       break;
+    case Language::cpp:
+      found = imports_detail::cpp_candidates(importer, text);
+      break;
   }
   return found;
 }
