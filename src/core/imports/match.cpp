@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -11,21 +12,76 @@
 #include "core/imports/imports.hpp"
 
 namespace pickygit {
+namespace {
+std::vector<std::string_view> tails(std::string_view path) {
+  std::vector<std::string_view> found;
+  if (!path.empty()) {
+    found.push_back(path);
+  }
+  for (const std::size_t slash : std::views::iota(std::size_t{}, path.size())) {
+    if (path[slash] == '/') {
+      found.push_back(path.substr(slash + 1));
+    }
+  }
+  return found;
+}
+
+std::string_view text_of(std::span<const std::string> names, const PathKey& key) {
+  return std::string_view(names[key.path]).substr(key.from, key.size);
+}
+
+std::vector<std::span<const PathKey>> matches_of(const PathIndex& index,
+                                                 const Candidate& candidate) {
+  std::vector<std::span<const PathKey>> found;
+  switch (candidate.match) {
+    case Match::path:
+      found.push_back(imports_detail::whole(imports_detail::narrowed(
+          {.names = index.names, .keys = index.paths, .depth = 0}, candidate.text)));
+      break;
+    case Match::suffix:
+      found.push_back(imports_detail::whole(imports_detail::narrowed(
+          {.names = index.names, .keys = index.tails, .depth = 0}, candidate.text)));
+      break;
+    case Match::module:
+      found = imports_detail::module_matches(
+          {.names = index.names, .keys = index.tails, .depth = 0}, candidate.text);
+      break;
+  }
+  return found;
+}
+}
+
+imports_detail::Keys imports_detail::narrowed(Keys within, std::string_view piece) {
+  const auto [first, last] =
+      std::ranges::equal_range(within.keys, piece, {}, [within, piece](const PathKey& key) {
+        return text_of(within.names, key).substr(within.depth, piece.size());
+      });
+  return Keys{
+      .names = within.names, .keys = std::span(first, last), .depth = within.depth + piece.size()};
+}
+
+std::span<const PathKey> imports_detail::whole(Keys within) {
+  const auto [first, last] = std::ranges::equal_range(within.keys, within.depth, {},
+                                                      [](const PathKey& key) { return key.size; });
+  return {first, last};
+}
+
 PathIndex index_paths(std::span<const std::string> paths) {
-  PathIndex index;
+  PathIndex index{.names = {paths.begin(), paths.end()}};
   std::uint32_t at = 0;
   for (const std::string& path : paths) {
     if (!path.empty()) {
-      index.emplace(Candidate{.suffix = false, .text = path}, at);
-      index.emplace(Candidate{.suffix = true, .text = path}, at);
+      index.paths.push_back(PathKey{.path = at, .from = 0, .size = path.size()});
     }
-    for (const std::size_t slash : std::views::iota(std::size_t{}, path.size())) {
-      if (path[slash] == '/') {
-        index.emplace(Candidate{.suffix = true, .text = path.substr(slash + 1)}, at);
-      }
+    for (const std::string_view tail : tails(path)) {
+      index.tails.push_back(
+          PathKey{.path = at, .from = path.size() - tail.size(), .size = tail.size()});
     }
     ++at;
   }
+  const auto text = [&index](const PathKey& key) { return text_of(index.names, key); };
+  std::ranges::sort(index.paths, {}, text);
+  std::ranges::sort(index.tails, {}, text);
   return index;
 }
 
@@ -34,13 +90,18 @@ std::vector<std::uint32_t> imported(const PathIndex& index, std::uint32_t import
   std::set<std::uint32_t> found;
   for (const Import& import : imports) {
     for (const Candidate& candidate : import) {
-      const auto [first, last] = index.equal_range(candidate);
-      for (const auto& match : std::ranges::subrange(first, last)) {
-        if (match.second != importer) {
-          found.insert(match.second);
+      std::vector<std::uint32_t> matches;
+      for (const std::span<const PathKey> keys : matches_of(index, candidate)) {
+        for (const PathKey& key : keys) {
+          matches.push_back(key.path);
         }
       }
-      if (first != last) {
+      for (const std::uint32_t at : matches) {
+        if (at != importer) {
+          found.insert(at);
+        }
+      }
+      if (!matches.empty()) {
         break;
       }
     }
@@ -57,6 +118,9 @@ std::vector<Import> candidates(Language language, std::string_view importer,
       break;
     case Language::cpp:
       found = imports_detail::cpp_candidates(importer, text);
+      break;
+    case Language::rust:
+      found = imports_detail::rust_candidates(importer, text);
       break;
   }
   return found;
