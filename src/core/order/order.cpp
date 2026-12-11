@@ -15,13 +15,22 @@ using plan_detail::indexes;
 using plan_detail::Place;
 
 namespace {
-std::vector<std::set<std::uint32_t>> needs_of(const Graph& next,
+std::vector<std::set<std::uint32_t>> needs_of(std::span<const ChangedFile> files, const Graph& next,
                                               std::span<const std::uint32_t> group,
                                               std::span<const Place> own) {
+  std::vector<bool> migrates(group.size());
+  for (const std::uint32_t at : indexes(group.size())) {
+    if (plan_detail::place_of(files[at]) == Place::last && !plan_detail::deleted(files[at].diff)) {
+      migrates[group[at]] = true;
+    }
+  }
   std::vector<std::set<std::uint32_t>> needs(group.size());
   for (const std::uint32_t from : indexes(group.size())) {
+    const bool counts = own[from] == Place::middle ||
+                        ((plan_detail::deleted(files[from].diff) || own[from] == Place::last) &&
+                         !migrates[group[from]]);
     for (const std::uint32_t to : next[from]) {
-      if (own[from] == Place::middle && group[to] != group[from]) {
+      if (counts && group[to] != group[from]) {
         needs[group[from]].insert(group[to]);
       }
     }
@@ -56,10 +65,25 @@ Graph import_edges(std::span<const ChangedFile> files) {
   return next;
 }
 
-std::vector<std::uint32_t> ranks(const Graph& next, std::span<const std::uint32_t> group,
-                                 std::span<const Place> own,
+void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
+  std::vector<std::string> paths;
+  for (const ChangedFile& file : files) {
+    paths.push_back(plan_detail::added(file.diff) ? std::string{} : file.diff.old_path);
+  }
+  const PathIndex index = index_paths(paths);
+  for (const std::uint32_t at : indexes(files.size())) {
+    for (const std::uint32_t gone : imported(index, at, files[at].old_imports)) {
+      if (plan_detail::deleted(files[gone].diff)) {
+        next[gone].push_back(at);
+      }
+    }
+  }
+}
+
+std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph& next,
+                                 std::span<const std::uint32_t> group, std::span<const Place> own,
                                  std::span<const std::uint32_t> placed) {
-  const std::vector<std::set<std::uint32_t>> needs = needs_of(next, group, own);
+  const std::vector<std::set<std::uint32_t>> needs = needs_of(files, next, group, own);
   std::vector<std::uint32_t> waits(group.size());
   std::vector<std::vector<std::uint32_t>> needed_by(group.size());
   for (const std::uint32_t node : indexes(group.size())) {
