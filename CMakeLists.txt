@@ -56,3 +56,9 @@ foreach(lint_case IN LISTS lint_cases)
     -DCLANG_FORMAT=${CLANG_FORMAT} -DLINT=${PROJECT_SOURCE_DIR}/tools/lint.cmake
     -P ${PROJECT_SOURCE_DIR}/tests/lint/expect.cmake)
 endforeach()
+foreach(driver IN ITEMS code/literals code/directives)
+  cmake_path(GET driver FILENAME name)
+  add_test(NAME lint.property.${name} COMMAND ${CMAKE_COMMAND} -DLINT=${PROJECT_SOURCE_DIR}/tools/lint.cmake
+    -DCLANG_FORMAT=${CLANG_FORMAT} -DSCRATCH=${PROJECT_BINARY_DIR}/property/${name}
+    -P ${PROJECT_SOURCE_DIR}/tests/lint/${driver}.cmake)
+endforeach()
