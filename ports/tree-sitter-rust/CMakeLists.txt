@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.29)
+project(tree-sitter-rust LANGUAGES C)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+add_library(tree-sitter-rust STATIC src/parser.c src/scanner.c)
+target_include_directories(tree-sitter-rust PRIVATE src INTERFACE $<INSTALL_INTERFACE:include>)
+install(TARGETS tree-sitter-rust EXPORT unofficial-tree-sitter-rust)
+install(FILES bindings/c/tree-sitter-rust.h DESTINATION include/tree_sitter)
+install(EXPORT unofficial-tree-sitter-rust NAMESPACE unofficial::tree-sitter-rust:: FILE unofficial-tree-sitter-rust-config.cmake
+  DESTINATION share/unofficial-tree-sitter-rust)

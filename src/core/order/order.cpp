@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <array>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -10,6 +9,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -158,36 +158,35 @@ std::vector<std::uint32_t> nodes_in(std::span<const std::uint32_t> placed,
   return nodes;
 }
 
-std::optional<std::uint32_t> node_of(const PathIndex& index,
-                                     std::map<Candidate, std::optional<std::uint32_t>>& nodes,
-                                     const Candidate& candidate, Graph& next) {
-  const auto [node, added] = nodes.try_emplace(candidate);
+using Relays =
+    std::map<std::tuple<std::uint32_t, std::size_t, std::size_t, std::size_t>, std::uint32_t>;
+
+std::uint32_t node_of(std::span<const PathKey> range, Relays& relays, Graph& next) {
+  const PathKey& first = range.front();
+  if (first.path == range.back().path) {
+    return first.path;
+  }
+  const auto [relay, added] =
+      relays.try_emplace(std::tuple{first.path, first.from, first.size, range.size()},
+                         static_cast<std::uint32_t>(next.size()));
   if (added) {
-    const auto relay = static_cast<std::uint32_t>(next.size());
-    std::vector<std::uint32_t> found = imported(index, relay, std::array{Import{candidate}});
-    if (found.size() == 1) {
-      node->second = found[0];
-    } else if (!found.empty()) {
-      node->second = relay;
-      next.push_back(std::move(found));
+    std::vector<std::uint32_t>& members = next.emplace_back();
+    for (const PathKey& key : range) {
+      members.push_back(key.path);
     }
   }
-  return node->second;
+  return relay->second;
 }
 
 Graph relayed(std::span<const std::string> paths, std::span<const std::span<const Import>> imports,
               Graph& next) {
   const PathIndex index = index_paths(paths);
-  std::map<Candidate, std::optional<std::uint32_t>> nodes;
+  Relays relays;
   Graph uses(paths.size());
   for (const std::uint32_t at : indexes(paths.size())) {
     for (const Import& import : imports[at]) {
-      for (const Candidate& candidate : import) {
-        const std::optional<std::uint32_t> node = node_of(index, nodes, candidate, next);
-        if (node) {
-          uses[at].push_back(*node);
-          break;
-        }
+      for (const std::span<const PathKey> range : ranges_of(index, import)) {
+        uses[at].push_back(node_of(range, relays, next));
       }
     }
   }

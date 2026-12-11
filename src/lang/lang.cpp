@@ -1,5 +1,6 @@
 #include <tree_sitter/api.h>
 #include <tree_sitter/tree-sitter-cpp.h>
+#include <tree_sitter/tree-sitter-rust.h>
 #include <tree_sitter/tree-sitter-tsx.h>
 #include <tree_sitter/tree-sitter-typescript.h>
 
@@ -123,6 +124,10 @@ std::optional<Code> code_of(std::string_view path, std::string_view text) {
   if (std::ranges::contains(cpp_extensions, extension)) {
     return Code{.language = Language::cpp,
                 .imports = lang_detail::cpp_imports(*tree_sitter_cpp(), text)};
+  }
+  if (extension == ".rs") {
+    return Code{.language = Language::rust,
+                .imports = lang_detail::rust_imports(*tree_sitter_rust(), text)};
   }
   return std::nullopt;
 }

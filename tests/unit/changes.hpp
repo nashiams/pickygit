@@ -1,5 +1,7 @@
 #pragma once
 #include <cstdint>
+#include <set>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -56,7 +58,7 @@ class Change {
 
   Change& uses(const std::vector<std::string>& paths) {
     for (const std::string& path : paths) {
-      file_.imports.push_back({Candidate{.suffix = false, .text = path}});
+      file_.imports.push_back({Candidate{.match = Match::path, .text = path}});
     }
     return *this;
   }
@@ -64,7 +66,7 @@ class Change {
   Change& tails(const std::vector<std::string>& suffixes) {
     Import import;
     for (const std::string& suffix : suffixes) {
-      import.push_back(Candidate{.suffix = true, .text = suffix});
+      import.push_back(Candidate{.match = Match::suffix, .text = suffix});
     }
     file_.imports.push_back(import);
     return *this;
@@ -72,7 +74,7 @@ class Change {
 
   Change& used(const std::vector<std::string>& paths) {
     for (const std::string& path : paths) {
-      file_.old_imports.push_back({Candidate{.suffix = false, .text = path}});
+      file_.old_imports.push_back({Candidate{.match = Match::path, .text = path}});
     }
     return *this;
   }
@@ -104,10 +106,17 @@ inline Shown shown(const std::vector<ChangedFile>& files) {
 inline std::vector<std::string> matched(Language language, std::vector<std::string> changed,
                                         const std::string& importer, const std::string& text) {
   changed.push_back(importer);
-  const std::vector<Import> imports = candidates(language, importer, text);
+  const PathIndex index = index_paths(changed);
+  std::set<std::uint32_t> found;
+  for (const Import& import : candidates(language, importer, text)) {
+    for (const std::span<const PathKey> range : ranges_of(index, import)) {
+      for (const PathKey& key : range) {
+        found.insert(key.path);
+      }
+    }
+  }
   std::vector<std::string> names;
-  for (const std::uint32_t at :
-       imported(index_paths(changed), static_cast<std::uint32_t>(changed.size() - 1), imports)) {
+  for (const std::uint32_t at : found) {
     names.push_back(changed[at]);
   }
   return names;

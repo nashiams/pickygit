@@ -121,7 +121,7 @@ TEST_CASE("a commit merged with a migration keeps base-name order, whatever its 
 TEST_CASE("an import finds a renamed file by its new path, and never a deleted file") {
   const ChangedFile gone = Change("c/util.hpp").new_mode("");
   ChangedFile user = Change("b.cpp");
-  user.imports.push_back({Candidate{.suffix = true, .text = "util.hpp"}});
+  user.imports.push_back({Candidate{.match = Match::suffix, .text = "util.hpp"}});
   CHECK(shown({Change("a/util.hpp"), user, gone}) == Shown{"a/util.hpp", "b.cpp", "c/util.hpp"});
   CHECK(shown({gone, user, Change("a/util.hpp")}) == Shown{"a/util.hpp", "b.cpp", "c/util.hpp"});
   const ChangedFile moved = Change("d/pure.hpp").from("a/pure.hpp").old_mode("").new_mode("");
@@ -190,6 +190,11 @@ TEST_CASE("a file whose import matches its own path depends on the other files i
         Shown{"b/u.py", "a/u.py", "c.py"});
 }
 
+TEST_CASE("a file whose first matching candidate matches only its own path waits for nothing") {
+  CHECK(shown({Change("a.py"), Change("m.py").tails({"m.py", "z.py"}), Change("z.py")}) ==
+        Shown{"a.py", "m.py", "z.py"});
+}
+
 TEST_CASE("ten thousand imports that match ten thousand same-named files follow them all" *
           doctest::timeout(120)) {
   Shown names;
@@ -201,6 +206,26 @@ TEST_CASE("ten thousand imports that match ten thousand same-named files follow 
     importers.push_back(folder + "mod.py");
     files.push_back(Change(names.back()));
     files.push_back(Change(importers.back()).tails({"utils.py", "utils/__init__.py"}));
+  }
+  names.push_back(importers.back());
+  names.insert(names.end(), importers.begin(), importers.end() - 1);
+  CHECK(shown(files) == names);
+}
+
+TEST_CASE("ten thousand uses of different items from same-named modules follow them all" *
+          doctest::timeout(120)) {
+  Shown names;
+  Shown importers;
+  std::vector<ChangedFile> files;
+  for (const std::uint32_t at : std::views::iota(std::uint32_t{100000}, std::uint32_t{110000})) {
+    const std::string crate = "c" + std::to_string(at) + "/src/";
+    names.push_back(crate + "u.rs");
+    importers.push_back(crate + "lib.rs");
+    ChangedFile user = Change(importers.back());
+    user.imports.push_back(
+        {Candidate{.match = Match::module, .text = "crate::u::f" + std::to_string(at)}});
+    files.push_back(Change(names.back()));
+    files.push_back(user);
   }
   names.push_back(importers.back());
   names.insert(names.end(), importers.begin(), importers.end() - 1);
