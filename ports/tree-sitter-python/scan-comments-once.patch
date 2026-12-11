@@ -1,0 +1,206 @@
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -86,12 +86,62 @@
+     Array(uint16_t) indents;
+     Array(Delimiter) delimiters;
+     bool inside_interpolated_string;
++    bool memo;
++    bool memo_quote;
++    bool memo_stop;
++    uint16_t memo_indent;
+ } Scanner;
+ 
+ static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
+ 
+ static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
+ 
++static bool scan_memo(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols, uint16_t indent_length,
++                      bool stop) {
++    if (!valid_symbols[COMMENT]) {
++        return false;
++    }
++    scanner->memo = true;
++    scanner->memo_indent = indent_length;
++    scanner->memo_quote = lexer->lookahead == '\"' || lexer->lookahead == '\'' || lexer->lookahead == '`';
++    scanner->memo_stop = stop;
++    lexer->result_symbol = COMMENT;
++    return true;
++}
++
++static bool scan_comment(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
++    if (!valid_symbols[COMMENT]) {
++        return false;
++    }
++    while (lexer->lookahead && lexer->lookahead != '\n') {
++        advance(lexer);
++    }
++    lexer->mark_end(lexer);
++    lexer->result_symbol = COMMENT;
++    if (lexer->lookahead != '\n') {
++        scanner->memo = false;
++        return true;
++    }
++    for (;;) {
++        if (lexer->lookahead == '\\') {
++            advance(lexer);
++            if (lexer->lookahead == '\r') {
++                advance(lexer);
++            }
++            if (lexer->lookahead != '\n') {
++                scanner->memo = false;
++                return true;
++            }
++        } else if (lexer->lookahead != '\n' && lexer->lookahead != ' ' && lexer->lookahead != '\t' &&
++                   lexer->lookahead != '\r' && lexer->lookahead != '\f') {
++            break;
++        }
++        advance(lexer);
++    }
++    scanner->memo = lexer->lookahead == '#';
++    return true;
++}
++
+ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
+     Scanner *scanner = (Scanner *)payload;
+ 
+@@ -211,10 +261,16 @@
+     lexer->mark_end(lexer);
+ 
+     bool found_end_of_line = false;
++    bool carry = false;
++    bool memo_hit = false;
++    bool joined = false;
+     uint16_t indent_length = 0;
+     int32_t first_comment_indent_length = -1;
+     for (;;) {
+         if (lexer->lookahead == '\n') {
++            if (joined && first_comment_indent_length == -1) {
++                return false;
++            }
+             found_end_of_line = true;
+             indent_length = 0;
+             skip(lexer);
+@@ -239,6 +295,22 @@
+             }
+             if (first_comment_indent_length == -1) {
+                 first_comment_indent_length = (int32_t)indent_length;
++                if (scanner->memo && valid_symbols[COMMENT]) {
++                    if (scanner->memo_stop) {
++                        return scan_comment(scanner, lexer, valid_symbols);
++                    }
++                    memo_hit = true;
++                    indent_length = scanner->memo_indent;
++                    break;
++                }
++                uint16_t current_indent_length = *array_back(&scanner->indents);
++                if (!valid_symbols[INDENT] && !(valid_symbols[NEWLINE] && !error_recovery_mode) &&
++                    (first_comment_indent_length >= (int32_t)current_indent_length ||
++                     scanner->inside_interpolated_string ||
++                     (!valid_symbols[DEDENT] && (valid_symbols[NEWLINE] || within_brackets)))) {
++                    return false;
++                }
++                carry = true;
+             }
+             while (lexer->lookahead && lexer->lookahead != '\n') {
+                 skip(lexer);
+@@ -246,14 +318,18 @@
+             skip(lexer);
+             indent_length = 0;
+         } else if (lexer->lookahead == '\\') {
++            if (!found_end_of_line) {
++                return false;
++            }
+             skip(lexer);
+             if (lexer->lookahead == '\r') {
+                 skip(lexer);
+             }
+             if (lexer->lookahead == '\n' || lexer->eof(lexer)) {
+                 skip(lexer);
++                joined = true;
+             } else {
+-                return false;
++                return carry && scan_memo(scanner, lexer, valid_symbols, 0, true);
+             }
+         } else if (lexer->eof(lexer)) {
+             indent_length = 0;
+@@ -275,7 +351,14 @@
+             }
+ 
+             bool next_tok_is_string_start =
+-                lexer->lookahead == '\"' || lexer->lookahead == '\'' || lexer->lookahead == '`';
++                memo_hit ? scanner->memo_quote
++                         : (lexer->lookahead == '\"' || lexer->lookahead == '\'' || lexer->lookahead == '`');
++            if (carry) {
++                scanner->memo = true;
++                scanner->memo_indent = indent_length;
++                scanner->memo_quote = next_tok_is_string_start;
++                scanner->memo_stop = false;
++            }
+ 
+             if ((valid_symbols[DEDENT] ||
+                  (!valid_symbols[NEWLINE] && !(valid_symbols[STRING_START] && next_tok_is_string_start) &&
+@@ -293,9 +376,19 @@
+         }
+ 
+         if (valid_symbols[NEWLINE] && !error_recovery_mode) {
++            scanner->memo = scanner->memo && !carry;
+             lexer->result_symbol = NEWLINE;
+             return true;
+         }
++        if (memo_hit) {
++            return scan_comment(scanner, lexer, valid_symbols);
++        }
++        if (carry) {
++            return scan_memo(scanner, lexer, valid_symbols, indent_length, false);
++        }
++        if (scanner->memo && lexer->lookahead == '#' && first_comment_indent_length == -1) {
++            return scan_comment(scanner, lexer, valid_symbols);
++        }
+     }
+ 
+     if (first_comment_indent_length == -1 && valid_symbols[STRING_START]) {
+@@ -380,12 +473,21 @@
+     size += delimiter_count;
+ 
+     uint32_t iter = 1;
+-    for (; iter < scanner->indents.size && size < TREE_SITTER_SERIALIZATION_BUFFER_SIZE; ++iter) {
++    for (; iter < scanner->indents.size && size + 2 + (scanner->memo ? 4 : 0) <= TREE_SITTER_SERIALIZATION_BUFFER_SIZE;
++         ++iter) {
+         uint16_t indent_value = *array_get(&scanner->indents, iter);
+         buffer[size++] = (char)(indent_value & 0xFF);
+         buffer[size++] = (char)((indent_value >> 8) & 0xFF);
+     }
+ 
++    if (scanner->memo) {
++        buffer[0] = (char)(buffer[0] | 2);
++        buffer[size++] = (char)(scanner->memo_indent & 0xFF);
++        buffer[size++] = (char)((scanner->memo_indent >> 8) & 0xFF);
++        buffer[size++] = (char)scanner->memo_quote;
++        buffer[size++] = (char)scanner->memo_stop;
++    }
++
+     return size;
+ }
+ 
+@@ -395,11 +497,20 @@
+     array_delete(&scanner->delimiters);
+     array_delete(&scanner->indents);
+     array_push(&scanner->indents, 0);
++    scanner->memo = false;
+ 
+     if (length > 0) {
+         size_t size = 0;
+ 
+-        scanner->inside_interpolated_string = (bool)buffer[size++];
++        scanner->inside_interpolated_string = (buffer[size] & 1) != 0;
++        if ((buffer[size++] & 2) != 0) {
++            scanner->memo = true;
++            length -= 4;
++            scanner->memo_indent =
++                (uint16_t)((unsigned char)buffer[length] | ((unsigned char)buffer[length + 1] << 8));
++            scanner->memo_quote = buffer[length + 2] != 0;
++            scanner->memo_stop = buffer[length + 3] != 0;
++        }
+ 
+         size_t delimiter_count = (uint8_t)buffer[size++];
+         if (delimiter_count > 0) {

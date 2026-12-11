@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 namespace pickygit {
-enum class Match { path, suffix, module, script };
+enum class Match { path, suffix, module, script, relative };
 struct Candidate {
   Match match{};
   std::string text{};
@@ -28,7 +28,7 @@ struct PathIndex {
 };
 PathIndex index_paths(std::span<const std::string> paths);
 std::vector<std::span<const PathKey>> ranges_of(const PathIndex& index, const Import& import);
-enum class Language { typescript, cpp, rust };
+enum class Language { typescript, cpp, rust, python };
 std::vector<Import> candidates(Language language, std::string_view importer, std::string_view text);
 namespace imports_detail {
 struct Keys {
@@ -45,9 +45,11 @@ Keys narrowed(Keys within, std::string_view piece);
 std::span<const PathKey> whole(Keys within);
 void module_matches(Keys tails, std::string_view tree, Matched& matched);
 void script_matches(Keys paths, std::string_view path, Matched& matched);
+void relative_matches(Keys paths, std::string_view text, Matched& matched);
 std::optional<std::string> resolve(std::string_view importer, std::string_view relative);
 std::vector<Import> typescript_candidates(std::string_view importer, std::string_view specifier);
 std::vector<Import> cpp_candidates(std::string_view importer, std::string_view include);
 std::vector<Import> rust_candidates(std::string_view importer, std::string_view text);
+std::vector<Import> python_candidates(std::string_view importer, std::string_view text);
 }
 }
