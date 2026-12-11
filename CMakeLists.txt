@@ -19,6 +19,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
 find_package(unofficial-tree-sitter CONFIG REQUIRED)
 find_package(unofficial-tree-sitter-cpp CONFIG REQUIRED)
+find_package(unofficial-tree-sitter-rust CONFIG REQUIRED)
 find_package(unofficial-tree-sitter-typescript CONFIG REQUIRED)
 
 function(pickygit_layer name)
@@ -37,7 +38,8 @@ target_link_libraries(pickygit_core PRIVATE nlohmann_json::nlohmann_json)
 pickygit_layer(lang PUBLIC pickygit_core PRIVATE unofficial::tree-sitter::tree-sitter
   unofficial::tree-sitter-typescript::tree-sitter-typescript
   unofficial::tree-sitter-typescript::tree-sitter-tsx
-  unofficial::tree-sitter-cpp::tree-sitter-cpp)
+  unofficial::tree-sitter-cpp::tree-sitter-cpp
+  unofficial::tree-sitter-rust::tree-sitter-rust)
 
 add_executable(pickygit src/main.cpp)
 target_link_libraries(pickygit PRIVATE pickygit_core)
