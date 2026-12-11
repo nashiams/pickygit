@@ -46,6 +46,9 @@ void match(const PathIndex& index, const Candidate& candidate, imports_detail::M
     case Match::script:
       imports_detail::script_matches(paths, candidate.text, matched);
       break;
+    case Match::relative:
+      imports_detail::relative_matches(paths, candidate.text, matched);
+      break;
   }
 }
 }
@@ -128,6 +131,9 @@ std::vector<Import> candidates(Language language, std::string_view importer,
       break;
     case Language::rust:
       found = imports_detail::rust_candidates(importer, text);
+      break;
+    case Language::python:
+      found = imports_detail::python_candidates(importer, text);
       break;
   }
   return found;
