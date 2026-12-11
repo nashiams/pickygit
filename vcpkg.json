@@ -4,7 +4,9 @@
   "license": "MIT",
   "dependencies": [
     "doctest",
-    "nlohmann-json"
+    "nlohmann-json",
+    "tree-sitter",
+    "tree-sitter-typescript"
   ],
   "builtin-baseline": "5cad5d02c2d9e42995c440b56e9a99a9e164fe05"
 }
