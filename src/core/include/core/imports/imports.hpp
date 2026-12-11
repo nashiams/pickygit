@@ -27,7 +27,7 @@ struct PathIndex {
 PathIndex index_paths(std::span<const std::string> paths);
 std::vector<std::uint32_t> imported(const PathIndex& index, std::uint32_t importer,
                                     std::span<const Import> imports);
-enum class Language { typescript, cpp, rust };
+enum class Language { typescript, cpp, rust, python };
 std::vector<Import> candidates(Language language, std::string_view importer, std::string_view text);
 namespace imports_detail {
 struct Keys {
@@ -42,5 +42,6 @@ std::optional<std::string> resolve(std::string_view importer, std::string_view r
 std::vector<Import> typescript_candidates(std::string_view importer, std::string_view specifier);
 std::vector<Import> cpp_candidates(std::string_view importer, std::string_view include);
 std::vector<Import> rust_candidates(std::string_view importer, std::string_view text);
+std::vector<Import> python_candidates(std::string_view importer, std::string_view text);
 }
 }

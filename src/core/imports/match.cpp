@@ -122,6 +122,9 @@ std::vector<Import> candidates(Language language, std::string_view importer,
     case Language::rust:
       found = imports_detail::rust_candidates(importer, text);
       break;
+    case Language::python:
+      found = imports_detail::python_candidates(importer, text);
+      break;
   }
   return found;
 }
