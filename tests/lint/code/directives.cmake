@@ -8,7 +8,7 @@ set(bad "define X 1" "undef X" "if 1" "ifdef X" "ifndef X" "elif 1" "elifdef X" 
   "pragma once x" "pragma onc" "pragma" "pragma once<vt>" "include_next <x>" "includex <x>" "import <x>"
   "embed \"x\"" "ident \"x\"" "assert x" "<e>" "define PICKYGIT_ASSERT(c) (c)")
 set(good "include <x.hpp>" "include \"x.hpp\"" "include<x.hpp>" "pragma once" "pragma  once<tab> " "pragma<tab>once")
-set(dirs src src/a src/a/b/c tests tests/unit tests/Fixtures)
+set(dirs src src/a src/a/b/c tests tests/unit tests/Fixtures fuzz fuzz/a/b)
 list(LENGTH dirs places)
 math(EXPR last_place "${places}-1")
 list(FIND dirs tests tests_at)
@@ -204,7 +204,8 @@ endforeach()
 plant("${SCRATCH}/a" "${base}" bodies lf)
 set(bodies "#pragma once" "#${define}")
 foreach(path IN ITEMS src/core/include/core/base_hpp src/core/include/core/base.hpp.in src/core/base.hpp
-    tests/src/core/include/core/base.hpp src/x/src/core/include/core/base.hpp tests/core/include/core/base.hpp)
+    tests/src/core/include/core/base.hpp src/x/src/core/include/core/base.hpp tests/core/include/core/base.hpp
+    fuzz/core/include/core/base.hpp)
   plant("${SCRATCH}/a" "${path}" bodies lf)
   list(APPEND want "${path}:2: ${op_why}")
 endforeach()

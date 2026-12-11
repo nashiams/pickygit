@@ -1,0 +1,4 @@
+fuzz/a.txt 400
+fuzz/b.txt 400
+fuzz/c.txt 200
+fuzz/vcpkg_install/d.txt 1

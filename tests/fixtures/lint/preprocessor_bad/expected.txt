@@ -54,20 +54,20 @@ src/e.cpp:1: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMak
 src/e.cpp:2: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
 src/e.cpp:3: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
 src/e.cpp:4: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
-src/include.cpp:1: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/include.cpp:3: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/include.cpp:4: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/include.cpp:5: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/include.cpp:6: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/include.cpp:7: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/include.cpp:8: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/include.cpp:9: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/indent.inl:1: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/indent.inl:2: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/indent.inl:3: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
+src/include.cpp:1: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/include.cpp:3: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/include.cpp:4: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/include.cpp:5: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/include.cpp:6: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/include.cpp:7: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/include.cpp:8: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/include.cpp:9: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/indent.inl:1: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/indent.inl:2: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/indent.inl:3: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
 src/indent.inl:4: comment: no comments, names and types carry the meaning
-src/indent.inl:5: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-src/indent.inl:6: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
+src/indent.inl:5: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+src/indent.inl:6: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
 src/indent.inl:7: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
 src/indent.inl:8: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
 src/splice.cpp:6: format: clang-format would change this file
@@ -84,13 +84,13 @@ tests/c.cpp:4: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CM
 tests/c.cpp:5: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
 tests/c.cpp:6: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
 tests/check.cmake.in:1: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
-tests/include.cpp:1: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
-tests/include.cpp:2: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
+tests/include.cpp:1: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
+tests/include.cpp:2: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
 tests/include.cpp:3: preprocessor: an #include names a C++ file: no extension, or .cpp, .hpp, .h, .cc, .cxx or .ipp
 tests/include.cpp:4: preprocessor: an #include names a C++ file: no extension, or .cpp, .hpp, .h, .cc, .cxx or .ipp
 tests/include.cpp:5: preprocessor: an #include names a C++ file: no extension, or .cpp, .hpp, .h, .cc, .cxx or .ipp
 tests/include.cpp:6: preprocessor: an #include names a C++ file: no extension, or .cpp, .hpp, .h, .cc, .cxx or .ipp
-tests/include.cpp:7: preprocessor: an #include stays in src/ and tests/, outside tests/fixtures/
+tests/include.cpp:7: preprocessor: an #include stays in src/, tests/ and fuzz/, outside tests/fixtures/
 tests/include.cpp:8: preprocessor: an #include names a C++ file: no extension, or .cpp, .hpp, .h, .cc, .cxx or .ipp
 tests/include.cpp:9: preprocessor: an #include names a C++ file: no extension, or .cpp, .hpp, .h, .cc, .cxx or .ipp
 tests/include.cpp:10: preprocessor: an #include names a C++ file: no extension, or .cpp, .hpp, .h, .cc, .cxx or .ipp

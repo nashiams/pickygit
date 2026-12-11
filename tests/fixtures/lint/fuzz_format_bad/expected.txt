@@ -1,0 +1,1 @@
+fuzz/code/format.cpp:1: format: clang-format would change this file

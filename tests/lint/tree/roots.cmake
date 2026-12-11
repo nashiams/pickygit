@@ -32,12 +32,12 @@ function(reference root at)
   file(COPY "${tools}/../.clang-format" DESTINATION "${path}")
 endfunction()
 set(rels src/a.txt src/b.txt tests/d.txt tests/e.txt src/vcpkg_installed/f.txt src/g.txt src/h.txt tests/i.cmake
-  tests/fixtures/j.txt nvim/k.lua)
+  tests/fixtures/j.txt nvim/k.lua fuzz/l.txt)
 set(texts "int b = 2<sc>  // c" "#define X 1" "auto f = std::fopen(\"x\", \"r\")<sc>" "int c = 3<sc> <nolint>"
-  "int a = 1<sc>" "#include \"../x.hpp\"" "#include \"x.cmake\"" "#define Y 1  // c" "#define Z 1  // c" "-- c")
+  "int a = 1<sc>" "#include \"../x.hpp\"" "#include \"x.cmake\"" "#define Y 1  // c" "#define Z 1  // c" "-- c" "int f = 6<sc> <nolint>")
 set(fixed "src/a.txt:1: ${comment_why}" "src/b.txt:1: ${op_why}" "tests/d.txt:1: ${fixture_why}"
   "tests/e.txt:1: ${nolint_why}" "src/vcpkg_installed/f.txt:0: ${vcpkg_why}" "src/g.txt:1: ${stays_why}"
-  "src/h.txt:1: ${names_why}")
+  "src/h.txt:1: ${names_why}" "fuzz/l.txt:1: ${nolint_why}")
 
 function(spot where root cwd out)
   if(where STREQUAL "cwd")

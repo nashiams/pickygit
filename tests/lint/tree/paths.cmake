@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.29)
 set(seed 9157)
 include(${CMAKE_CURRENT_LIST_DIR}/../random.cmake)
-set(tops src tests)
+set(tops src tests fuzz)
 list(LENGTH tops top_count)
 set(odd " " "#" "$" "@" "'" "{" "}" "(" ")" "+" "," "=" "~" "!" "%" "&" "-" "." "^" "_" "`" "é" "王" "Д" "<lb>x<rb>")
 if(NOT CMAKE_HOST_WIN32)
