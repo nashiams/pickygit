@@ -14,6 +14,7 @@ struct ChangedFile {
   bool binary{};
   bool link{};
   std::vector<Import> imports{};
+  std::vector<Import> old_imports{};
 };
 struct Commit {
   std::vector<std::uint32_t> files{};
@@ -31,6 +32,7 @@ enum class Place { first, middle, last };
 inline auto indexes(std::size_t count) {
   return std::views::iota(std::uint32_t{}, static_cast<std::uint32_t>(count));
 }
+bool added(const FileDiff& diff);
 bool deleted(const FileDiff& diff);
 Place place_of(const ChangedFile& file);
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other);

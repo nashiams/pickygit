@@ -59,6 +59,13 @@ class Change {
     return *this;
   }
 
+  Change& used(const std::vector<std::string>& paths) {
+    for (const std::string& path : paths) {
+      file_.old_imports.push_back({Candidate{.suffix = false, .text = path}});
+    }
+    return *this;
+  }
+
   operator ChangedFile() const { return file_; }
 
  private:
