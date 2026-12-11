@@ -14,9 +14,9 @@ Paths found(const Paths& changed, const std::string& importer, const std::string
   return matched(Language::python, changed, importer, module);
 }
 
-Candidate full(const std::string& text) { return Candidate{.suffix = false, .text = text}; }
+Candidate full(const std::string& text) { return Candidate{.match = Match::path, .text = text}; }
 
-Candidate tail(const std::string& text) { return Candidate{.suffix = true, .text = text}; }
+Candidate tail(const std::string& text) { return Candidate{.match = Match::suffix, .text = text}; }
 }
 
 TEST_CASE("a dotted name gives a/b.py then a/b/__init__.py") {

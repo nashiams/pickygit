@@ -23,4 +23,5 @@ std::vector<std::string> typescript_imports(const TSLanguage& grammar, std::stri
 std::vector<std::string> cpp_imports(const TSLanguage& grammar, std::string_view text);
 std::vector<std::string> rust_imports(const TSLanguage& grammar, std::string_view text);
 std::vector<std::string> python_imports(const TSLanguage& grammar, std::string_view text);
+std::vector<std::string> go_imports(const TSLanguage& grammar, std::string_view text);
 }

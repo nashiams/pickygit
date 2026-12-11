@@ -113,7 +113,7 @@ TEST_CASE("a commit merged with a migration keeps base-name order, whatever its 
 TEST_CASE("an import finds a renamed file by its new path, and never a deleted file") {
   const ChangedFile gone = Change("c/util.hpp").new_mode("");
   ChangedFile user = Change("b.cpp");
-  user.imports.push_back({Candidate{.suffix = true, .text = "util.hpp"}});
+  user.imports.push_back({Candidate{.match = Match::suffix, .text = "util.hpp"}});
   CHECK(shown({Change("a/util.hpp"), user, gone}) == Shown{"a/util.hpp", "b.cpp", "c/util.hpp"});
   CHECK(shown({gone, user, Change("a/util.hpp")}) == Shown{"a/util.hpp", "b.cpp", "c/util.hpp"});
   const ChangedFile moved = Change("d/pure.hpp").from("a/pure.hpp").old_mode("").new_mode("");

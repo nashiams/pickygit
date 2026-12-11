@@ -14,10 +14,10 @@ Paths found(const Paths& changed, const std::string& importer, const std::string
   return matched(Language::typescript, changed, importer, specifier);
 }
 
-Import all(bool suffix, const Paths& texts) {
+Import all(Match match, const Paths& texts) {
   Import import;
   for (const std::string& text : texts) {
-    import.push_back(Candidate{.suffix = suffix, .text = text});
+    import.push_back(Candidate{.match = match, .text = text});
   }
   return import;
 }
@@ -25,35 +25,37 @@ Import all(bool suffix, const Paths& texts) {
 
 TEST_CASE("a relative specifier gives full paths: as written, each extension, then index") {
   CHECK(candidates(Language::typescript, "a/b/m.ts", "./x") ==
-        all(false, {"a/b/x", "a/b/x.ts", "a/b/x.tsx", "a/b/x.mts", "a/b/x.cts", "a/b/x.js",
-                    "a/b/x.jsx", "a/b/x.mjs", "a/b/x.cjs", "a/b/x/index.ts", "a/b/x/index.tsx",
-                    "a/b/x/index.mts", "a/b/x/index.cts", "a/b/x/index.js", "a/b/x/index.jsx",
-                    "a/b/x/index.mjs", "a/b/x/index.cjs"}));
+        all(Match::path, {"a/b/x", "a/b/x.ts", "a/b/x.tsx", "a/b/x.mts", "a/b/x.cts", "a/b/x.js",
+                          "a/b/x.jsx", "a/b/x.mjs", "a/b/x.cjs", "a/b/x/index.ts",
+                          "a/b/x/index.tsx", "a/b/x/index.mts", "a/b/x/index.cts", "a/b/x/index.js",
+                          "a/b/x/index.jsx", "a/b/x/index.mjs", "a/b/x/index.cjs"}));
 }
 
 TEST_CASE("a bare specifier gives the same candidates as suffixes") {
-  CHECK(candidates(Language::typescript, "a/b/m.ts", "pkg/z") ==
-        all(true, {"pkg/z", "pkg/z.ts", "pkg/z.tsx", "pkg/z.mts", "pkg/z.cts", "pkg/z.js",
-                   "pkg/z.jsx", "pkg/z.mjs", "pkg/z.cjs", "pkg/z/index.ts", "pkg/z/index.tsx",
-                   "pkg/z/index.mts", "pkg/z/index.cts", "pkg/z/index.js", "pkg/z/index.jsx",
-                   "pkg/z/index.mjs", "pkg/z/index.cjs"}));
+  CHECK(
+      candidates(Language::typescript, "a/b/m.ts", "pkg/z") ==
+      all(Match::suffix, {"pkg/z", "pkg/z.ts", "pkg/z.tsx", "pkg/z.mts", "pkg/z.cts", "pkg/z.js",
+                          "pkg/z.jsx", "pkg/z.mjs", "pkg/z.cjs", "pkg/z/index.ts",
+                          "pkg/z/index.tsx", "pkg/z/index.mts", "pkg/z/index.cts", "pkg/z/index.js",
+                          "pkg/z/index.jsx", "pkg/z/index.mjs", "pkg/z/index.cjs"}));
   CHECK(found({"src/pkg/z.ts", "pkg/zz.ts", "xpkg/z.ts"}, "a/b/x.ts", "pkg/z") ==
         Paths{"src/pkg/z.ts"});
 }
 
 TEST_CASE("a javascript extension is swapped for typescript's right after the path as written") {
-  CHECK(
-      candidates(Language::typescript, "a/m.ts", "./x.js") ==
-      all(false, {"a/x.js", "a/x.ts", "a/x.tsx", "a/x.js.ts", "a/x.js.tsx", "a/x.js.mts",
-                  "a/x.js.cts", "a/x.js.js", "a/x.js.jsx", "a/x.js.mjs", "a/x.js.cjs",
-                  "a/x.js/index.ts", "a/x.js/index.tsx", "a/x.js/index.mts", "a/x.js/index.cts",
-                  "a/x.js/index.js", "a/x.js/index.jsx", "a/x.js/index.mjs", "a/x.js/index.cjs"}));
+  CHECK(candidates(Language::typescript, "a/m.ts", "./x.js") ==
+        all(Match::path,
+            {"a/x.js", "a/x.ts", "a/x.tsx", "a/x.js.ts", "a/x.js.tsx", "a/x.js.mts", "a/x.js.cts",
+             "a/x.js.js", "a/x.js.jsx", "a/x.js.mjs", "a/x.js.cjs", "a/x.js/index.ts",
+             "a/x.js/index.tsx", "a/x.js/index.mts", "a/x.js/index.cts", "a/x.js/index.js",
+             "a/x.js/index.jsx", "a/x.js/index.mjs", "a/x.js/index.cjs"}));
   CHECK(candidates(Language::typescript, "a/m.ts", "pkg/x.mjs") ==
-        all(true, {"pkg/x.mjs", "pkg/x.mts", "pkg/x.mjs.ts", "pkg/x.mjs.tsx", "pkg/x.mjs.mts",
-                   "pkg/x.mjs.cts", "pkg/x.mjs.js", "pkg/x.mjs.jsx", "pkg/x.mjs.mjs",
-                   "pkg/x.mjs.cjs", "pkg/x.mjs/index.ts", "pkg/x.mjs/index.tsx",
-                   "pkg/x.mjs/index.mts", "pkg/x.mjs/index.cts", "pkg/x.mjs/index.js",
-                   "pkg/x.mjs/index.jsx", "pkg/x.mjs/index.mjs", "pkg/x.mjs/index.cjs"}));
+        all(Match::suffix,
+            {"pkg/x.mjs", "pkg/x.mts", "pkg/x.mjs.ts", "pkg/x.mjs.tsx", "pkg/x.mjs.mts",
+             "pkg/x.mjs.cts", "pkg/x.mjs.js", "pkg/x.mjs.jsx", "pkg/x.mjs.mjs", "pkg/x.mjs.cjs",
+             "pkg/x.mjs/index.ts", "pkg/x.mjs/index.tsx", "pkg/x.mjs/index.mts",
+             "pkg/x.mjs/index.cts", "pkg/x.mjs/index.js", "pkg/x.mjs/index.jsx",
+             "pkg/x.mjs/index.mjs", "pkg/x.mjs/index.cjs"}));
 }
 
 TEST_CASE("./x.js from a/m.ts finds a/x.ts") {

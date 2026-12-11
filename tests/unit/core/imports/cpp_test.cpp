@@ -10,9 +10,9 @@ namespace pickygit {
 namespace {
 using Paths = std::vector<std::string>;
 
-Candidate full(const std::string& text) { return Candidate{.suffix = false, .text = text}; }
+Candidate full(const std::string& text) { return Candidate{.match = Match::path, .text = text}; }
 
-Candidate tail(const std::string& text) { return Candidate{.suffix = true, .text = text}; }
+Candidate tail(const std::string& text) { return Candidate{.match = Match::suffix, .text = text}; }
 }
 
 TEST_CASE("a quoted include gives the path from the including file's folder, then a suffix") {

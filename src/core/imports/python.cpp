@@ -13,8 +13,8 @@ Import python_candidates(std::string_view importer, std::string_view module) {
   std::string path(module.substr(dots));
   std::ranges::replace(path, '.', '/');
   if (dots == 0) {
-    return {Candidate{.suffix = true, .text = path + ".py"},
-            Candidate{.suffix = true, .text = path + "/__init__.py"}};
+    return {Candidate{.match = Match::suffix, .text = path + ".py"},
+            Candidate{.match = Match::suffix, .text = path + "/__init__.py"}};
   }
   std::string climb;
   for ([[maybe_unused]] const std::size_t up :
@@ -25,7 +25,7 @@ Import python_candidates(std::string_view importer, std::string_view module) {
   if (!folder) {
     return {};
   }
-  return {Candidate{.suffix = false, .text = *folder + ".py"},
-          Candidate{.suffix = false, .text = *folder + "/__init__.py"}};
+  return {Candidate{.match = Match::path, .text = *folder + ".py"},
+          Candidate{.match = Match::path, .text = *folder + "/__init__.py"}};
 }
 }

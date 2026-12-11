@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.29)
+project(tree-sitter-go LANGUAGES C)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+add_library(tree-sitter-go STATIC src/parser.c)
+target_include_directories(tree-sitter-go PRIVATE src INTERFACE $<INSTALL_INTERFACE:include>)
+install(TARGETS tree-sitter-go EXPORT unofficial-tree-sitter-go)
+install(FILES bindings/c/tree_sitter/tree-sitter-go.h DESTINATION include/tree_sitter)
+install(EXPORT unofficial-tree-sitter-go NAMESPACE unofficial::tree-sitter-go:: FILE unofficial-tree-sitter-go-config.cmake
+  DESTINATION share/unofficial-tree-sitter-go)

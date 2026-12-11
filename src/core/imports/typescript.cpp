@@ -31,19 +31,20 @@ Import typescript_candidates(std::string_view importer, std::string_view specifi
     return {};
   }
   const std::string index = *path + (relative && path->empty() ? "index" : "/index");
-  Import found{Candidate{.suffix = !relative, .text = *path}};
+  const Match match = relative ? Match::path : Match::suffix;
+  Import found{Candidate{.match = match, .text = *path}};
   for (const Swap& swap : swaps) {
     if (path->ends_with(swap.javascript)) {
       found.push_back(Candidate{
-          .suffix = !relative,
+          .match = match,
           .text = path->substr(0, path->size() - swap.javascript.size()).append(swap.typescript)});
     }
   }
   for (const std::string_view extension : extensions) {
-    found.push_back(Candidate{.suffix = !relative, .text = std::string(*path).append(extension)});
+    found.push_back(Candidate{.match = match, .text = std::string(*path).append(extension)});
   }
   for (const std::string_view extension : extensions) {
-    found.push_back(Candidate{.suffix = !relative, .text = std::string(index).append(extension)});
+    found.push_back(Candidate{.match = match, .text = std::string(index).append(extension)});
   }
   return found;
 }

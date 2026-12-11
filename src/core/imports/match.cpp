@@ -11,18 +11,45 @@
 #include "core/imports/imports.hpp"
 
 namespace pickygit {
+namespace {
+std::vector<std::string> tails(const std::string& path) {
+  std::vector<std::string> found;
+  if (!path.empty()) {
+    found.push_back(path);
+  }
+  for (const std::size_t slash : std::views::iota(std::size_t{}, path.size())) {
+    if (path[slash] == '/') {
+      found.push_back(path.substr(slash + 1));
+    }
+  }
+  return found;
+}
+
+std::vector<Candidate> keys_of(const Candidate& candidate) {
+  if (candidate.match != Match::package) {
+    return {candidate};
+  }
+  std::vector<Candidate> keys;
+  for (const std::string& tail : tails(candidate.text + "/")) {
+    keys.push_back(Candidate{.match = Match::package, .text = tail});
+  }
+  return keys;
+}
+}
+
 PathIndex index_paths(std::span<const std::string> paths) {
   PathIndex index;
   std::uint32_t at = 0;
   for (const std::string& path : paths) {
     if (!path.empty()) {
-      index.emplace(Candidate{.suffix = false, .text = path}, at);
-      index.emplace(Candidate{.suffix = true, .text = path}, at);
+      index.emplace(Candidate{.match = Match::path, .text = path}, at);
     }
-    for (const std::size_t slash : std::views::iota(std::size_t{}, path.size())) {
-      if (path[slash] == '/') {
-        index.emplace(Candidate{.suffix = true, .text = path.substr(slash + 1)}, at);
-      }
+    for (const std::string& tail : tails(path)) {
+      index.emplace(Candidate{.match = Match::suffix, .text = tail}, at);
+    }
+    const std::string folder = path.substr(0, path.rfind('/') + 1);
+    if (path.ends_with(".go") && !folder.empty()) {
+      index.emplace(Candidate{.match = Match::package, .text = folder}, at);
     }
     ++at;
   }
@@ -34,13 +61,19 @@ std::vector<std::uint32_t> imported(const PathIndex& index, std::uint32_t import
   std::set<std::uint32_t> found;
   for (const Import& import : imports) {
     for (const Candidate& candidate : import) {
-      const auto [first, last] = index.equal_range(candidate);
-      for (const auto& match : std::ranges::subrange(first, last)) {
-        if (match.second != importer) {
-          found.insert(match.second);
+      std::vector<std::uint32_t> matches;
+      for (const Candidate& key : keys_of(candidate)) {
+        const auto [first, last] = index.equal_range(key);
+        for (const auto& match : std::ranges::subrange(first, last)) {
+          matches.push_back(match.second);
         }
       }
-      if (first != last) {
+      for (const std::uint32_t at : matches) {
+        if (at != importer) {
+          found.insert(at);
+        }
+      }
+      if (!matches.empty()) {
         break;
       }
     }
@@ -62,6 +95,9 @@ Import candidates(Language language, std::string_view importer, std::string_view
       break;
     case Language::python:
       found = imports_detail::python_candidates(importer, text);
+      break;
+    case Language::go:
+      found = imports_detail::go_candidates(text);
       break;
   }
   return found;

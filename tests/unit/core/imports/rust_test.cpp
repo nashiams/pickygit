@@ -14,9 +14,9 @@ Paths found(const Paths& changed, const std::string& importer, const std::string
   return matched(Language::rust, changed, importer, text);
 }
 
-Candidate full(const std::string& text) { return Candidate{.suffix = false, .text = text}; }
+Candidate full(const std::string& text) { return Candidate{.match = Match::path, .text = text}; }
 
-Candidate tail(const std::string& text) { return Candidate{.suffix = true, .text = text}; }
+Candidate tail(const std::string& text) { return Candidate{.match = Match::suffix, .text = text}; }
 }
 
 TEST_CASE("mod x gives x.rs then x/mod.rs in the declaring file's module folder") {

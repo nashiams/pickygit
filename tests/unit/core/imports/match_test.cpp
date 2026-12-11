@@ -8,9 +8,9 @@
 
 namespace pickygit {
 namespace {
-Candidate full(const std::string& text) { return Candidate{.suffix = false, .text = text}; }
+Candidate full(const std::string& text) { return Candidate{.match = Match::path, .text = text}; }
 
-Candidate tail(const std::string& text) { return Candidate{.suffix = true, .text = text}; }
+Candidate tail(const std::string& text) { return Candidate{.match = Match::suffix, .text = text}; }
 
 std::vector<std::uint32_t> edges(const std::vector<std::string>& paths, std::uint32_t importer,
                                  const std::vector<Import>& imports) {

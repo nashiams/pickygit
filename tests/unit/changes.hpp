@@ -56,14 +56,14 @@ class Change {
 
   Change& uses(const std::vector<std::string>& paths) {
     for (const std::string& path : paths) {
-      file_.imports.push_back({Candidate{.suffix = false, .text = path}});
+      file_.imports.push_back({Candidate{.match = Match::path, .text = path}});
     }
     return *this;
   }
 
   Change& used(const std::vector<std::string>& paths) {
     for (const std::string& path : paths) {
-      file_.old_imports.push_back({Candidate{.suffix = false, .text = path}});
+      file_.old_imports.push_back({Candidate{.match = Match::path, .text = path}});
     }
     return *this;
   }

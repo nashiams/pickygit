@@ -32,8 +32,8 @@ std::string module_folder(std::string_view importer) {
 Import rust_candidates(std::string_view importer, std::string_view text) {
   if (text.starts_with("mod ")) {
     const std::string module = module_folder(importer) + std::string(text.substr(4));
-    return {Candidate{.suffix = false, .text = module + ".rs"},
-            Candidate{.suffix = false, .text = module + "/mod.rs"}};
+    return {Candidate{.match = Match::path, .text = module + ".rs"},
+            Candidate{.match = Match::path, .text = module + "/mod.rs"}};
   }
   std::vector<std::string> modules;
   std::string module;
@@ -43,8 +43,8 @@ Import rust_candidates(std::string_view importer, std::string_view text) {
   }
   Import found;
   for (const std::string& path : modules | std::views::reverse) {
-    found.push_back(Candidate{.suffix = true, .text = path + ".rs"});
-    found.push_back(Candidate{.suffix = true, .text = path + "/mod.rs"});
+    found.push_back(Candidate{.match = Match::suffix, .text = path + ".rs"});
+    found.push_back(Candidate{.match = Match::suffix, .text = path + "/mod.rs"});
   }
   return found;
 }
