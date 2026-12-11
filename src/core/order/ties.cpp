@@ -1,10 +1,12 @@
 #include <algorithm>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <ranges>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/order/order.hpp"
@@ -53,7 +55,8 @@ Dag dag_of(const Graph& next, std::span<const std::uint32_t> group) {
   return dag;
 }
 
-std::vector<std::int64_t> dependents_of(const Graph& next, std::span<const std::uint32_t> group) {
+std::vector<std::int64_t> dependents_of(const Graph& next, std::span<const std::uint32_t> group,
+                                        std::size_t files) {
   const Dag dag = dag_of(next, group);
   const auto size = static_cast<std::uint32_t>(dag.order.size());
   std::vector<std::uint32_t> slot(group.size());
@@ -74,7 +77,7 @@ std::vector<std::int64_t> dependents_of(const Graph& next, std::span<const std::
     for (const std::uint32_t at : std::views::iota(start, size)) {
       const std::uint32_t bit = at - start;
       count[at] += std::popcount(reached[at]);
-      reached[at] |= bit < width ? std::uint64_t{1} << bit : 0;
+      reached[at] |= bit < width && dag.order[at] < files ? std::uint64_t{1} << bit : 0;
       for (const std::uint32_t to : forward[at]) {
         reached[to] |= reached[at];
       }
@@ -91,20 +94,21 @@ std::vector<std::int64_t> dependents_of(const Graph& next, std::span<const std::
 Ties ties_of(std::span<const ChangedFile> files, std::span<const std::uint32_t> group,
              const Graph& next) {
   Ties ties{.folder = {},
-            .dependents = dependents_of(next, group),
+            .dependents = dependents_of(next, group, files.size()),
             .fresh = std::vector<bool>(files.size(), true)};
+  std::vector<std::pair<bool, std::string>> first;
   for (const ChangedFile& file : files) {
-    ties.folder.push_back(file.diff.new_path);
+    first.emplace_back(plan_detail::is_test(file), file.diff.new_path);
   }
   for (const std::uint32_t at : indexes(files.size())) {
     const std::uint32_t node = group[at];
-    ties.folder[node] = std::min(ties.folder[node], files[at].diff.new_path);
+    first[node] = std::min(first[node], first[at]);
     if (!plan_detail::added(files[at].diff)) {
       ties.fresh[node] = false;
     }
   }
-  for (std::string& folder : ties.folder) {
-    folder = plan_detail::folder_of(folder);
+  for (const std::pair<bool, std::string>& file : first) {
+    ties.folder.push_back(plan_detail::folder_of(file.second));
   }
   return ties;
 }
