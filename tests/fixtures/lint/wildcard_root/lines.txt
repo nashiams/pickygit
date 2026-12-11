@@ -1,0 +1,2 @@
+../../lint:1:x: error[XY]/wildcard_root/src/a.txt 1
+../../lint:1:x: error[XY]/wildcard_root/tests/a.txt 1
