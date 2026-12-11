@@ -1,9 +1,10 @@
 #include <algorithm>
+#include <compare>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "core/imports/imports.hpp"
@@ -15,6 +16,13 @@ using plan_detail::indexes;
 using plan_detail::Place;
 
 namespace {
+struct Pick {
+  bool waiting;
+  Place place;
+  std::optional<Tie> tie;
+  auto operator<=>(const Pick&) const = default;
+};
+
 std::vector<std::set<std::uint32_t>> needs_of(std::span<const ChangedFile> files, const Graph& next,
                                               std::span<const std::uint32_t> group,
                                               std::span<const Place> own) {
@@ -81,7 +89,7 @@ void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
 
 std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph& next,
                                  std::span<const std::uint32_t> group, std::span<const Place> own,
-                                 std::span<const std::uint32_t> placed) {
+                                 std::span<const std::uint32_t> placed, const Ties& ties) {
   const std::vector<std::set<std::uint32_t>> needs = needs_of(files, next, group, own);
   std::vector<std::uint32_t> waits(group.size());
   std::vector<std::vector<std::uint32_t>> needed_by(group.size());
@@ -94,11 +102,16 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph
   std::vector<Place> place(own.begin(), own.end());
   std::vector<std::uint32_t> left = nodes_in(placed, group);
   std::vector<std::uint32_t> rank(group.size());
+  std::optional<std::string> previous;
   for (const std::uint32_t step : indexes(left.size())) {
     const auto best = std::ranges::min_element(left, {}, [&](std::uint32_t node) {
-      return std::pair<bool, Place>(waits[node] > 0, place[node]);
+      return Pick{
+          .waiting = waits[node] > 0,
+          .place = place[node],
+          .tie = own[node] == Place::last ? std::optional<Tie>{} : tie_of(ties, node, previous)};
     });
     rank[*best] = step;
+    previous = ties.folder[*best];
     for (const std::uint32_t node : needed_by[*best]) {
       --waits[node];
       place[node] = std::max(place[node], place[*best]);
