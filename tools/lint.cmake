@@ -30,6 +30,8 @@ endfunction()
 
 get_filename_component(ROOT "${ROOT}" ABSOLUTE)
 string(REPLACE "[" "[[]" pattern "${ROOT}")
+string(REPLACE "*" "[*]" pattern "${pattern}")
+string(REPLACE "?" "[?]" pattern "${pattern}")
 string(ASCII 9 11 12 32 blank)
 glob(src)
 glob(tests)
