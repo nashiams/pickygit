@@ -17,6 +17,7 @@ struct ChangedFile {
   bool link{};
   std::vector<Import> imports{};
   std::vector<Import> old_imports{};
+  std::uint64_t new_bytes{};
 };
 struct Commit {
   std::vector<std::uint32_t> files{};
@@ -29,6 +30,19 @@ struct Plan {
   bool operator==(const Plan&) const = default;
 };
 Plan plan(std::span<const ChangedFile> files);
+struct Count {
+  std::uint64_t files{};
+  std::uint64_t lines{};
+  bool operator==(const Count&) const = default;
+};
+struct Counts {
+  Count total{};
+  std::uint64_t binary_files{};
+  std::uint64_t binary_bytes{};
+  std::vector<Count> commits{};
+  bool operator==(const Counts&) const = default;
+};
+Counts count(std::span<const ChangedFile> files, const Plan& planned);
 namespace plan_detail {
 enum class Place { first, middle, last };
 using Graph = std::vector<std::vector<std::uint32_t>>;
