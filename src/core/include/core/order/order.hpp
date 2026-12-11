@@ -7,7 +7,7 @@
 
 #include "core/plan/plan.hpp"
 namespace pickygit::order_detail {
-using Graph = std::vector<std::vector<std::uint32_t>>;
+using plan_detail::Graph;
 struct Ties {
   std::vector<std::string> folder{};
   std::vector<std::int64_t> dependents{};
