@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <ranges>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/diff/diff.hpp"
@@ -32,6 +34,7 @@ enum class Place { first, middle, last };
 inline auto indexes(std::size_t count) {
   return std::views::iota(std::uint32_t{}, static_cast<std::uint32_t>(count));
 }
+std::string folder_of(std::string_view path);
 bool added(const FileDiff& diff);
 bool deleted(const FileDiff& diff);
 Place place_of(const ChangedFile& file);

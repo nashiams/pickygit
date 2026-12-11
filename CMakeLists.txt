@@ -28,7 +28,15 @@ set_source_files_properties(tests/unit/main.cpp PROPERTIES
 target_include_directories(pickygit_unit PRIVATE tests/unit)
 target_compile_definitions(pickygit_unit PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_unit PRIVATE pickygit_core doctest::doctest)
-add_test(NAME unit COMMAND pickygit_unit)
+if(DEFINED ENV{PICKYGIT_UNIT_EXCLUDE})
+  message(STATUS "pickygit_unit leaves out: $ENV{PICKYGIT_UNIT_EXCLUDE}")
+  set(unit_exclude "--test-case-exclude=$ENV{PICKYGIT_UNIT_EXCLUDE}")
+  add_test(NAME unit_exclude_matches_one
+    COMMAND pickygit_unit --count "--test-case=$ENV{PICKYGIT_UNIT_EXCLUDE}")
+  set_tests_properties(unit_exclude_matches_one PROPERTIES
+    PASS_REGULAR_EXPRESSION "current filters: 1(\r|\n|$)")
+endif()
+add_test(NAME unit COMMAND pickygit_unit ${unit_exclude})
 
 add_executable(pickygit_assert_probe tests/bin/assert_probe.cpp)
 target_link_libraries(pickygit_assert_probe PRIVATE pickygit_core)
