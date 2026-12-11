@@ -1,0 +1,18 @@
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -237,14 +237,4 @@
+-            if (!found_end_of_line) {
+-                return false;
+-            }
+-            if (first_comment_indent_length == -1) {
+-                first_comment_indent_length = (int32_t)indent_length;
+-            }
+-            while (lexer->lookahead && lexer->lookahead != '\n') {
+-                skip(lexer);
+-            }
+-            skip(lexer);
+-            indent_length = 0;
++            return false;
+         } else if (lexer->lookahead == '\\') {
+             skip(lexer);
+             if (lexer->lookahead == '\r') {
