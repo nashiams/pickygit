@@ -31,6 +31,7 @@ struct Plan {
 Plan plan(std::span<const ChangedFile> files);
 namespace plan_detail {
 enum class Place { first, middle, last };
+using Graph = std::vector<std::vector<std::uint32_t>>;
 inline auto indexes(std::size_t count) {
   return std::views::iota(std::uint32_t{}, static_cast<std::uint32_t>(count));
 }
@@ -43,6 +44,16 @@ void flatten(std::span<std::uint32_t> group);
 std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files);
 std::vector<Commit> commits_in(std::span<const std::uint32_t> order,
                                std::span<const std::uint32_t> group);
+bool is_test(const ChangedFile& file);
+struct Joins {
+  std::vector<std::uint32_t> into{};
+  Graph hubs{};
+};
+Joins joins_of(std::span<const ChangedFile> files, std::span<std::uint32_t> group,
+               const Graph& imports, const Graph& next);
+void reroute(const Joins& joins, Graph& next, std::vector<std::uint32_t>& group);
+void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t files);
+void join_tests(const Joins& joins, std::span<std::uint32_t> rank);
 std::vector<Commit> place_commits(std::span<const ChangedFile> files);
 }
 }
