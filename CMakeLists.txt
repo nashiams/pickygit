@@ -8,6 +8,9 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 include(cmake/warnings.cmake)
 include(cmake/sanitizers.cmake)
 include(cmake/llvm.cmake)
+if(MSVC)
+  add_link_options(binmode.obj)
+endif()
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
 
@@ -18,6 +21,11 @@ target_include_directories(pickygit_core PUBLIC src/core/include)
 target_link_libraries(pickygit_core PRIVATE nlohmann_json::nlohmann_json)
 
 add_executable(pickygit src/main.cpp)
+if(WIN32)
+  target_sources(pickygit PRIVATE src/streams_windows.cpp)
+else()
+  target_sources(pickygit PRIVATE src/streams_posix.cpp)
+endif()
 target_link_libraries(pickygit PRIVATE pickygit_core)
 
 enable_testing()
@@ -32,8 +40,13 @@ add_test(NAME unit COMMAND pickygit_unit)
 
 add_executable(pickygit_assert_probe tests/bin/assert_probe.cpp)
 target_link_libraries(pickygit_assert_probe PRIVATE pickygit_core)
+if(WIN32)
+  add_executable(pickygit_missing_handle tests/bin/missing_handle_windows.cpp)
+  target_link_libraries(pickygit_missing_handle PRIVATE pickygit_core)
+  set(missing_handle -DMISSING_HANDLE=$<TARGET_FILE:pickygit_missing_handle>)
+endif()
 add_test(NAME bin COMMAND ${CMAKE_COMMAND}
-  -DPICKYGIT=$<TARGET_FILE:pickygit> -DPROBE=$<TARGET_FILE:pickygit_assert_probe>
+  -DPICKYGIT=$<TARGET_FILE:pickygit> -DPROBE=$<TARGET_FILE:pickygit_assert_probe> ${missing_handle}
   -P ${PROJECT_SOURCE_DIR}/tests/bin/pickygit.cmake)
 
 add_custom_target(lint ALL
