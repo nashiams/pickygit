@@ -1,15 +1,19 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <span>
 #include <vector>
 
 #include "core/diff/diff.hpp"
+#include "core/imports/imports.hpp"
 namespace pickygit {
 struct ChangedFile {
   FileDiff diff{};
   bool code{};
   bool binary{};
   bool link{};
+  std::vector<Import> imports{};
 };
 struct Commit {
   std::vector<std::uint32_t> files{};
@@ -23,6 +27,12 @@ struct Plan {
 };
 Plan plan(std::span<const ChangedFile> files);
 namespace plan_detail {
+enum class Place { first, middle, last };
+inline auto indexes(std::size_t count) {
+  return std::views::iota(std::uint32_t{}, static_cast<std::uint32_t>(count));
+}
+bool deleted(const FileDiff& diff);
+Place place_of(const ChangedFile& file);
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other);
 void flatten(std::span<std::uint32_t> group);
 std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files);
