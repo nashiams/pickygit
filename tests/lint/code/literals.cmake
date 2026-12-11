@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.29)
 set(seed 7301)
 include(${CMAKE_CURRENT_LIST_DIR}/../random.cmake)
-set(tops src tests)
+set(tops src tests fuzz)
 list(LENGTH tops top_count)
 set(prefixes "<e>" u8 u U L)
 set(delims "<e>" x "ab_.:-+" "*/!=<lb><rb>{}" "#" "'" "<sc>,~^&|?<>%" "0123456789abcdef")
