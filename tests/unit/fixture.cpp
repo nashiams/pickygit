@@ -141,4 +141,13 @@ Git git_in(const std::string& folder) {
   CHECK(git);
   return git.value_or(Git{});
 }
+
+void write_file(const std::string& path, std::string_view text) {
+  const std::filesystem::path file = native(path);
+  std::error_code error;
+  std::filesystem::create_directories(file.parent_path(), error);
+  std::ofstream out(file, std::ios::binary);
+  out.write(text.data(), static_cast<std::streamsize>(text.size()));
+  CHECK(out.good());
+}
 }

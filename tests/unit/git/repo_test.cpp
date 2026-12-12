@@ -1,6 +1,9 @@
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "core/base.hpp"
 #include "fixture.hpp"
@@ -46,5 +49,70 @@ TEST_CASE("outside a repository, or inside a git dir, there is no top level") {
   const Folder repo = fixture("states/basic");
   CHECK(refusal(repo.path() + "/.git") ==
         "git rev-parse failed: fatal: this operation must be run in a work tree");
+}
+
+TEST_CASE("a bare repository is refused") {
+  const Folder repo = fixture("states/conflict");
+  const Folder bare = temp_folder();
+  CHECK(run_git(repo.path(), {"clone", "-q", "--bare", repo.path(), bare.path()}).status == 0);
+  CHECK(refusal(bare.path()) == "the repository is bare");
+}
+
+TEST_CASE("an unfinished merge, rebase, cherry-pick or revert, or unmerged files, are refused") {
+  using Steps = std::vector<std::vector<std::string>>;
+  const std::vector<std::pair<Steps, std::string>> states{
+      {{{"merge", "other"}}, "a merge is in progress"},
+      {{{"rebase", "other"}}, "a rebase is in progress"},
+      {{{"rebase", "--apply", "other"}}, "a rebase is in progress"},
+      {{{"cherry-pick", "other"}}, "a cherry-pick is in progress"},
+      {{{"checkout", "other", "--", "a.txt"},
+        {"commit", "-q", "-m", "again"},
+        {"revert", "--no-edit", "HEAD~1"}},
+       "a revert is in progress"},
+      {{{"checkout", "other", "--", "a.txt"},
+        {"stash", "-q"},
+        {"checkout", "-q", "HEAD~1"},
+        {"stash", "pop"}},
+       "the index has unmerged files"},
+      {{{"merge", "--squash", "other"}}, "the index has unmerged files"},
+  };
+  for (const auto& [steps, message] : states) {
+    INFO(message);
+    const Folder repo = fixture("states/conflict");
+    for (std::size_t at = 0; at < steps.size(); ++at) {
+      CHECK((run_git(repo.path(), steps[at]).status == 0) == (at + 1 < steps.size()));
+    }
+    CHECK(refusal(repo.path()) == message);
+  }
+}
+
+TEST_CASE("the markers are checked in order: merge, rebase, cherry-pick, revert") {
+  const Folder repo = fixture("states/basic");
+  const std::vector<std::pair<std::string, std::string>> steps{
+      {"REVERT_HEAD", "a revert is in progress"},
+      {"CHERRY_PICK_HEAD", "a cherry-pick is in progress"},
+      {"rebase-apply/rebasing", "a rebase is in progress"},
+      {"MERGE_HEAD", "a merge is in progress"}};
+  for (const auto& [marker, message] : steps) {
+    write_file(repo.path() + "/.git/" + marker, "");
+    CHECK(refusal(repo.path()) == message);
+  }
+}
+
+TEST_CASE("a stopped git am -3 is refused, and a git am whose patch did not apply is not") {
+  const Folder three = fixture("states/conflict");
+  const std::string patch = run_git(three.path(), {"format-patch", "-1", "--stdout", "other"}).out;
+  CHECK(run_git(three.path(), {"am", "-3"}, patch).status != 0);
+  CHECK(refusal(three.path()) == "the index has unmerged files");
+  const Folder plain = fixture("states/conflict");
+  CHECK(run_git(plain.path(), {"am"}, patch).status != 0);
+  CHECK(run_git(plain.path(), {"am", "--show-current-patch"}).status == 0);
+  CHECK(repo_in(plain.path()).git_dir == ".git");
+}
+
+TEST_CASE("a clean repo with untracked files passes") {
+  const Folder repo = fixture("states/conflict");
+  CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == "?? note.txt\n");
+  CHECK(repo_in(repo.path()).git_dir == ".git");
 }
 }

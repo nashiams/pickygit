@@ -1,22 +1,76 @@
+#include <array>
 #include <cstddef>
+#include <expected>
+#include <filesystem>
 #include <string>
+#include <string_view>
+#include <system_error>
 
 #include "core/base.hpp"
 #include "git/git.hpp"
 #include "git/repo.hpp"
 namespace pickygit {
-Result<Repo> find_repo(const Git& git) {
+namespace {
+constexpr std::array<std::array<std::string_view, 2>, 5> markers{{
+    {"MERGE_HEAD", "a merge is in progress"},
+    {"rebase-merge", "a rebase is in progress"},
+    {"rebase-apply/rebasing", "a rebase is in progress"},
+    {"CHERRY_PICK_HEAD", "a cherry-pick is in progress"},
+    {"REVERT_HEAD", "a revert is in progress"},
+}};
+
+std::unexpected<Error> refuse(std::string_view message) {
+  return std::unexpected(Error{Exit::usage, std::string(message)});
+}
+
+std::filesystem::path native(std::string_view text) {
+  return {std::u8string(text.begin(), text.end())};
+}
+
+Result<Repo> top_level(const Git& git) {
   return git.run({"rev-parse", "--show-toplevel", "--git-dir"})
+      .transform([&git](const std::string& out) {
+        const std::size_t end = out.find('\n');
+        return Repo{Git{git.program, out.substr(0, end)},
+                    out.substr(end + 1, out.size() - end - 2)};
+      });
+}
+
+Result<Repo> settled(const Repo& repo) {
+  for (const auto& [marker, message] : markers) {
+    std::error_code error;
+    if (std::filesystem::exists(git_path(repo, marker), error)) {
+      return refuse(message);
+    }
+  }
+  return repo.git.run({"ls-files", "-u", "-z"})
+      .and_then([&repo](const std::string& unmerged) -> Result<Repo> {
+        if (!unmerged.empty()) {
+          return refuse("the index has unmerged files");
+        }
+        return repo;
+      });
+}
+}
+
+Result<Repo> find_repo(const Git& git) {
+  return git.run({"rev-parse", "--is-bare-repository"})
       .transform_error([](const Error& error) {
         if (error.message.starts_with("git rev-parse failed: fatal: not a git repository")) {
           return Error{Exit::usage, "not inside a git repository"};
         }
         return error;
       })
-      .transform([&git](const std::string& out) {
-        const std::size_t end = out.find('\n');
-        return Repo{Git{git.program, out.substr(0, end)},
-                    out.substr(end + 1, out.size() - end - 2)};
-      });
+      .and_then([&git](const std::string& bare) -> Result<Repo> {
+        if (bare == "true\n") {
+          return refuse("the repository is bare");
+        }
+        return top_level(git);
+      })
+      .and_then([](const Repo& repo) { return settled(repo); });
+}
+
+std::filesystem::path git_path(const Repo& repo, std::string_view name) {
+  return native(repo.git.folder) / native(repo.git_dir) / native(name);
 }
 }

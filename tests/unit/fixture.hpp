@@ -42,6 +42,7 @@ Ran run_git(const std::string& folder, const std::vector<std::string>& args,
             std::string_view input = {});
 std::string relative_to_here(const std::string& folder);
 Git git_in(const std::string& folder);
+void write_file(const std::string& path, std::string_view text);
 
 template <class T>
 std::string usage_error(const Result<T>& result) {
