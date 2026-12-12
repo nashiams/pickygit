@@ -128,4 +128,34 @@ TEST_CASE("states/unborn leaves an unborn branch with its files untracked") {
   CHECK(run_git(repo.path(), {"status", "--porcelain", "--untracked-files=all"}).out ==
         "?? a.txt\n?? sub/b.txt\n");
 }
+
+TEST_CASE("an exchange reads each request's answer before it writes the next") {
+  const Folder repo = fixture("states/basic");
+  const Git git = git_in(repo.path());
+  CHECK(git.exchange({"cat-file", "--batch"}, {"HEAD:sub/b.txt\n", "HEAD:nope\n", "HEAD:a.txt\n"},
+                     Answer::object) ==
+        std::vector<std::string>{
+            "61780798228d17af2d34fce4cfbdf35556832472 blob 2\nb\n\n", "HEAD:nope missing\n",
+            "0ff3bbb9c8bba2291654cd64067fa417ff54c508 blob 51\n"
+            "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n\n"});
+  CHECK(git.exchange({"check-attr", "-z", "--stdin", "filter"}, {std::string("a.txt\0", 6)},
+                     Answer::attribute) ==
+        std::vector<std::string>{std::string("a.txt\0filter\0unspecified\0", 25)});
+  CHECK(usage_error(git.exchange({"cat-file", "--nope"}, {}, Answer::object)) ==
+        "git cat-file failed: error: unknown option `nope'");
+}
+
+TEST_CASE("an exchange of more answers than a pipe holds finishes") {
+  const Folder repo = fixture("states/basic");
+  std::vector<std::string> paths;
+  for (int at = 0; at < 5000; ++at) {
+    paths.push_back("some/longer/folder/name/file" + std::to_string(at) + ".txt" + '\0');
+  }
+  const std::vector<std::string> answers =
+      git_in(repo.path())
+          .exchange({"check-attr", "-z", "--stdin", "filter"}, paths, Answer::attribute)
+          .value_or(std::vector<std::string>{});
+  CHECK(answers.size() == paths.size());
+  CHECK(answers.back() == paths.back() + std::string("filter\0unspecified\0", 19));
+}
 }

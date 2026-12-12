@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -7,6 +9,7 @@
 #include <vector>
 
 #include "core/base.hpp"
+#include "core/diff/diff.hpp"
 #include "fixture.hpp"
 #include "git/change.hpp"
 #include "git/env.hpp"
@@ -252,6 +255,13 @@ TEST_CASE("renames are found among more than 100 deleted and 100 new files") {
         std::string_view(line.begin(), line.end()).starts_with("rename to moved/b") ? 1U : 0U;
   }
   CHECK(renames == 101);
+  const Repo found = find_repo(git_in(repo.path())).value_or(Repo{});
+  const std::vector<FileText> texts =
+      read_files(found, change, parse_diff(change.diff).value_or(std::vector<FileDiff>{}))
+          .value_or(std::vector<FileText>{});
+  CHECK(std::ranges::count_if(texts, [](const FileText& file) {
+          return file.old_text.ends_with("end\n") && file.new_text.ends_with("END\n");
+        }) == 101);
 }
 
 TEST_CASE("a pickygit folder or files.index that cannot be written gives the path and the reason") {
@@ -267,5 +277,32 @@ TEST_CASE("a pickygit folder or files.index that cannot be written gives the pat
       usage_error(read_change(find_repo(git_in(index.path())).value_or(Repo{})));
   CHECK(copy.starts_with("cannot write .git/pickygit/files.index: "));
   CHECK(copy.size() > std::string("cannot write .git/pickygit/files.index: ").size());
+}
+
+TEST_CASE("each changed file's texts, a binary's size and the filter attribute are read") {
+  const Folder folder = fixture("states/binary");
+  CHECK(run_git(folder.path(), {"config", "core.fileMode", "false"}).status == 0);
+  CHECK(run_git(folder.path(), {"update-index", "--chmod=+x", "run.sh"}).status == 0);
+  CHECK(run_git(folder.path(), {"config", "diff.renames", "false"}).status == 0);
+  CHECK(run_git(folder.path(), {"config", "diff.renameLimit", "1"}).status == 0);
+  const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
+  const Uncommitted change = read_change(repo).value_or(Uncommitted{});
+  CHECK(change.diff.contains("\nGIT binary patch\nliteral 10\n"));
+  const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});
+  const std::vector<FileText> texts =
+      read_files(repo, change, files).value_or(std::vector<FileText>{});
+  std::vector<std::string> seen;
+  for (std::size_t at = 0; at < files.size() && at < texts.size(); ++at) {
+    const FileText& text = texts[at];
+    seen.push_back(files[at].new_path + "|" + text.filter + "|" + text.old_text + "|" +
+                   text.new_text + "|" + std::to_string(text.new_bytes));
+  }
+  CHECK(seen ==
+        std::vector<std::string>{"add.txt|unspecified||added\n|6", "doc.lfs|lfs||plain\n|6",
+                                 "edit.txt|unspecified|a\nb\n|a\nB\n|4",
+                                 "gone.txt|unspecified|gone\n||0", "image.bin|unspecified|||10",
+                                 "moved.txt|unspecified|same\ntext\n|same\ntext\n|10",
+                                 "renamed.txt|unspecified|1\n2\n3\n4\n5\n|1\n2\n3\n4\nfive\n|13",
+                                 "run.sh|unspecified|echo\n|echo\n|5"});
 }
 }

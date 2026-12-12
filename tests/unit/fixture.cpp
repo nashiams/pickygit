@@ -100,6 +100,10 @@ Folder fixture(std::string_view name) {
   CHECK(!stream.empty());
   CHECK(run_git(repo.path(), {"init", "-q"}).status == 0);
   CHECK(run_git(repo.path(), {"fast-import", "--quiet"}, stream).status == 0);
+  const std::filesystem::path config = native(repo.path()) / ".git" / "config";
+  write_file(utf8(config),
+             read_file(config) +
+                 "[filter \"lfs\"]\n\tprocess =\n\tclean =\n\tsmudge =\n\trequired = false\n");
   CHECK(run_git(repo.path(), {"checkout", "-q", "main"}).status == 0);
   if (run_git(repo.path(), {"rev-list", "--count", "main"}).out == "1\n") {
     CHECK(run_git(repo.path(), {"update-ref", "-d", "HEAD"}).status == 0);
