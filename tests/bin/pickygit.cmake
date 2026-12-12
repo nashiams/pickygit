@@ -32,24 +32,27 @@ endif()
 
 expect("continued\n" "" 0 ${PROBE})
 
-function(expect_bug stdout)
-  capture(${PROBE} ${ARGN})
-  set(want "args.size() < 2 || std::string_view(\"\\\"\\\\\").empty()")
-  set(shape "^{\"error\":\"bug\",\"expr\":\"[^\n]*\",\"file\":\"[^\n]*\",\"line\":13}\n$")
+function(expect_bug stdout want source line)
+  capture(${ARGN})
+  set(shape "^{\"error\":\"bug\",\"expr\":\"[^\n]*\",\"file\":\"[^\n]*\",\"line\":${line}}\n$")
   string(JSON keys ERROR_VARIABLE problem LENGTH "${err}")
   string(JSON expr ERROR_VARIABLE problem GET "${err}" expr)
   string(JSON file ERROR_VARIABLE problem GET "${err}" file)
   if(NOT out STREQUAL stdout OR NOT err MATCHES "${shape}" OR NOT keys STREQUAL "4"
-      OR NOT expr STREQUAL want OR NOT file MATCHES "assert_probe\\.cpp$" OR NOT code STREQUAL "4")
-    message(SEND_ERROR "${PROBE} ${ARGN}\n"
+      OR NOT expr STREQUAL want OR NOT file MATCHES "${source}$" OR NOT code STREQUAL "4")
+    message(SEND_ERROR "${ARGN}\n"
       " stdout [${out}]\n   want [${stdout}]\n"
       " stderr [${err}]\n   want ${shape}\n"
-      "   with expr ${want} and a file ending in assert_probe.cpp (${problem})\n"
+      "   with expr ${want} and a file ending in ${source} (${problem})\n"
       " exit ${code}, want 4")
   endif()
 endfunction()
-expect_bug("" one)
-expect_bug("kept\n" one two)
+set(probe "args.size() < 2 || std::string_view(\"\\\"\\\\\").empty()")
+expect_bug("" "${probe}" "assert_probe\\.cpp" 13 ${PROBE} one)
+expect_bug("kept\n" "${probe}" "assert_probe\\.cpp" 13 ${PROBE} one two)
+expect_bug("" "std::ranges::none_of(args, [](const std::string& arg) { return arg.empty(); })"
+  "src[/\\\\]git[/\\\\]git\\.cpp" 60 ${UNIT} --no-intro --no-skip
+  "--test-case=an empty argument to git is a bug")
 
 function(expect_full stream other exit)
   if(stream STREQUAL "stdout")
@@ -66,4 +69,19 @@ endfunction()
 if(EXISTS /dev/full)
   expect_full(stdout "pickygit: cannot write to stdout\n" 1 ${PICKYGIT} --version)
   expect_full(stderr "kept\n" 4 ${PROBE} one two)
+endif()
+
+function(expect_closed_pipe stderr exit)
+  file(REMOVE closed.fifo)
+  execute_process(COMMAND mkfifo closed.fifo RESULT_VARIABLE made)
+  execute_process(COMMAND sh -c "exec 3<>closed.fifo 4>closed.fifo 3<&-\nexec \"$0\" \"$@\" >&4 4>&-"
+    ${ARGN} ERROR_VARIABLE err RESULT_VARIABLE code)
+  if(NOT made STREQUAL "0" OR NOT err STREQUAL stderr OR NOT code STREQUAL exit)
+    message(SEND_ERROR "${ARGN} with stdout a pipe whose reader has closed\n"
+      " stderr [${err}]\n   want [${stderr}]\n"
+      " exit ${code}, want ${exit} (mkfifo ${made})")
+  endif()
+endfunction()
+if(CMAKE_HOST_UNIX)
+  expect_closed_pipe("pickygit: cannot write to stdout\n" 1 ${PICKYGIT} --version)
 endif()

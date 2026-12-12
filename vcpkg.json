@@ -5,6 +5,7 @@
   "dependencies": [
     "doctest",
     "nlohmann-json",
+    "reproc",
     "tree-sitter",
     "tree-sitter-cpp",
     "tree-sitter-go",
