@@ -1,0 +1,40 @@
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000000 +0000
+data 5
+base
+M 100644 inline README.md
+data 18
+A TypeScript app.
+M 100644 inline src/b.ts
+data 36
+export function b() {
+  return 1;
+}
+
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000100 +0000
+data 7
+change
+M 100644 inline src/a.ts
+data 51
+import { b } from "./b";
+export const a = b() + 1;
+M 100644 inline src/b.ts
+data 36
+export function b() {
+  return 2;
+}
+M 100644 inline src/b.spec.ts
+data 71
+import "./b";
+import { b } from "./b.js";
+export const ok = b() === 2;
+M 100644 inline src/c.ts
+data 45
+export { d } from "./d";
+export const c = 3;
+M 100644 inline src/d.ts
+data 54
+const { c } = require("./c");
+export const d = c + 1;
+

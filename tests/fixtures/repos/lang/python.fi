@@ -1,0 +1,45 @@
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000000 +0000
+data 5
+base
+M 100644 inline README.md
+data 14
+A Python app.
+M 100644 inline app/__init__.py
+data 0
+M 100644 inline app/models.py
+data 21
+class User:
+    pass
+
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000100 +0000
+data 7
+change
+M 100644 inline app/main.py
+data 43
+from app.models import User
+
+USER = User()
+M 100644 inline app/models.py
+data 27
+class User:
+    name = 'x'
+M 100644 inline app/x.py
+data 23
+from . import y
+
+X = 1
+M 100644 inline app/y.py
+data 28
+from .x import X
+
+Y = X + 1
+M 100644 inline tests/test_models.py
+data 84
+import app.models as models
+
+
+def test_user():
+    assert models.User().name == 'x'
+
