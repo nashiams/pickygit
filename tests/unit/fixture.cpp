@@ -1,3 +1,5 @@
+#include "fixture.hpp"
+
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -17,7 +19,6 @@
 #include <vector>
 
 #include "core/base.hpp"
-#include "fixture.hpp"
 #include "git/env.hpp"
 #include "git/git.hpp"
 
@@ -159,6 +160,12 @@ void write_file(const std::string& path, std::string_view text) {
 void remove_file(const std::string& path) {
   std::error_code error;
   CHECK(std::filesystem::remove(native(path), error));
+}
+
+void move_file(const std::string& from, const std::string& to) {
+  std::error_code error;
+  std::filesystem::rename(native(from), native(to), error);
+  CHECK(!error);
 }
 
 std::int64_t file_time(const std::string& path) {

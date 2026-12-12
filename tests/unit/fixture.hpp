@@ -45,6 +45,7 @@ std::string relative_to_here(const std::string& folder);
 Git git_in(const std::string& folder);
 void write_file(const std::string& path, std::string_view text);
 void remove_file(const std::string& path);
+void move_file(const std::string& from, const std::string& to);
 std::int64_t file_time(const std::string& path);
 void set_file_time(const std::string& path, std::int64_t seconds);
 
