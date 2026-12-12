@@ -1,0 +1,50 @@
+name: nightly
+on:
+  schedule:
+    - cron: '0 3 * * *'
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-21
+      CXX: clang++-21
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: alpha
+          persist-credentials: false
+      - run: |
+          curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
+          sudo apt-get install -y libclang-rt-21-dev
+      - uses: ./.github/actions/toolchain
+      - run: cmake --preset fuzz
+      - run: cmake --build --preset fuzz
+      - name: fuzz for 30 minutes, split evenly across the targets
+        run: |
+          targets=(build/fuzz/pickygit_fuzz_*)
+          seconds=$((1800 / ${#targets[@]}))
+          for target in "${targets[@]}"; do
+            "$target" -max_total_time="$seconds"
+          done
+  codeql:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3
+        with:
+          languages: c-cpp
+          build-mode: manual
+      - uses: ./.github/actions/toolchain
+      - run: cmake --preset release
+      - run: cmake --build --preset release
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3
