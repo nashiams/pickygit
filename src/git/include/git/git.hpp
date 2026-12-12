@@ -5,11 +5,15 @@
 
 #include "core/base.hpp"
 namespace pickygit {
+enum class Answer { object, attribute };
 struct Git {
   std::string program;
   std::string folder;
   Result<std::string> run(const std::vector<std::string>& args, std::string_view input = {},
                           const std::string& index = {}) const;
+  Result<std::vector<std::string>> exchange(const std::vector<std::string>& args,
+                                            const std::vector<std::string>& requests,
+                                            Answer answer) const;
 };
 Result<void> check_version(std::string_view out);
 Result<Git> find_git(const std::string& folder);
