@@ -87,6 +87,18 @@ std::string through_file(std::string_view text) {
 
 bool posix() { return std::filesystem::path::preferred_separator == '/'; }
 
+void link_file(const std::string& target, const std::string& path) {
+  std::error_code error;
+  std::filesystem::create_symlink(native(target), native(path), error);
+  CHECK(!error);
+}
+
+std::string stat_error(const std::string& path) {
+  std::error_code error;
+  static_cast<void>(std::filesystem::exists(native(path), error));
+  return error.message();
+}
+
 Folder::Folder(std::string path) : path_(std::move(path)) {}
 
 Folder::Folder(Folder&& other) noexcept : path_(std::exchange(other.path_, {})) {}
