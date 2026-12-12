@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -43,6 +44,9 @@ Ran run_git(const std::string& folder, const std::vector<std::string>& args,
 std::string relative_to_here(const std::string& folder);
 Git git_in(const std::string& folder);
 void write_file(const std::string& path, std::string_view text);
+void remove_file(const std::string& path);
+std::int64_t file_time(const std::string& path);
+void set_file_time(const std::string& path, std::int64_t seconds);
 
 template <class T>
 std::string usage_error(const Result<T>& result) {

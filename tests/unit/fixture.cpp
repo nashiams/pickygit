@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -149,5 +150,25 @@ void write_file(const std::string& path, std::string_view text) {
   std::ofstream out(file, std::ios::binary);
   out.write(text.data(), static_cast<std::streamsize>(text.size()));
   CHECK(out.good());
+}
+
+void remove_file(const std::string& path) {
+  std::error_code error;
+  CHECK(std::filesystem::remove(native(path), error));
+}
+
+std::int64_t file_time(const std::string& path) {
+  std::error_code error;
+  const std::filesystem::file_time_type time =
+      std::filesystem::last_write_time(native(path), error);
+  CHECK(!error);
+  return std::chrono::duration_cast<std::chrono::seconds>(time.time_since_epoch()).count();
+}
+
+void set_file_time(const std::string& path, std::int64_t seconds) {
+  std::error_code error;
+  std::filesystem::last_write_time(
+      native(path), std::filesystem::file_time_type(std::chrono::seconds(seconds)), error);
+  CHECK(!error);
 }
 }

@@ -1,0 +1,150 @@
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000000 +0000
+data 4
+one
+M 100644 inline .gitignore
+data 6
+*.log
+M 100644 inline a.txt
+data 50
+1
+2
+3
+
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+M 100644 inline algo.txt
+data 12
+d
+b
+a
+c
+b
+a
+M 100644 inline café.txt
+data 2
+x
+M 100644 inline indent.txt
+data 7
+
+}
+h
+h
+M 100644 inline one.txt
+data 71
+line 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line 10
+M 100644 inline two.txt
+data 61
+row 1
+row 2
+row 3
+row 4
+row 5
+row 6
+row 7
+row 8
+row 9
+row 10
+
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000100 +0000
+data 4
+two
+M 100644 inline a.txt
+data 57
+1
+two
+3
+
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+fifteen
+16
+17
+18
+19
+20
+M 100644 inline algo.txt
+data 10
+c
+b
+a
+c
+a
+M 100644 inline café.txt
+data 2
+y
+M 100644 inline indent.txt
+data 16
+
+}
+h
+f {
+
+}
+h
+h
+D one.txt
+D two.txt
+M 100644 inline uno.txt
+data 72
+line 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line ten
+M 100644 inline dos.txt
+data 62
+row 1
+row 2
+row 3
+row 4
+row 5
+row 6
+row 7
+row 8
+row 9
+row ten
+M 100644 inline new.txt
+data 4
+new
+M 100644 inline ignored.log
+data 4
+log
+
