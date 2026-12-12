@@ -45,6 +45,7 @@ std::string directory_error(const std::string& path);
 std::string copy_error(const std::string& from, const std::string& to);
 Folder temp_folder();
 Folder fixture(std::string_view name);
+Folder fixture_from(std::string_view stream);
 Ran run_git(const std::string& folder, const std::vector<std::string>& args,
             std::string_view input = {});
 std::string relative_to_here(const std::string& folder);
@@ -52,6 +53,7 @@ Git git_in(const std::string& folder);
 std::string fake_git(const std::string& folder, std::string_view stop);
 void write_file(const std::string& path, std::string_view text);
 void remove_file(const std::string& path);
+void move_file(const std::string& from, const std::string& to);
 std::int64_t file_time(const std::string& path);
 void set_file_time(const std::string& path, std::int64_t seconds);
 
