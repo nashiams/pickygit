@@ -138,10 +138,14 @@ PathVariable::~PathVariable() { static_cast<void>(set_variable("PATH", joined(ol
 Folder temp_folder() { return Folder(new_temp_folder()); }
 
 Folder fixture(std::string_view name) {
-  Folder repo = temp_folder();
   const std::string stream =
       read_file(std::filesystem::path("tests/fixtures/repos") / (std::string(name) + ".fi"));
   CHECK(!stream.empty());
+  return fixture_from(stream);
+}
+
+Folder fixture_from(std::string_view stream) {
+  Folder repo = temp_folder();
   CHECK(run_git(repo.path(), {"init", "-q"}).status == 0);
   CHECK(run_git(repo.path(), {"fast-import", "--quiet"}, stream).status == 0);
   const std::filesystem::path config = native(repo.path()) / ".git" / "config";
@@ -216,6 +220,12 @@ void write_file(const std::string& path, std::string_view text) {
 void remove_file(const std::string& path) {
   std::error_code error{};
   CHECK(std::filesystem::remove(native(path), error));
+}
+
+void move_file(const std::string& from, const std::string& to) {
+  std::error_code error;
+  std::filesystem::rename(native(from), native(to), error);
+  CHECK(!error);
 }
 
 std::int64_t file_time(const std::string& path) {
