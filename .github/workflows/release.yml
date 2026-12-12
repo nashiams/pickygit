@@ -48,6 +48,51 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match the project version: $got"
             exit 1
           fi
+      - name: only system libraries
+        if: runner.os != 'Linux'
+        shell: bash
+        env:
+          EXE: ${{ matrix.exe }}
+        run: |
+          exe="build/release/$EXE"
+          status=0
+          if [ "$RUNNER_OS" = Windows ]; then
+            libs=$(dumpbin -nologo -dependents "$exe" | tr -d '\r' | sed -n 's/^    \([^ ]*\.[Dd][Ll][Ll]\)$/\1/p')
+            system=$(cygpath -u "$SYSTEMROOT")/System32
+            for lib in $libs; do
+              case "$(printf '%s' "$lib" | tr '[:upper:]' '[:lower:]')" in
+                vcruntime* | msvcp* | concrt* | ucrtbase* | api-ms-win-crt-*)
+                  echo "::error::$exe needs the C or C++ runtime $lib"
+                  status=1 ;;
+              esac
+              if [ ! -f "$system/$lib" ]; then
+                echo "::error::$exe needs $lib, which is not in $system"
+                status=1
+              fi
+            done
+          else
+            minos=$(otool -l "$exe" | awk '$1 == "cmd" {cmd = $2} cmd == "LC_BUILD_VERSION" && $1 == "minos" {print $2}')
+            echo "$exe has minos $minos"
+            if [ "$minos" != 14.0 ]; then
+              echo "::error::$exe has minos $minos, not 14.0"
+              status=1
+            fi
+            libs=$(otool -L "$exe" | tail -n +2 | awk '{print $1}')
+            for lib in $libs; do
+              case "$lib" in
+                /usr/lib/* | /System/Library/*) ;;
+                *)
+                  echo "::error::$exe needs $lib, which is not under /usr/lib/ or /System/Library/"
+                  status=1 ;;
+              esac
+            done
+          fi
+          printf '%s needs:\n%s\n' "$exe" "$libs"
+          if [ -z "$libs" ]; then
+            echo "::error::found no libraries that $exe needs"
+            status=1
+          fi
+          exit "$status"
       - name: package
         shell: bash
         env:
