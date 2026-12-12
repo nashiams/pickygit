@@ -1,0 +1,40 @@
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000000 +0000
+data 5
+base
+M 100644 inline README.md
+data 11
+A C++ app.
+M 100644 inline src/b.hpp
+data 22
+#pragma once
+int b();
+
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000100 +0000
+data 7
+change
+M 100644 inline src/a.cpp
+data 45
+#include "b.hpp"
+int a() { return b() + 1; }
+M 100644 inline src/b.hpp
+data 32
+#pragma once
+int b();
+int b2();
+M 100644 inline src/c.hpp
+data 50
+#pragma once
+#include "d.hpp"
+struct C { D* d; };
+M 100644 inline src/d.hpp
+data 50
+#pragma once
+#include "c.hpp"
+struct D { C* c; };
+M 100644 inline tests/b_test.cpp
+data 57
+#include <b.hpp>
+int main() { return b() == 1 ? 0 : 1; }
+
