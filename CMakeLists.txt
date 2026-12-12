@@ -49,6 +49,16 @@ add_test(NAME bin COMMAND ${CMAKE_COMMAND}
   -DPICKYGIT=$<TARGET_FILE:pickygit> -DPROBE=$<TARGET_FILE:pickygit_assert_probe> ${missing_handle}
   -P ${PROJECT_SOURCE_DIR}/tests/bin/pickygit.cmake)
 
+foreach(fuzz_target IN ITEMS diff_parser plan_json)
+  add_executable(pickygit_fuzz_${fuzz_target} fuzz/${fuzz_target}.cpp)
+  target_link_libraries(pickygit_fuzz_${fuzz_target} PRIVATE pickygit_core)
+  if(PICKYGIT_FUZZ)
+    target_link_options(pickygit_fuzz_${fuzz_target} PRIVATE -fsanitize=fuzzer)
+  else()
+    target_sources(pickygit_fuzz_${fuzz_target} PRIVATE fuzz/replay.cpp)
+  endif()
+endforeach()
+
 add_custom_target(lint ALL
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCLANG_FORMAT=${CLANG_FORMAT}
     -P ${PROJECT_SOURCE_DIR}/tools/lint.cmake
