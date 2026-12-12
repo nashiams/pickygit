@@ -1,0 +1,144 @@
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <ios>
+#include <iterator>
+#include <random>
+#include <reproc++/drain.hpp>
+#include <reproc++/reproc.hpp>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+#include "core/base.hpp"
+#include "fixture.hpp"
+#include "git/env.hpp"
+#include "git/git.hpp"
+
+namespace pickygit {
+namespace {
+std::string utf8(const std::filesystem::path& path) {
+  const std::u8string text = path.u8string();
+  return {text.begin(), text.end()};
+}
+
+std::filesystem::path native(const std::string& text) {
+  return std::u8string(text.begin(), text.end());
+}
+
+std::string joined(const std::vector<std::string>& folders) {
+  const char separator = std::filesystem::path::preferred_separator == '/' ? ':' : ';';
+  std::string text;
+  for (const std::string& folder : folders) {
+    text += folder + separator;
+  }
+  if (!text.empty()) {
+    text.pop_back();
+  }
+  return text;
+}
+
+std::string new_temp_folder() {
+  const std::filesystem::path path = std::filesystem::temp_directory_path() /
+                                     ("pickygit-" + std::to_string(std::random_device{}()));
+  CHECK(std::filesystem::create_directory(path));
+  return utf8(path);
+}
+
+std::string read_file(const std::filesystem::path& path) {
+  std::ifstream in(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void send(reproc::process& process, std::string_view input) {
+  std::vector<std::uint8_t> bytes(input.size());
+  std::ranges::transform(input, bytes.begin(),
+                         [](char letter) { return static_cast<std::uint8_t>(letter); });
+  if (!bytes.empty()) {
+    const auto [written, error] = process.write(bytes.data(), bytes.size());
+    CHECK(!error);
+    CHECK(written == bytes.size());
+  }
+  CHECK(!process.close(reproc::stream::in));
+}
+}
+
+Folder::Folder(std::string path) : path_(std::move(path)) {}
+
+Folder::Folder(Folder&& other) noexcept : path_(std::exchange(other.path_, {})) {}
+
+Folder::~Folder() {
+  std::error_code error;
+  if (!path_.empty()) {
+    static_cast<void>(std::filesystem::remove_all(native(path_), error));
+  }
+}
+
+const std::string& Folder::path() const { return path_; }
+
+PathVariable::PathVariable(const std::vector<std::string>& folders) {
+  for (const std::filesystem::path& folder : path_folders()) {
+    old_.push_back(utf8(folder));
+  }
+  CHECK(set_variable("PATH", joined(folders)));
+}
+
+PathVariable::~PathVariable() { static_cast<void>(set_variable("PATH", joined(old_))); }
+
+Folder temp_folder() { return Folder(new_temp_folder()); }
+
+Folder fixture(std::string_view name) {
+  Folder repo = temp_folder();
+  const std::string stream =
+      read_file(std::filesystem::path("tests/fixtures/repos") / (std::string(name) + ".fi"));
+  CHECK(!stream.empty());
+  CHECK(run_git(repo.path(), {"init", "-q"}).status == 0);
+  CHECK(run_git(repo.path(), {"fast-import", "--quiet"}, stream).status == 0);
+  CHECK(run_git(repo.path(), {"checkout", "-q", "main"}).status == 0);
+  if (run_git(repo.path(), {"rev-list", "--count", "main"}).out == "1\n") {
+    CHECK(run_git(repo.path(), {"update-ref", "-d", "HEAD"}).status == 0);
+    CHECK(run_git(repo.path(), {"read-tree", "--empty"}).status == 0);
+  } else {
+    CHECK(run_git(repo.path(), {"reset", "-q", "--mixed", "HEAD~1"}).status == 0);
+  }
+  return repo;
+}
+
+Ran run_git(const std::string& folder, const std::vector<std::string>& args,
+            std::string_view input) {
+  std::vector<std::string> command{"git", "-c", "user.name=Pickygit", "-c",
+                                   "user.email=pickygit@example.com"};
+  command.insert(command.end(), args.begin(), args.end());
+  reproc::options options;
+  options.redirect.in.type = reproc::redirect::pipe;
+  options.redirect.out.type = reproc::redirect::pipe;
+  options.redirect.err.type = reproc::redirect::pipe;
+  options.working_directory = folder.c_str();
+  reproc::process process;
+  CHECK(!process.start(command, options));
+  send(process, input);
+  Ran ran;
+  std::string err;
+  CHECK(!reproc::drain(process, reproc::sink::string(ran.out), reproc::sink::string(err)));
+  const auto [status, error] = process.wait(reproc::infinite);
+  CHECK(!error);
+  ran.status = status;
+  return ran;
+}
+
+std::string relative_to_here(const std::string& folder) {
+  return utf8(std::filesystem::relative(native(folder)));
+}
+
+Git git_in(const std::string& folder) {
+  CHECK(set_variable("GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS", "1"));
+  const Result<Git> git = find_git(folder);
+  CHECK(git);
+  return git.value_or(Git{});
+}
+}

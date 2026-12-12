@@ -1,0 +1,9 @@
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000000 +0000
+data 8
+old git
+M 100755 inline git
+data 36
+#!/bin/sh
+echo 'git version 2.35.9'
+

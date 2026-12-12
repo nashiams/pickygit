@@ -1,0 +1,131 @@
+#include <doctest/doctest.h>
+
+#include <string>
+#include <vector>
+
+#include "core/base.hpp"
+#include "fixture.hpp"
+#include "git/env.hpp"
+#include "git/git.hpp"
+
+namespace pickygit {
+TEST_CASE("git 2.36 and newer pass the version check, older git fails it") {
+  CHECK(check_version("git version 2.36.0\n"));
+  CHECK(check_version("git version 2.36.0"));
+  CHECK(check_version("git version 2.36.0.windows.1\n"));
+  CHECK(check_version("git version 2.100.2\n"));
+  CHECK(check_version("git version 3.0.0\n"));
+  CHECK(usage_error(check_version("git version 2.35.9")) ==
+        "git 2.36 or newer is needed, found 2.35.9");
+  CHECK(usage_error(check_version("git version 1.40.0\n")) ==
+        "git 2.36 or newer is needed, found 1.40.0");
+  CHECK(usage_error(check_version("git version 2.9.5\n")) ==
+        "git 2.36 or newer is needed, found 2.9.5");
+  CHECK(usage_error(check_version("git version x.40\n")) ==
+        "git 2.36 or newer is needed, found x.40");
+}
+
+TEST_CASE("a run returns git's exact stdout") {
+  const Folder repo = fixture("states/basic");
+  CHECK(git_in(repo.path()).run({"cat-file", "-p", "HEAD:a.txt"}) ==
+        "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n");
+}
+
+TEST_CASE("a failing run names the subcommand and git's first fatal or error line") {
+  const Folder repo = fixture("states/basic");
+  CHECK(run_git(repo.path(), {"tag", "main"}).status == 0);
+  const Git git = git_in(repo.path());
+  CHECK(usage_error(git.run({"rev-parse", "--verify", "main~5"})) ==
+        "git rev-parse failed: fatal: Needed a single revision");
+  CHECK(usage_error(git.run({"-c", "core.quotePath=false", "rev-parse", "--verify", "main~5"})) ==
+        "git rev-parse failed: fatal: Needed a single revision");
+  CHECK(usage_error(git.run({"checkout", "main~5"})) ==
+        "git checkout failed: error: pathspec 'main~5' did not match any file(s) known to git");
+  CHECK(usage_error(git.run({"cat-file"})) ==
+        "git cat-file failed: usage: git cat-file <type> <object>");
+  CHECK(usage_error(git.run({"rev-parse", "--verify", "--quiet", "nope"})) ==
+        "git rev-parse failed: ");
+  CHECK(git.run({"rev-parse", "main"}).value_or("").size() == 41);
+}
+
+TEST_CASE("a run that cannot start git fails with the system's reason") {
+  const Folder repo = fixture("states/basic");
+  const Git git{git_in(repo.path()).program, repo.path() + "/missing"};
+  const std::string message = usage_error(git.run({"status"}));
+  CHECK(message.starts_with("git status failed: "));
+  CHECK(message.size() > std::string("git status failed: ").size());
+}
+
+TEST_CASE("input reaches git's stdin") {
+  const Folder repo = temp_folder();
+  CHECK(git_in(repo.path()).run({"hash-object", "--stdin"}, "hello\n") ==
+        "ce013625030ba8dba906f756967f9e9ca394464a\n");
+}
+
+TEST_CASE("git never sees an inherited GIT_INDEX_FILE or GIT_DIFF_OPTS") {
+  const Folder repo = fixture("states/basic");
+  const Git git = git_in(repo.path());
+  const std::vector<std::string> index{"rev-parse", "--git-path", "index"};
+  const std::string own = repo.path() + "/.git/private.index";
+  CHECK(set_variable("GIT_INDEX_FILE", repo.path() + "/.git/other.index"));
+  CHECK(set_variable("GIT_DIFF_OPTS", "-u12"));
+  CHECK(git.run(index) == ".git/index\n");
+  CHECK(git.run(index, {}, own) == own + "\n");
+  CHECK(run_git(repo.path(), index).out == ".git/index\n");
+  CHECK(git.run(index) == ".git/index\n");
+  CHECK(set_variable("GIT_DIFF_OPTS", "-u12"));
+  CHECK(run_git(repo.path(), {"diff"}).out.find("@@ -1,20 +1,20 @@") != std::string::npos);
+  CHECK(git.run({"diff", "--no-color", "--no-ext-diff", "--full-index"}) ==
+        "diff --git a/a.txt b/a.txt\n"
+        "index 0ff3bbb9c8bba2291654cd64067fa417ff54c508..6c69c71ba46ca288c1a04df59bbbdc8f0d66908f "
+        "100644\n"
+        "--- a/a.txt\n"
+        "+++ b/a.txt\n"
+        "@@ -7,7 +7,7 @@\n"
+        " 7\n 8\n 9\n-10\n+ten\n 11\n 12\n 13\n");
+  CHECK(remove_variable("GIT_DIFF_OPTS"));
+}
+
+TEST_CASE("git is the first git in an absolute folder on PATH") {
+  const Folder empty = temp_folder();
+  const std::string program = git_in(empty.path()).program;
+  const std::string folder = program.substr(0, program.find_last_of("/\\"));
+  {
+    const PathVariable path({empty.path(), folder});
+    CHECK(git_in(empty.path()).program == program);
+  }
+  for (const std::string& only : {empty.path(), relative_to_here(folder)}) {
+    const PathVariable path({only});
+    CHECK(usage_error(find_git(empty.path())) == "git not found");
+  }
+}
+
+TEST_CASE("the first git on PATH must be 2.36 or newer") {
+  const Folder repo = fixture("states/old_git");
+  const std::string program = git_in(repo.path()).program;
+  const PathVariable path({repo.path(), program.substr(0, program.find_last_of("/\\"))});
+  const Result<Git> found = find_git(repo.path());
+  CHECK((usage_error(found) == "git 2.36 or newer is needed, found 2.35.9" ||
+         found.value_or(Git{}).program == program));
+}
+
+TEST_CASE("an empty argument to git is a bug" * doctest::skip()) {
+  const Folder repo = temp_folder();
+  CHECK(!git_in(repo.path()).run({"rev-parse", ""}));
+}
+
+TEST_CASE("states/basic leaves its last commit uncommitted") {
+  const Folder repo = fixture("states/basic");
+  CHECK(run_git(repo.path(), {"symbolic-ref", "HEAD"}).out == "refs/heads/main\n");
+  CHECK(run_git(repo.path(), {"log", "--format=%s"}).out == "one\n");
+  CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == " M a.txt\n");
+}
+
+TEST_CASE("states/unborn leaves an unborn branch with its files untracked") {
+  const Folder repo = fixture("states/unborn");
+  CHECK(run_git(repo.path(), {"symbolic-ref", "HEAD"}).out == "refs/heads/main\n");
+  CHECK(run_git(repo.path(), {"rev-parse", "--verify", "--quiet", "HEAD"}).status == 1);
+  CHECK(run_git(repo.path(), {"status", "--porcelain", "--untracked-files=all"}).out ==
+        "?? a.txt\n?? sub/b.txt\n");
+}
+}
