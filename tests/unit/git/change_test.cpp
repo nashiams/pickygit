@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -7,6 +9,7 @@
 #include <vector>
 
 #include "core/base.hpp"
+#include "core/diff/diff.hpp"
 #include "fixture.hpp"
 #include "git/change.hpp"
 #include "git/env.hpp"
@@ -115,6 +118,17 @@ Folder moved_files(int count) {
     write_file(repo.path() + "/moved/b" + std::to_string(at) + ".txt", text(at, "END\n"));
   }
   return repo;
+}
+
+std::vector<std::string> rows(const std::vector<FileDiff>& files,
+                              const std::vector<FileText>& texts) {
+  std::vector<std::string> seen;
+  for (std::size_t at = 0; at < files.size() && at < texts.size(); ++at) {
+    const FileText& text = texts[at];
+    seen.push_back(files[at].new_path + "|" + text.filter + "|" + text.old_text + "|" +
+                   text.new_text + "|" + std::to_string(text.new_bytes));
+  }
+  return seen;
 }
 }
 
@@ -262,14 +276,36 @@ TEST_CASE("renames are found among more than 100 deleted and 100 new files") {
   const Folder repo = moved_files(101);
   const Uncommitted change = change_in(repo.path());
   CHECK(lines_starting(change.diff, "rename to moved/b") == 101);
+  const Repo found = find_repo(git_in(repo.path())).value_or(Repo{});
+  const std::vector<FileText> texts =
+      read_files(found, change, parse_diff(change.diff).value_or(std::vector<FileDiff>{}))
+          .value_or(std::vector<FileText>{});
+  CHECK(std::ranges::count_if(texts, [](const FileText& file) {
+          return file.old_text.ends_with("end\n") && file.new_text.ends_with("END\n");
+        }) == 101);
 }
 
-TEST_CASE("renames are not looked for among more than 1000 deleted and 1000 new files") {
+TEST_CASE("renames are not looked for among more than 1000 deleted and 1000 new files" *
+          doctest::timeout(120)) {
   const Folder repo = moved_files(1001);
+  CHECK(run_git(repo.path(), {"repack", "-a", "-d", "-q"}).status == 0);
+  CHECK(set_variable("GIT_FLUSH", "0"));
+  CHECK(set_variable("GIT_TRACE_PACK_ACCESS", "1"));
   const Uncommitted change = change_in(repo.path());
   CHECK(lines_starting(change.diff, "rename to ") == 0);
   CHECK(lines_starting(change.diff, "deleted file mode 100644") == 1001);
   CHECK(lines_starting(change.diff, "new file mode 100644") == 1001);
+  const Repo found = find_repo(git_in(repo.path())).value_or(Repo{});
+  const std::vector<FileText> texts =
+      read_files(found, change, parse_diff(change.diff).value_or(std::vector<FileDiff>{}))
+          .value_or(std::vector<FileText>{});
+  CHECK(std::ranges::count_if(texts, [](const FileText& file) {
+          return file.old_text.ends_with("end\n") && file.new_text.empty();
+        }) == 1001);
+  CHECK(std::ranges::count_if(texts, [](const FileText& file) {
+          return file.old_text.empty() && file.new_text.ends_with("END\n");
+        }) == 1001);
+  CHECK(remove_variable("GIT_TRACE_PACK_ACCESS"));
 }
 
 TEST_CASE("a linked worktree's change is read through files under its own git dir") {
@@ -302,5 +338,52 @@ TEST_CASE("a pickygit folder or files.index that cannot be written gives the pat
   CHECK(usage_error(read_change(find_repo(git_in(index.path())).value_or(Repo{}))) ==
         "cannot write .git/pickygit/files.index: " +
             copy_error(index.path() + "/.git/index", index.path() + "/.git/pickygit/files.index"));
+}
+
+TEST_CASE("each changed file's texts, a binary's size and the filter attribute are read") {
+  const Folder folder = fixture("states/binary");
+  CHECK(run_git(folder.path(), {"config", "core.fileMode", "false"}).status == 0);
+  CHECK(run_git(folder.path(), {"update-index", "--chmod=+x", "run.sh"}).status == 0);
+  CHECK(run_git(folder.path(), {"config", "diff.renames", "false"}).status == 0);
+  CHECK(run_git(folder.path(), {"config", "diff.renameLimit", "1"}).status == 0);
+  const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
+  const Uncommitted change = read_change(repo).value_or(Uncommitted{});
+  CHECK(change.diff.contains("\nGIT binary patch\nliteral 10\n"));
+  const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});
+  CHECK(rows(files, read_files(repo, change, files).value_or(std::vector<FileText>{})) ==
+        std::vector<std::string>{"add.txt|unspecified||added\n|6", "doc.lfs|lfs||plain\n|6",
+                                 "edit.txt|unspecified|a\nb\n|a\nB\n|4",
+                                 "gone.txt|unspecified|gone\n||0", "image.bin|unspecified|||10",
+                                 "moved.txt|unspecified|same\ntext\n|same\ntext\n|10",
+                                 "renamed.txt|unspecified|1\n2\n3\n4\n5\n|1\n2\n3\n4\nfive\n|13",
+                                 "run.sh|unspecified|echo\n|echo\n|5"});
+}
+
+TEST_CASE("a submodule's commits are not read as file texts") {
+  const Folder folder = fixture("states/basic");
+  const auto id = [&folder](const std::string& revision) {
+    const std::string out = run_git(folder.path(), {"rev-parse", revision}).out;
+    return out.substr(0, out.size() - 1);
+  };
+  CHECK(run_git(folder.path(), {"commit", "-q", "-a", "-m", "edit"}).status == 0);
+  const std::string first = id("HEAD~1");
+  const std::string second = id("HEAD");
+  CHECK(
+      run_git(folder.path(), {"update-index", "--add", "--cacheinfo", "160000," + first + ",gone"})
+          .status == 0);
+  CHECK(run_git(folder.path(), {"commit", "-q", "-m", "gitlink"}).status == 0);
+  CHECK(run_git(folder.path(), {"rm", "-q", "--cached", "gone"}).status == 0);
+  CHECK(run_git(folder.path(),
+                {"update-index", "--add", "--cacheinfo", "160000," + second + ",added"})
+            .status == 0);
+  write_file(folder.path() + "/added/keep", "");
+  remove_file(folder.path() + "/added/keep");
+  const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
+  const Uncommitted change = read_change(repo).value_or(Uncommitted{});
+  CHECK(change.diff.contains("\n-Subproject commit " + first + "\n"));
+  CHECK(change.diff.contains("\n+Subproject commit " + second + "\n"));
+  const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});
+  CHECK(rows(files, read_files(repo, change, files).value_or(std::vector<FileText>{})) ==
+        std::vector<std::string>{"added|unspecified|||0", "gone|unspecified|||0"});
 }
 }
