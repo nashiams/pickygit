@@ -1,13 +1,17 @@
 #include <doctest/doctest.h>
 
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
 #include "core/base.hpp"
+#include "core/diff/diff.hpp"
 #include "fixture.hpp"
+#include "git/change.hpp"
 #include "git/env.hpp"
 #include "git/git.hpp"
+#include "git/repo.hpp"
 
 namespace pickygit {
 TEST_CASE("git 2.36 and newer pass the version check, older git fails it") {
@@ -234,6 +238,123 @@ TEST_CASE("a git that exits before it reads its input fails the run with its own
     const Git git{fake_git(folder.path(), "hash-object"), folder.path()};
     CHECK(usage_error(git.run({"hash-object", "--stdin"}, std::string(100000, 'x'))) ==
           "git hash-object failed: fatal: the test stops hash-object");
+  }
+}
+
+TEST_CASE("an exchange reads each request's answer before it writes the next") {
+  const Folder repo = fixture("states/basic");
+  const Git git = git_in(repo.path());
+  CHECK(git.exchange({"cat-file", "--batch"}, {"HEAD:sub/b.txt\n", "HEAD:nope\n", "HEAD:a.txt\n"},
+                     Answer::object) ==
+        std::vector<std::string>{
+            "61780798228d17af2d34fce4cfbdf35556832472 blob 2\nb\n\n", "HEAD:nope missing\n",
+            "0ff3bbb9c8bba2291654cd64067fa417ff54c508 blob 51\n"
+            "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n\n"});
+  CHECK(git.exchange({"check-attr", "-z", "--stdin", "filter"}, {std::string("a.txt\0", 6)},
+                     Answer::attribute) ==
+        std::vector<std::string>{std::string("a.txt\0filter\0unspecified\0", 25)});
+  CHECK(usage_error(git.exchange({"cat-file", "--nope"}, {}, Answer::object)) ==
+        "git cat-file failed: error: unknown option `nope'");
+}
+
+TEST_CASE("an exchange of more answers than a pipe holds finishes") {
+  const Folder repo = fixture("states/basic");
+  std::vector<std::string> paths{};
+  std::vector<std::string> answers{};
+  for (int at = 0; at < 5000; ++at) {
+    paths.push_back("some/longer/folder/name/file" + std::to_string(at) + ".txt" + '\0');
+    answers.push_back(paths.back() + std::string("filter\0unspecified\0", 19));
+  }
+  CHECK(git_in(repo.path())
+            .exchange({"check-attr", "-z", "--stdin", "filter"}, paths, Answer::attribute) ==
+        answers);
+}
+
+TEST_CASE("an attribute answer longer than one read arrives whole") {
+  const Folder repo = fixture("states/basic");
+  const std::string path = std::string(20000, 'a') + '\0';
+  CHECK(git_in(repo.path())
+            .exchange({"check-attr", "-z", "--stdin", "filter"}, {path}, Answer::attribute) ==
+        std::vector<std::string>{path + std::string("filter\0unspecified\0", 19)});
+}
+
+TEST_CASE("an exchange whose git cannot start fails with the start's reason") {
+  const Folder repo = fixture("states/basic");
+  const Git git{git_in(repo.path()).program, repo.path() + "/missing"};
+  const std::string started = usage_error(git.run({"cat-file", "--batch"}));
+  CHECK(started != "git cat-file failed: Broken pipe");
+  CHECK(usage_error(git.exchange({"cat-file", "--batch"}, {"HEAD\n", "HEAD\n"}, Answer::object)) ==
+        started);
+}
+
+TEST_CASE("an exchange answer longer than one read arrives whole") {
+  const Folder repo = fixture("states/basic");
+  const Git git = git_in(repo.path());
+  const std::string text(100000, 'x');
+  const std::string id = git.run({"hash-object", "-w", "--stdin"}, text).value_or("");
+  CHECK(git.exchange({"cat-file", "--batch"}, {id}, Answer::object) ==
+        std::vector<std::string>{id.substr(0, id.size() - 1) + " blob 100000\n" + text + "\n"});
+}
+
+TEST_CASE("an exchange request of 4096 bytes gets its answer") {
+  const Folder repo = fixture("states/basic");
+  const std::string name = "HEAD:" + std::string(4090, 'a');
+  CHECK(git_in(repo.path()).exchange({"cat-file", "--batch"}, {name + "\n"}, Answer::object) ==
+        std::vector<std::string>{name + " missing\n"});
+}
+
+TEST_CASE("a git that exits as cat-file or check-attr starts fails the read with its own line") {
+  for (const std::string_view stop : {"cat-file", "check-attr"}) {
+    const Folder folder = fixture("states/basic");
+    const Folder fake = temp_folder();
+    const std::string program = git_in(folder.path()).program;
+    if (posix()) {
+      const std::string script = fake_git(fake.path(), stop);
+      const PathVariable path({fake.path(), program.substr(0, program.find_last_of('/'))});
+      const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
+      CHECK(repo.git.program == script);
+      const Uncommitted change = read_change(repo).value_or(Uncommitted{});
+      const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});
+      CHECK(usage_error(read_files(repo, change, files)) ==
+            "git " + std::string(stop) + " failed: fatal: the test stops " + std::string(stop));
+    }
+  }
+}
+
+TEST_CASE("git never sees an inherited GIT_FLUSH") {
+  const Folder repo = temp_folder();
+  if (posix()) {
+    CHECK(set_variable("GIT_FLUSH", "0"));
+    CHECK(git_in(repo.path()).run({"-c", "alias.flush=!echo ${GIT_FLUSH-unset}", "flush"}) ==
+          "unset\n");
+    CHECK(remove_variable("GIT_FLUSH"));
+  }
+}
+
+TEST_CASE("an answer missing or cut short fails while a process git left keeps writing to stderr") {
+  const Folder folder = temp_folder();
+  if (posix()) {
+    const std::string left =
+        "(exec 1>&-; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo e >&2; "
+        "sleep 0.05; done) &";
+    for (const std::string_view header : {"", "printf 'a blob 1\\n'; "}) {
+      CHECK(usage_error(git_in(folder.path())
+                            .exchange({"-c", "alias.x=!read r; " + std::string(header) + left, "x"},
+                                      {"r\n"}, Answer::object)) == "git x failed: Broken pipe");
+    }
+  }
+}
+
+TEST_CASE("an answer that does not come within the read bound fails the exchange") {
+  const Folder folder = temp_folder();
+  if (posix()) {
+    const std::string stderr_only =
+        "i=0; while [ $i -lt 1000000 ]; do echo e; i=$((i+1)); done >&2 & cat >/dev/null; kill $!";
+    for (const std::string_view header : {"", "printf 'a blob 1\\n'; "}) {
+      CHECK(usage_error(git_in(folder.path())
+                            .exchange({"-c", "alias.x=!" + std::string(header) + stderr_only, "x"},
+                                      {"r\n"}, Answer::object)) == "git x failed: Protocol error");
+    }
   }
 }
 }
