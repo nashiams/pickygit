@@ -1,0 +1,41 @@
+commit refs/heads/main
+mark :1
+committer Pickygit <pickygit@example.com> 1700000000 +0000
+data 5
+base
+M 100644 inline a.txt
+data 9
+1
+base
+3
+
+commit refs/heads/other
+committer Pickygit <pickygit@example.com> 1700000100 +0000
+data 6
+other
+from :1
+M 100644 inline a.txt
+data 10
+1
+other
+3
+
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000200 +0000
+data 5
+main
+from :1
+M 100644 inline a.txt
+data 9
+1
+main
+3
+
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000300 +0000
+data 5
+note
+M 100644 inline note.txt
+data 5
+note
+

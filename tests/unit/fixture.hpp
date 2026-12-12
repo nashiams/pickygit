@@ -38,6 +38,8 @@ struct Ran {
 
 std::string through_file(std::string_view text);
 bool posix();
+void link_file(const std::string& target, const std::string& path);
+std::string stat_error(const std::string& path);
 Folder temp_folder();
 Folder fixture(std::string_view name);
 Ran run_git(const std::string& folder, const std::vector<std::string>& args,

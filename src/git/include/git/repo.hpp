@@ -1,5 +1,7 @@
 #pragma once
+#include <filesystem>
 #include <string>
+#include <string_view>
 
 #include "core/base.hpp"
 #include "git/git.hpp"
@@ -9,4 +11,5 @@ struct Repo {
   std::string git_dir;
 };
 Result<Repo> find_repo(const Git& git);
+std::filesystem::path git_path(const Repo& repo, std::string_view name);
 }
