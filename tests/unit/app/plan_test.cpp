@@ -71,6 +71,22 @@ TEST_CASE("git lfs files are binary assets that count their pointers' bytes") {
   CHECK(counts.total == Count{.files = 4, .lines = 1});
 }
 
+TEST_CASE("a text file renamed into a binary one is a binary asset") {
+  const Folder repo = fixture("states/clean");
+  std::string lines;
+  for (int line = 0; line < 20; ++line) {
+    lines += "line " + std::to_string(line) + "\n";
+  }
+  write_file(repo.path() + "/notes.txt", lines);
+  commit_all(repo.path());
+  move_file(repo.path() + "/notes.txt", repo.path() + "/notes.bin");
+  write_file(repo.path() + "/notes.bin", lines + std::string(1, '\0'));
+  const Planned planned = planned_in(repo.path());
+  REQUIRE(planned.files.size() == 1);
+  CHECK(planned.files[0].diff.old_path == "notes.txt");
+  CHECK(shown(planned.files, planned.plan) == Shown{"mechanical: notes.bin"});
+}
+
 TEST_CASE("a submodule is config, new, moved or deleted, even when it is named like code") {
   const Folder repo = fixture("states/clean");
   {
