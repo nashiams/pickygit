@@ -4,7 +4,7 @@ if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
   if(CMAKE_BUILD_TYPE STREQUAL "Release")
     set(VCPKG_TARGET_TRIPLET x64-windows-static)
   else()
-    set(VCPKG_TARGET_TRIPLET x64-windows-static-md)
+    set(VCPKG_TARGET_TRIPLET x64-windows-static-md-asan)
   endif()
 endif()
 project(pickygit VERSION 0.0.1 LANGUAGES CXX)
@@ -20,6 +20,7 @@ if(MSVC)
 endif()
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
+find_package(reproc++ CONFIG REQUIRED)
 find_package(unofficial-tree-sitter CONFIG REQUIRED)
 find_package(unofficial-tree-sitter-cpp CONFIG REQUIRED)
 find_package(unofficial-tree-sitter-go CONFIG REQUIRED)
@@ -30,6 +31,7 @@ find_package(unofficial-tree-sitter-typescript CONFIG REQUIRED)
 function(pickygit_layer name)
   cmake_parse_arguments(arg "" "" "PUBLIC;PRIVATE" ${ARGN})
   file(GLOB_RECURSE sources CONFIGURE_DEPENDS src/${name}/*.cpp)
+  list(FILTER sources EXCLUDE REGEX "_(windows|posix)\\.cpp$")
   add_library(pickygit_${name} STATIC ${sources})
   target_include_directories(pickygit_${name} PUBLIC src/${name}/include)
   target_link_libraries(pickygit_${name} PUBLIC ${arg_PUBLIC} PRIVATE ${arg_PRIVATE})
@@ -47,6 +49,12 @@ pickygit_layer(lang PUBLIC pickygit_core PRIVATE unofficial::tree-sitter::tree-s
   unofficial::tree-sitter-rust::tree-sitter-rust
   unofficial::tree-sitter-python::tree-sitter-python
   unofficial::tree-sitter-go::tree-sitter-go)
+pickygit_layer(git PUBLIC pickygit_core PRIVATE reproc++)
+if(WIN32)
+  target_sources(pickygit_git PRIVATE src/git/env_windows.cpp)
+else()
+  target_sources(pickygit_git PRIVATE src/git/env_posix.cpp)
+endif()
 
 add_executable(pickygit src/main.cpp)
 if(WIN32)
@@ -63,8 +71,9 @@ set_source_files_properties(tests/unit/main.cpp PROPERTIES
   COMPILE_DEFINITIONS DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN)
 target_include_directories(pickygit_unit PRIVATE tests/unit)
 target_compile_definitions(pickygit_unit PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
-target_link_libraries(pickygit_unit PRIVATE pickygit_core pickygit_lang doctest::doctest)
-add_test(NAME unit COMMAND pickygit_unit)
+target_link_libraries(pickygit_unit PRIVATE pickygit_core pickygit_lang pickygit_git reproc++
+  doctest::doctest)
+add_test(NAME unit COMMAND pickygit_unit WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
 add_executable(pickygit_assert_probe tests/bin/assert_probe.cpp)
 target_link_libraries(pickygit_assert_probe PRIVATE pickygit_core)
@@ -75,6 +84,7 @@ if(WIN32)
 endif()
 add_test(NAME bin COMMAND ${CMAKE_COMMAND}
   -DPICKYGIT=$<TARGET_FILE:pickygit> -DPROBE=$<TARGET_FILE:pickygit_assert_probe> ${missing_handle}
+  -DUNIT=$<TARGET_FILE:pickygit_unit>
   -P ${PROJECT_SOURCE_DIR}/tests/bin/pickygit.cmake)
 
 foreach(fuzz_target IN ITEMS diff_parser plan_json)
