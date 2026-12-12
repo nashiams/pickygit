@@ -17,6 +17,9 @@ include(cmake/sanitizers.cmake)
 include(cmake/llvm.cmake)
 if(MSVC)
   add_link_options(binmode.obj)
+  if(CMAKE_CXX_CLANG_TIDY)
+    list(APPEND CMAKE_CXX_CLANG_TIDY --extra-arg=/EHsc)
+  endif()
 endif()
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
@@ -55,6 +58,7 @@ if(WIN32)
 else()
   target_sources(pickygit_git PRIVATE src/git/env_posix.cpp)
 endif()
+pickygit_layer(app PUBLIC pickygit_core PRIVATE pickygit_lang pickygit_git)
 
 add_executable(pickygit src/main.cpp)
 if(WIN32)
@@ -71,8 +75,8 @@ set_source_files_properties(tests/unit/main.cpp PROPERTIES
   COMPILE_DEFINITIONS DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN)
 target_include_directories(pickygit_unit PRIVATE tests/unit)
 target_compile_definitions(pickygit_unit PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
-target_link_libraries(pickygit_unit PRIVATE pickygit_core pickygit_lang pickygit_git reproc++
-  doctest::doctest)
+target_link_libraries(pickygit_unit PRIVATE pickygit_core pickygit_lang pickygit_git pickygit_app
+  reproc++ doctest::doctest)
 add_test(NAME unit COMMAND pickygit_unit WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
 add_executable(pickygit_assert_probe tests/bin/assert_probe.cpp)

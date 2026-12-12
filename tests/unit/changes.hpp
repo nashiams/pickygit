@@ -81,9 +81,9 @@ class Change {
 
 using Shown = std::vector<std::string>;
 
-inline Shown shown(const std::vector<ChangedFile>& files) {
+inline Shown shown(const std::vector<ChangedFile>& files, const Plan& planned) {
   Shown commits;
-  for (const Commit& commit : plan(files).commits) {
+  for (const Commit& commit : planned.commits) {
     std::string& line = commits.emplace_back(commit.mechanical ? "mechanical:" : "");
     for (const std::uint32_t at : commit.files) {
       line += (line.empty() ? "" : " ") + (at < files.size() ? files[at].diff.new_path : "?");
@@ -91,6 +91,8 @@ inline Shown shown(const std::vector<ChangedFile>& files) {
   }
   return commits;
 }
+
+inline Shown shown(const std::vector<ChangedFile>& files) { return shown(files, plan(files)); }
 
 inline std::vector<std::string> matched(Language language, std::vector<std::string> changed,
                                         const std::string& importer, const std::string& text) {

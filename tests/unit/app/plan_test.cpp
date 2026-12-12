@@ -1,0 +1,242 @@
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "app/plan.hpp"
+#include "changes.hpp"
+#include "core/base.hpp"
+#include "core/plan/plan.hpp"
+#include "fixture.hpp"
+#include "git/change.hpp"
+#include "git/repo.hpp"
+#include "planned.hpp"
+
+namespace pickygit {
+namespace {
+std::string pointer(char digit) {
+  return "version https://git-lfs.github.com/spec/v1\noid sha256:" + std::string(64, digit) +
+         "\nsize 12345\n";
+}
+
+void commit_all(const std::string& folder) {
+  CHECK(run_git(folder, {"add", "-A"}).status == 0);
+  CHECK(run_git(folder, {"commit", "-q", "-m", "more"}).status == 0);
+}
+
+std::string commit_header(const std::string& message, const std::string& time) {
+  return "commit refs/heads/main\ncommitter Pickygit <pickygit@example.com> " + time +
+         " +0000\ndata " + std::to_string(message.size()) + "\n" + message + "\n";
+}
+
+std::string inline_file(const std::string& path, const std::string& text) {
+  return "M 100644 inline " + path + "\ndata " + std::to_string(text.size()) + "\n" + text + "\n";
+}
+}
+
+TEST_CASE("rules/mixed plans assets, config, code with its test, a deletion and a migration") {
+  const Folder repo = fixture("rules/mixed");
+  CHECK(shown_in(repo.path()) ==
+        Shown{"mechanical: assets/icon.png assets/logo.png assets/notes.txt",
+              "mechanical: fonts/b.woff", "settings.json", "src/latest.ts",
+              "src/helper.test.ts src/helper.ts", "src/tools.ts", "src/app.ts", "src/old.ts",
+              "db/migrations/002_add_users.sql"});
+}
+
+TEST_CASE("two runs give the same plan and leave git status as it was") {
+  const Folder repo = fixture("rules/mixed");
+  const std::string status = run_git(repo.path(), {"status", "--porcelain"}).out;
+  const Planned first = planned_in(repo.path());
+  const Planned second = planned_in(repo.path());
+  CHECK(first.plan == second.plan);
+  CHECK(first.base == second.base);
+  CHECK(first.tree == second.tree);
+  CHECK(first.branch == "main");
+  CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == status);
+}
+
+TEST_CASE("nothing uncommitted gives a plan with no commits") {
+  const Folder repo = fixture("states/clean");
+  const Planned planned = planned_in(repo.path());
+  CHECK(planned.files.empty());
+  CHECK(planned.plan == Plan{});
+}
+
+TEST_CASE("git lfs files are binary assets that count their pointers' bytes") {
+  const Folder repo = fixture("states/clean");
+  write_file(repo.path() + "/old.png", pointer('1'));
+  commit_all(repo.path());
+  remove_file(repo.path() + "/old.png");
+  write_file(repo.path() + "/.gitattributes", "*.svg filter=lfs\n");
+  write_file(repo.path() + "/logo.png", pointer('2'));
+  write_file(repo.path() + "/icon.svg", "<svg>raw</svg>\n");
+  const Planned planned = planned_in(repo.path());
+  CHECK(shown(planned.files, planned.plan) ==
+        Shown{"mechanical: .gitattributes icon.svg logo.png old.png"});
+  const Counts counts = count(planned.files, planned.plan);
+  CHECK(counts.binary_files == 3);
+  CHECK(counts.binary_bytes == 145);
+  CHECK(counts.total == Count{.files = 4, .lines = 1});
+}
+
+TEST_CASE("a file renamed between text and binary is a binary asset, either way") {
+  std::string lines;
+  for (int line = 0; line < 20; ++line) {
+    lines += "line " + std::to_string(line) + "\n";
+  }
+  const std::string binary = lines + std::string(1, '\0');
+  const std::string text_name = "notes.txt";
+  const std::string binary_name = "notes.bin";
+  for (const auto& [from, to, old_text, new_text] :
+       {std::array{text_name, binary_name, lines, binary},
+        std::array{binary_name, text_name, binary, lines}}) {
+    CAPTURE(from);
+    const Folder repo = fixture("states/clean");
+    write_file(repo.path() + "/" + from, old_text);
+    commit_all(repo.path());
+    move_file(repo.path() + "/" + from, repo.path() + "/" + to);
+    write_file(repo.path() + "/" + to, new_text);
+    const Planned planned = planned_in(repo.path());
+    REQUIRE(planned.files.size() == 1);
+    CHECK(planned.files[0].diff.old_path == from);
+    CHECK(shown(planned.files, planned.plan) == Shown{"mechanical: " + to});
+  }
+}
+
+TEST_CASE("a file renamed with no change is a binary asset when either path's attributes say so") {
+  for (const auto& [from, to] : {std::array<std::string, 2>{"notes.txt", "notes.dat"},
+                                 std::array<std::string, 2>{"notes.dat", "notes.txt"}}) {
+    CAPTURE(from);
+    const Folder repo = fixture("states/clean");
+    write_file(repo.path() + "/.gitattributes", "*.dat binary\n");
+    write_file(repo.path() + "/" + from, "one\ntwo\n");
+    commit_all(repo.path());
+    move_file(repo.path() + "/" + from, repo.path() + "/" + to);
+    const Planned planned = planned_in(repo.path());
+    REQUIRE(planned.files.size() == 1);
+    CHECK(planned.files[0].diff.old_path == from);
+    CHECK(shown(planned.files, planned.plan) == Shown{"mechanical: " + to});
+  }
+}
+
+TEST_CASE("renames pair as git's diff pairs them, up to a thousand files and past it") {
+  for (const std::size_t count : {std::size_t{1000}, std::size_t{1001}}) {
+    CAPTURE(count);
+    std::string base = commit_header("base", "1700000000");
+    std::string moved = commit_header("moved", "1700000100");
+    const bool paired = count <= 1000;
+    std::vector<std::string> want;
+    for (std::size_t at = 0; at < count; ++at) {
+      std::string text;
+      for (std::size_t line = 0; line < 20; ++line) {
+        text += "file " + std::to_string(at) + " line " + std::to_string(line) + "\n";
+      }
+      const std::string name = std::to_string(at);
+      base += inline_file(name + ".bin", text + std::string(1, '\0'));
+      moved += "D " + name + ".bin\n" + inline_file(name + ".txt", text);
+      want.push_back(name + (paired ? ".txt" : ".bin"));
+    }
+    const Folder repo = fixture_from(base + "\n" + moved);
+    const Planned planned = planned_in(repo.path());
+    CHECK(planned.files.size() == (paired ? count : 2 * count));
+    std::vector<std::string> binary;
+    for (const ChangedFile& file : planned.files) {
+      if (file.binary) {
+        binary.push_back(file.diff.new_path);
+      }
+    }
+    std::ranges::sort(binary);
+    std::ranges::sort(want);
+    CHECK(binary == want);
+  }
+}
+
+TEST_CASE("a binary file named like code is not code and imports nothing") {
+  const Folder repo = fixture("states/clean");
+  write_file(repo.path() + "/util.py", "x = 1\n");
+  write_file(repo.path() + "/app.py", "import util\n" + std::string(1, '\0'));
+  const Planned planned = planned_in(repo.path());
+  REQUIRE(planned.files.size() == 2);
+  CHECK(planned.files[0].diff.new_path == "app.py");
+  CHECK(!planned.files[0].code);
+  CHECK(planned.files[0].imports.empty());
+  CHECK(shown(planned.files, planned.plan) == Shown{"mechanical: app.py", "util.py"});
+}
+
+TEST_CASE("a submodule is config, new, moved or deleted, even when it is named like code") {
+  const Folder repo = fixture("states/clean");
+  {
+    const Folder gone(repo.path() + "/gone.ts");
+    for (const std::string name : {"gone.ts", "old.ts"}) {
+      CHECK(run_git(repo.path(), {"init", "-q", name}).status == 0);
+      CHECK(
+          run_git(repo.path() + "/" + name, {"commit", "-q", "--allow-empty", "-m", name}).status ==
+          0);
+    }
+    commit_all(repo.path());
+  }
+  move_file(repo.path() + "/old.ts", repo.path() + "/moved.ts");
+  CHECK(run_git(repo.path(), {"init", "-q", "vendor.ts"}).status == 0);
+  CHECK(run_git(repo.path() + "/vendor.ts", {"commit", "-q", "--allow-empty", "-m", "vendor"})
+            .status == 0);
+  write_file(repo.path() + "/a.ts", "export const a = 1;\n");
+  CHECK(shown_in(repo.path()) == Shown{"vendor.ts", "gone.ts", "moved.ts", "a.ts"});
+}
+
+TEST_CASE("a deleted file goes after the files that imported it, from where they were") {
+  const Folder repo = fixture("states/clean");
+  const std::string shared =
+      "export const one = 1;\nexport const two = 2;\nexport const three = 3;\n";
+  write_file(repo.path() + "/src/lib/gone.ts", "export const gone = 1;\n");
+  write_file(repo.path() + "/src/lib/user.ts", "import { gone } from \"./gone\";\n" + shared);
+  commit_all(repo.path());
+  remove_file(repo.path() + "/src/lib/gone.ts");
+  move_file(repo.path() + "/src/lib/user.ts", repo.path() + "/src/user.ts");
+  write_file(repo.path() + "/src/user.ts", shared);
+  CHECK(shown_in(repo.path()) == Shown{"src/user.ts", "src/lib/gone.ts"});
+}
+
+TEST_CASE("a moved file's imports are read from where it moved to") {
+  const Folder repo = fixture("states/clean");
+  write_file(repo.path() + "/old/app.ts",
+             "import { two } from \"./util\";\nexport const one = 1;\n");
+  commit_all(repo.path());
+  write_file(repo.path() + "/new/util.ts",
+             "import { one } from \"./app\";\nexport const two = 2;\n");
+  move_file(repo.path() + "/old/app.ts", repo.path() + "/new/app.ts");
+  CHECK(shown_in(repo.path()) == Shown{"new/app.ts new/util.ts"});
+}
+
+TEST_CASE("diff text that can't be read, or a path that isn't UTF-8, is refused") {
+  const Folder folder = fixture("states/clean");
+  const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
+  const std::string base = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+  CHECK(usage_error(plan_diff(
+            repo,
+            Uncommitted{.base = base, .tree = base, .diff = "not a diff\n", .branch = "main"})) ==
+        "cannot read git's diff output");
+  const std::string diff =
+      "diff --git a/caf\xFF"
+      "e.txt b/caf\xFF"
+      "e.txt\n"
+      "new file mode 100644\n"
+      "index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\n";
+  CHECK(usage_error(plan_diff(
+            repo, Uncommitted{.base = base, .tree = base, .diff = diff, .branch = "main"})) ==
+        "path is not UTF-8: caf\\xFFe.txt");
+  const std::string bad = std::string("caf") + '\xFF' + "e.txt";
+  const std::string good = "cafe.txt";
+  for (const auto& [from, to] : {std::pair{bad, good}, std::pair{good, bad}}) {
+    const std::string renamed = "diff --git a/" + from + " b/" + to +
+                                "\nsimilarity index 100%\nrename from " + from + "\nrename to " +
+                                to + "\n";
+    CHECK(usage_error(plan_diff(
+              repo, Uncommitted{.base = base, .tree = base, .diff = renamed, .branch = "main"})) ==
+          "path is not UTF-8: caf\\xFFe.txt");
+  }
+}
+}
