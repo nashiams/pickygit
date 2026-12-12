@@ -1,12 +1,21 @@
+#include <array>
+#include <cstddef>
 #include <expected>
 #include <filesystem>
+#include <functional>
+#include <map>
+#include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "core/base.hpp"
+#include "core/diff/diff.hpp"
 #include "git/change.hpp"
+#include "git/git.hpp"
 #include "git/repo.hpp"
 namespace pickygit {
 namespace {
@@ -40,6 +49,34 @@ Result<void> copy_index(const Repo& repo) {
   }
   return {};
 }
+
+std::array<std::string_view, 2> blob_ids(std::string_view head) {
+  const std::size_t old_id = head.find(' ', head.find(' ') + 1) + 1;
+  const std::size_t new_id = head.find(' ', old_id) + 1;
+  return {head.substr(old_id, new_id - old_id - 1),
+          head.substr(new_id, head.find(' ', new_id) - new_id)};
+}
+
+std::map<std::string_view, std::array<std::string_view, 2>> raw_ids(std::string_view raw) {
+  std::map<std::string_view, std::array<std::string_view, 2>> ids{};
+  std::string_view head{};
+  std::size_t paths = 0;
+  for (const auto part : std::views::split(raw, '\0')) {
+    const std::string_view field(part.begin(), part.end());
+    if (paths == 0) {
+      head = field;
+      paths = head.substr(head.rfind(' ') + 1).starts_with('R') ? 2 : 1;
+    } else if (--paths == 0) {
+      ids[field] = blob_ids(head);
+    }
+  }
+  return ids;
+}
+
+std::vector<std::string> paired(const Uncommitted& change, std::vector<std::string> args) {
+  args.insert(args.end(), {"--ignore-submodules=none", "-M", "-l1000", change.base, change.tree});
+  return args;
+}
 }
 
 Result<Uncommitted> read_change(const Repo& repo) {
@@ -57,29 +94,11 @@ Result<Uncommitted> read_change(const Repo& repo) {
       })
       .and_then([&](const std::string& base) {
         change.base = line(base);
-        return repo.git.run({"-c",
-                             "core.quotePath=false",
-                             "-c",
-                             "diff.suppressBlankEmpty=false",
-                             "diff",
-                             "--no-color",
-                             "--no-ext-diff",
-                             "--no-textconv",
-                             "--binary",
-                             "--full-index",
-                             "--src-prefix=a/",
-                             "--dst-prefix=b/",
-                             "--submodule=short",
-                             "--ignore-submodules=none",
-                             "--histogram",
-                             "--indent-heuristic",
-                             "-U3",
-                             "--inter-hunk-context=0",
-                             "-M",
-                             "-l1000",
-                             "-O/dev/null",
-                             change.base,
-                             change.tree});
+        return repo.git.run(paired(
+            change, {"-c", "core.quotePath=false", "-c", "diff.suppressBlankEmpty=false", "diff",
+                     "--no-color", "--no-ext-diff", "--no-textconv", "--binary", "--full-index",
+                     "--src-prefix=a/", "--dst-prefix=b/", "--submodule=short", "--histogram",
+                     "--indent-heuristic", "-U3", "--inter-hunk-context=0", "-O/dev/null"}));
       })
       .and_then([&](std::string diff) {
         change.diff = std::move(diff);
@@ -90,6 +109,55 @@ Result<Uncommitted> read_change(const Repo& repo) {
           change.branch = line(branch);
         }
         return change;
+      });
+}
+
+Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& change,
+                                         std::span<const FileDiff> files) {
+  const Result<std::string> raw =
+      repo.git.run(paired(change, {"diff", "--raw", "-z", "--no-abbrev"}));
+  if (!raw) {
+    return std::unexpected(raw.error());
+  }
+  auto ids = raw_ids(*raw);
+  std::vector<FileText> texts(files.size());
+  std::vector<std::string> blobs{};
+  std::vector<std::reference_wrapper<std::string>> wanted{};
+  std::vector<std::string> paths{};
+  const auto ask = [&](std::string_view mode, std::string_view id, std::string& text) {
+    if (mode != "160000" && id.find_first_not_of('0') != std::string_view::npos) {
+      blobs.push_back(std::string(id) + "\n");
+      wanted.push_back(text);
+    }
+  };
+  for (std::size_t at = 0; at < files.size(); ++at) {
+    const auto [old_id, new_id] = ids[files[at].new_path];
+    ask(files[at].new_mode, new_id, texts[at].new_text);
+    if (!files[at].binary) {
+      ask(files[at].old_mode, old_id, texts[at].old_text);
+    }
+    paths.push_back(files[at].new_path + '\0');
+  }
+  return repo.git.exchange({"cat-file", "--batch"}, blobs, Answer::object)
+      .and_then([&](const std::vector<std::string>& answers) {
+        for (std::size_t at = 0; at < answers.size(); ++at) {
+          const std::size_t start = answers[at].find('\n') + 1;
+          wanted[at].get() = answers[at].substr(start, answers[at].size() - start - 1);
+        }
+        return repo.git.exchange({"check-attr", "-z", "--stdin", "filter"}, paths,
+                                 Answer::attribute);
+      })
+      .transform([&](const std::vector<std::string>& answers) {
+        for (std::size_t at = 0; at < files.size(); ++at) {
+          const std::size_t end = answers[at].size() - 1;
+          const std::size_t start = answers[at].rfind('\0', end - 1) + 1;
+          texts[at].filter = answers[at].substr(start, end - start);
+          texts[at].new_bytes = texts[at].new_text.size();
+          if (files[at].binary) {
+            texts[at].new_text.clear();
+          }
+        }
+        return texts;
       });
 }
 }

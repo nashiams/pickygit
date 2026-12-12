@@ -20,11 +20,11 @@
 #include "git/git.hpp"
 namespace pickygit {
 namespace {
-unsigned number(std::string_view digits) {
-  unsigned value{};
+std::size_t number(std::string_view digits) {
+  std::size_t value{};
   return std::from_chars(digits.data(), digits.data() + digits.size(), value).ec == std::errc{}
              ? value
-             : unsigned{};
+             : std::size_t{};
 }
 
 std::string_view subcommand(const std::vector<std::string>& args) {
@@ -57,6 +57,7 @@ std::error_code start(reproc::process& process, const Git& git,
                       const std::vector<std::string>& args, const std::string& index) {
   PICKYGIT_ASSERT(std::ranges::none_of(args, [](const std::string& arg) { return arg.empty(); }));
   PICKYGIT_ASSERT(remove_variable("GIT_DIFF_OPTS"));
+  PICKYGIT_ASSERT(remove_variable("GIT_FLUSH"));
   PICKYGIT_ASSERT(set_variable("LANGUAGE", "C"));
   PICKYGIT_ASSERT(remove_variable("GIT_INDEX_FILE"));
   PICKYGIT_ASSERT(index.empty() || set_variable("GIT_INDEX_FILE", index));
@@ -76,9 +77,7 @@ std::error_code start(reproc::process& process, const Git& git,
 }
 
 std::error_code send(reproc::process& process, std::string_view input) {
-  std::vector<std::uint8_t> bytes(input.size());
-  std::ranges::transform(input, bytes.begin(),
-                         [](char letter) { return static_cast<std::uint8_t>(letter); });
+  const std::vector<std::uint8_t> bytes(input.begin(), input.end());
   std::span<const std::uint8_t> rest(bytes);
   for (std::size_t round = 0; round < bytes.size() && !rest.empty(); ++round) {
     const auto [written, error] = process.write(rest.data(), rest.size());
@@ -91,9 +90,8 @@ std::error_code send(reproc::process& process, std::string_view input) {
 }
 
 Result<std::string> finish(reproc::process& process, const std::vector<std::string>& args,
-                           std::error_code error, const std::string& index) {
+                           std::error_code error, std::string err, const std::string& index = {}) {
   std::string out{};
-  std::string err{};
   const std::error_code closed = process.close(reproc::stream::in);
   const std::error_code drained =
       reproc::drain(process, reproc::sink::string(out), reproc::sink::string(err));
@@ -114,6 +112,57 @@ Result<std::string> finish(reproc::process& process, const std::vector<std::stri
   }
   return out;
 }
+
+std::error_code read_some(reproc::process& process, std::string& out, std::string& err) {
+  const auto [events, polled] = process.poll(reproc::event::out | reproc::event::err);
+  if (polled) {
+    return polled;
+  }
+  const reproc::stream from =
+      (events & reproc::event::out) != 0 ? reproc::stream::out : reproc::stream::err;
+  std::array<std::uint8_t, 16384> buffer{};
+  const auto [size, error] = process.read(from, buffer.data(), buffer.size());
+  if (error) {
+    return error;
+  }
+  const std::span<const std::uint8_t> part = std::span(buffer).first(size);
+  (from == reproc::stream::out ? out : err).append(part.begin(), part.end());
+  return {};
+}
+
+std::size_t answer_size(std::string_view pending, std::size_t request, Answer answer) {
+  if (answer == Answer::attribute) {
+    const std::size_t name = pending.find('\0', request);
+    return name == std::string_view::npos ? 0 : pending.find('\0', name + 1) + 1;
+  }
+  const std::size_t line = pending.find('\n');
+  if (line == std::string_view::npos) {
+    return 0;
+  }
+  const std::string_view header = pending.substr(0, line);
+  const std::string_view last = header.substr(header.rfind(' ') + 1);
+  return last == "missing" ? line + 1 : line + number(last) + 2;
+}
+
+std::error_code read_answer(reproc::process& process, std::string& pending, std::string& text,
+                            std::string& err, std::size_t request, Answer answer) {
+  for (std::size_t round = 0; round < request + 4096 && answer_size(pending, request, answer) == 0;
+       ++round) {
+    if (const std::error_code error = read_some(process, pending, err)) {
+      return error;
+    }
+  }
+  const std::size_t size = answer_size(pending, request, answer);
+  for (std::size_t round = 0; round < size && pending.size() < size; ++round) {
+    if (const std::error_code error = read_some(process, pending, err)) {
+      return error;
+    }
+  }
+  text = pending.substr(0, size);
+  pending.erase(0, size);
+  return size != 0 && text.size() == size ? std::error_code{}
+                                          : std::make_error_code(std::errc::protocol_error);
+}
 }
 
 Result<std::string> Git::run(const std::vector<std::string>& args, std::string_view input,
@@ -123,7 +172,30 @@ Result<std::string> Git::run(const std::vector<std::string>& args, std::string_v
   if (!error) {
     error = send(process, input);
   }
-  return finish(process, args, error, index);
+  return finish(process, args, error, {}, index);
+}
+
+Result<std::vector<std::string>> Git::exchange(const std::vector<std::string>& args,
+                                               const std::vector<std::string>& requests,
+                                               Answer answer) const {
+  reproc::process process{};
+  std::vector<std::string> answers(requests.size());
+  constexpr std::size_t group_size = 4096;
+  std::string group{};
+  std::string pending{};
+  std::string err{};
+  std::error_code error = start(process, *this, args, {});
+  for (std::size_t at = 0, read = 0; at < requests.size() && !error; ++at) {
+    group += requests[at];
+    if (at + 1 == requests.size() || group.size() + requests[at + 1].size() > group_size) {
+      error = send(process, group);
+      group.clear();
+      for (; read <= at && !error; ++read) {
+        error = read_answer(process, pending, answers[read], err, requests[read].size(), answer);
+      }
+    }
+  }
+  return finish(process, args, error, err).transform([&](const std::string&) { return answers; });
 }
 
 Result<void> check_version(std::string_view out) {
@@ -132,7 +204,7 @@ Result<void> check_version(std::string_view out) {
   const std::string_view version = line.substr(std::min(prefix.size(), line.size()));
   const std::size_t dot = version.find('.');
   if (std::array{number(version.substr(0, dot)), number(version.substr(dot + 1))} >=
-      std::array{2U, 36U}) {
+      std::array<std::size_t, 2>{2, 36}) {
     return {};
   }
   return std::unexpected(
