@@ -1,0 +1,65 @@
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000000 +0000
+data 5
+base
+M 100644 inline README.md
+data 13
+A Go module.
+M 100644 inline go.mod
+data 30
+module example.com/m
+
+go 1.22
+M 100644 inline internal/store/store.go
+data 43
+package store
+
+func Get() int { return 1 }
+
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000100 +0000
+data 7
+change
+M 100644 inline cmd/app/main.go
+data 85
+package main
+
+import "example.com/m/internal/store"
+
+func main() { _ = store.Get() }
+M 100644 inline internal/store/store.go
+data 43
+package store
+
+func Get() int { return 2 }
+M 100644 inline internal/store/store_test.go
+data 144
+package store_test
+
+import (
+	"testing"
+
+	"example.com/m/internal/store"
+)
+
+func TestGet(t *testing.T) {
+	if store.Get() != 2 {
+		t.Fail()
+	}
+}
+M 100644 inline internal/a/a.go
+data 60
+package a
+
+import b "example.com/m/internal/b"
+
+var A = b.B
+M 100644 inline internal/b/b.go
+data 68
+package b
+
+import . "example.com/m/internal/a"
+
+var B = 1
+var _ = A
+

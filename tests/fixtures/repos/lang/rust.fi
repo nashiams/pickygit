@@ -1,0 +1,55 @@
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000000 +0000
+data 5
+base
+M 100644 inline README.md
+data 14
+A Rust crate.
+M 100644 inline src/b.rs
+data 33
+pub fn helper() -> u32 {
+    1
+}
+
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000100 +0000
+data 7
+change
+M 100644 inline src/lib.rs
+data 28
+mod a;
+mod b;
+mod c;
+mod d;
+M 100644 inline src/a.rs
+data 62
+use crate::b::helper;
+
+pub fn a() -> u32 {
+    helper() + 1
+}
+M 100644 inline src/b.rs
+data 33
+pub fn helper() -> u32 {
+    2
+}
+M 100644 inline src/c.rs
+data 42
+use crate::d::{D, E as F};
+
+pub struct C;
+M 100644 inline src/d.rs
+data 46
+use crate::c::*;
+
+pub struct D;
+pub struct E;
+M 100644 inline tests/it.rs
+data 73
+use crate::b::helper;
+
+#[test]
+fn two() {
+    assert_eq!(helper(), 2);
+}
+
