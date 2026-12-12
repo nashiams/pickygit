@@ -21,8 +21,8 @@ namespace pickygit {
 namespace {
 constexpr std::string_view index_variable = "GIT_INDEX_FILE";
 
-unsigned number(std::string_view digits) {
-  unsigned value{};
+std::size_t number(std::string_view digits) {
+  std::size_t value{};
   if (std::from_chars(digits.data(), digits.data() + digits.size(), value).ec == std::errc{}) {
     return value;
   }
@@ -59,6 +59,7 @@ std::error_code start(reproc::process& process, const Git& git,
                       const std::vector<std::string>& args, const std::string& index) {
   PICKYGIT_ASSERT(std::ranges::none_of(args, [](const std::string& arg) { return arg.empty(); }));
   PICKYGIT_ASSERT(remove_variable("GIT_DIFF_OPTS"));
+  PICKYGIT_ASSERT(remove_variable("GIT_FLUSH"));
   PICKYGIT_ASSERT(set_variable("LANGUAGE", "C"));
   PICKYGIT_ASSERT(remove_variable(index_variable));
   PICKYGIT_ASSERT(index.empty() || set_variable(index_variable, index));
@@ -90,9 +91,8 @@ std::error_code send(reproc::process& process, std::string_view input) {
 }
 
 Result<std::string> finish(reproc::process& process, const std::vector<std::string>& args,
-                           std::error_code error) {
+                           std::error_code error, std::string err) {
   std::string out;
-  std::string err;
   const std::error_code closed = process.close(reproc::stream::in);
   const std::error_code drained =
       reproc::drain(process, reproc::sink::string(out), reproc::sink::string(err));
@@ -107,6 +107,51 @@ Result<std::string> finish(reproc::process& process, const std::vector<std::stri
   }
   return out;
 }
+
+std::error_code read_some(reproc::process& process, std::string& out, std::string& err) {
+  const auto [events, polled] = process.poll(reproc::event::out | reproc::event::err);
+  if (polled) {
+    return polled;
+  }
+  const reproc::stream from =
+      (events & reproc::event::out) != 0 ? reproc::stream::out : reproc::stream::err;
+  std::array<std::uint8_t, 16384> buffer{};
+  const auto [size, error] = process.read(from, buffer.data(), buffer.size());
+  if (error) {
+    return error;
+  }
+  for (const std::uint8_t byte : std::span(buffer).first(size)) {
+    (from == reproc::stream::out ? out : err).push_back(static_cast<char>(byte));
+  }
+  return {};
+}
+
+std::size_t answer_size(std::string_view pending, Answer answer) {
+  if (answer == Answer::attribute) {
+    return std::ranges::count(pending, '\0') == 3 ? pending.size() : 0;
+  }
+  const std::size_t line = pending.find('\n');
+  if (line == std::string_view::npos) {
+    return 0;
+  }
+  const std::string_view header = pending.substr(0, line);
+  const std::string_view last = header.substr(header.rfind(' ') + 1);
+  return last == "missing" ? line + 1 : line + number(last) + 2;
+}
+
+std::error_code read_answer(reproc::process& process, std::string& pending, std::string& err,
+                            std::size_t request, Answer answer) {
+  std::error_code error;
+  for (std::size_t round = 0; round < request + 4096 && !error && answer_size(pending, answer) == 0;
+       ++round) {
+    error = read_some(process, pending, err);
+  }
+  const std::size_t size = answer_size(pending, answer);
+  for (std::size_t round = 0; round < size && !error && pending.size() < size; ++round) {
+    error = read_some(process, pending, err);
+  }
+  return error;
+}
 }
 
 Result<std::string> Git::run(const std::vector<std::string>& args, std::string_view input,
@@ -116,7 +161,23 @@ Result<std::string> Git::run(const std::vector<std::string>& args, std::string_v
   if (!error) {
     error = send(process, input);
   }
-  return finish(process, args, error);
+  return finish(process, args, error, {});
+}
+
+Result<std::vector<std::string>> Git::exchange(const std::vector<std::string>& args,
+                                               const std::vector<std::string>& requests,
+                                               Answer answer) const {
+  reproc::process process;
+  std::vector<std::string> answers(requests.size());
+  std::string err;
+  std::error_code error = start(process, *this, args, {});
+  for (std::size_t at = 0; at < requests.size() && !error; ++at) {
+    error = send(process, requests[at]);
+    if (!error) {
+      error = read_answer(process, answers[at], err, requests[at].size(), answer);
+    }
+  }
+  return finish(process, args, error, err).transform([&](const std::string&) { return answers; });
 }
 
 Result<void> check_version(std::string_view out) {
@@ -125,7 +186,7 @@ Result<void> check_version(std::string_view out) {
   const std::string_view version = line.substr(std::min(prefix.size(), line.size()));
   const std::size_t dot = version.find('.');
   if (std::array{number(version.substr(0, dot)), number(version.substr(dot + 1))} >=
-      std::array{2U, 36U}) {
+      std::array<std::size_t, 2>{2, 36}) {
     return {};
   }
   return std::unexpected(

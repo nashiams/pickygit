@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -8,6 +9,7 @@
 #include "core/diff/diff.hpp"
 #include "fixture.hpp"
 #include "git/change.hpp"
+#include "git/env.hpp"
 #include "git/repo.hpp"
 
 namespace pickygit {
@@ -41,9 +43,13 @@ Folder moved_files(int count) {
 std::vector<std::string> files_in(const Folder& folder) {
   const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
   const Uncommitted change = read_change(repo).value_or(Uncommitted{});
+  const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});
+  const std::vector<FileText> texts =
+      read_files(repo, change, files).value_or(std::vector<FileText>{});
   std::vector<std::string> found;
-  for (const FileDiff& file : parse_diff(change.diff).value_or(std::vector<FileDiff>{})) {
-    found.push_back(file.old_path + "|" + file.new_path);
+  for (std::size_t at = 0; at < files.size() && at < texts.size(); ++at) {
+    found.push_back(files[at].old_path + "|" + files[at].new_path + "|" + texts[at].old_text + "|" +
+                    texts[at].new_text);
   }
   std::ranges::sort(found);
   return found;
@@ -54,20 +60,26 @@ TEST_CASE("renames are found among 1000 deleted and 1000 new files") {
   const Folder repo = moved_files(1000);
   std::vector<std::string> want;
   for (int at = 0; at < 1000; ++at) {
-    want.push_back(name("many/a", at) + "|" + name("moved/b", at));
+    want.push_back(name("many/a", at) + "|" + name("moved/b", at) + "|" + text(at, "end\n") + "|" +
+                   text(at, "END\n"));
   }
   std::ranges::sort(want);
   CHECK(files_in(repo) == want);
 }
 
-TEST_CASE("renames are not looked for among more than 1000 deleted and 1000 new files") {
+TEST_CASE("renames are not looked for among more than 1000 deleted and 1000 new files" *
+          doctest::timeout(120)) {
   const Folder repo = moved_files(1001);
+  CHECK(run_git(repo.path(), {"repack", "-a", "-d", "-q"}).status == 0);
+  CHECK(set_variable("GIT_FLUSH", "0"));
+  CHECK(set_variable("GIT_TRACE_PACK_ACCESS", "1"));
   std::vector<std::string> want;
   for (int at = 0; at < 1001; ++at) {
-    want.push_back(name("many/a", at) + "|" + name("many/a", at));
-    want.push_back(name("moved/b", at) + "|" + name("moved/b", at));
+    want.push_back(name("many/a", at) + "|" + name("many/a", at) + "|" + text(at, "end\n") + "|");
+    want.push_back(name("moved/b", at) + "|" + name("moved/b", at) + "||" + text(at, "END\n"));
   }
   std::ranges::sort(want);
   CHECK(files_in(repo) == want);
+  CHECK(remove_variable("GIT_TRACE_PACK_ACCESS"));
 }
 }
