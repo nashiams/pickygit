@@ -129,8 +129,13 @@ Result<Planned> plan_diff(const Repo& repo, const Uncommitted& change) {
     const Kind kind = kinds[(*diffs)[at].new_path];
     planned.files.push_back(changed(std::move((*diffs)[at]), (*texts)[at], kind));
   }
+  std::optional<Plan> saved = app_detail::saved_plan(repo, planned);
+  if (saved) {
+    planned.plan = *std::move(saved);
+    return planned;
+  }
   planned.plan = plan(planned.files);
-  return planned;
+  return app_detail::save_plan(repo, planned).transform([&planned] { return std::move(planned); });
 }
 
 Result<Planned> plan_uncommitted(const std::string& folder) {

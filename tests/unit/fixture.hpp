@@ -46,6 +46,8 @@ Git git_in(const std::string& folder);
 void write_file(const std::string& path, std::string_view text);
 void remove_file(const std::string& path);
 void move_file(const std::string& from, const std::string& to);
+std::string file_text(const std::string& path);
+std::vector<std::string> names_in(const std::string& folder);
 std::int64_t file_time(const std::string& path);
 void set_file_time(const std::string& path, std::int64_t seconds);
 

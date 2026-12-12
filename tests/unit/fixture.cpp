@@ -168,6 +168,20 @@ void move_file(const std::string& from, const std::string& to) {
   CHECK(!error);
 }
 
+std::string file_text(const std::string& path) { return read_file(native(path)); }
+
+std::vector<std::string> names_in(const std::string& folder) {
+  std::vector<std::string> names;
+  std::error_code error;
+  for (const std::filesystem::directory_entry& entry :
+       std::filesystem::directory_iterator(native(folder), error)) {
+    names.push_back(utf8(entry.path().filename()));
+  }
+  CHECK(!error);
+  std::ranges::sort(names);
+  return names;
+}
+
 std::int64_t file_time(const std::string& path) {
   std::error_code error;
   const std::filesystem::file_time_type time =

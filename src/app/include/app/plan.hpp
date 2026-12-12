@@ -17,4 +17,8 @@ struct Planned {
 };
 Result<Planned> plan_uncommitted(const std::string& folder);
 Result<Planned> plan_diff(const Repo& repo, const Uncommitted& change);
+namespace app_detail {
+std::optional<Plan> saved_plan(const Repo& repo, const Planned& planned);
+Result<void> save_plan(const Repo& repo, const Planned& planned);
+}
 }
