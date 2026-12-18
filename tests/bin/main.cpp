@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <ApprovalTests.hpp>
 #include <algorithm>
 #include <cstddef>
 #include <nlohmann/json.hpp>
