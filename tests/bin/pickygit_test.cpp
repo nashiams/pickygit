@@ -9,7 +9,7 @@
 
 namespace pickygit {
 namespace {
-const std::string usage = "usage: pickygit --version\n";
+const std::string usage = "usage: pickygit [--version]\n";
 const std::string version = "pickygit 0.0.1\n";
 const std::string cannot_write = "pickygit: cannot write to stdout\n";
 const std::string assert_expr = "args.size() < 2 || std::string_view(\"\\\"\\\\\").empty()";
@@ -19,9 +19,21 @@ TEST_CASE("--version prints the version and nothing else") {
   CHECK(run_program({programs().pickygit, "--version"}) == Ran{0, version, ""});
 }
 
-TEST_CASE("no arguments, any other argument, or extra arguments print the usage") {
-  const std::vector<std::vector<std::string>> calls{{},
-                                                    {"--help"},
+TEST_CASE("--version needs no repo and no git, and plans nothing in a repo") {
+  const std::vector<std::string> call{programs().pickygit, "--version"};
+  const Folder outside = temp_folder();
+  CHECK(run_program(call, outside.path()) == Ran{0, version, ""});
+  {
+    const PathVariable path(path_without_git());
+    CHECK(run_program(call, outside.path()) == Ran{0, version, ""});
+  }
+  const Folder repo = fixture("states/basic");
+  CHECK(run_program(call, repo.path()) == Ran{0, version, ""});
+  CHECK(!path_exists(repo.path() + "/.git/pickygit"));
+}
+
+TEST_CASE("any argument but --version alone prints the usage") {
+  const std::vector<std::vector<std::string>> calls{{"--help"},
                                                     {"version"},
                                                     {"--version", "extra"},
                                                     {"extra", "--version"},

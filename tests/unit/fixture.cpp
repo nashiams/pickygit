@@ -253,6 +253,24 @@ bool path_exists(const std::string& path) {
   return std::filesystem::exists(native(path), error);
 }
 
+bool holds_non_utf8_names() {
+  const Folder folder = temp_folder();
+  const std::string name = folder.path() + "/caf" + '\xFF' + "e";
+  return posix() && std::ofstream(native(name)).good();
+}
+
+std::vector<std::string> path_without_git() {
+  std::vector<std::string> kept;
+  for (const std::filesystem::path& folder : path_folders()) {
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(folder / "git", error) &&
+        !std::filesystem::is_regular_file(folder / "git.exe", error)) {
+      kept.push_back(utf8(folder));
+    }
+  }
+  return kept;
+}
+
 std::vector<std::string> names_in(const std::string& folder) {
   std::vector<std::string> names;
   std::error_code error;

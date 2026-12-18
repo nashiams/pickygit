@@ -22,6 +22,9 @@ if(MSVC)
   endif()
 endif()
 find_package(CLI11 CONFIG REQUIRED)
+find_path(APPROVAL_TESTS_INCLUDE ApprovalTests.hpp REQUIRED)
+add_library(ApprovalTests::ApprovalTests INTERFACE IMPORTED)
+target_include_directories(ApprovalTests::ApprovalTests INTERFACE ${APPROVAL_TESTS_INCLUDE})
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
 find_package(reproc++ CONFIG REQUIRED)
@@ -93,11 +96,11 @@ endif()
 file(GLOB bin_sources CONFIGURE_DEPENDS tests/bin/*.cpp)
 add_executable(pickygit_bin ${bin_sources} tests/unit/fixture.cpp)
 set_source_files_properties(tests/bin/main.cpp PROPERTIES
-  COMPILE_DEFINITIONS DOCTEST_CONFIG_IMPLEMENT)
+  COMPILE_DEFINITIONS APPROVALS_DOCTEST_EXISTING_MAIN)
 target_include_directories(pickygit_bin PRIVATE tests/unit)
 target_compile_definitions(pickygit_bin PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_bin PRIVATE pickygit_core pickygit_git reproc++ doctest::doctest
-  nlohmann_json::nlohmann_json)
+  nlohmann_json::nlohmann_json ApprovalTests::ApprovalTests)
 add_test(NAME bin COMMAND pickygit_bin $<TARGET_FILE:pickygit> $<TARGET_FILE:pickygit_assert_probe>
   $<TARGET_FILE:pickygit_bug_probe> $<TARGET_FILE:pickygit_unit> ${missing_handle}
   WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
