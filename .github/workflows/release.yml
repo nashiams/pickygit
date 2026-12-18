@@ -106,6 +106,13 @@ jobs:
             echo "pickygit includes nlohmann/json, under this license:"
             echo
             cat build/release/vcpkg_installed/*/share/nlohmann-json/copyright
+            for port in tree-sitter tree-sitter-cpp tree-sitter-go tree-sitter-python \
+              tree-sitter-rust tree-sitter-typescript reproc cli11; do
+              echo
+              echo "pickygit includes $port, under this license:"
+              echo
+              cat build/release/vcpkg_installed/*/share/"$port"/copyright
+            done
           } > "$stage/THIRD_PARTY_NOTICES"
           if [ "$RUNNER_OS" = Windows ]; then
             (cd "$stage" && 7z a "../dist/$stage.zip" "$EXE" LICENSE THIRD_PARTY_NOTICES README.md)
