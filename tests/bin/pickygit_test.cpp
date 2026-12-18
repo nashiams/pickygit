@@ -20,8 +20,20 @@ TEST_CASE("--version prints the version and nothing else") {
 }
 
 TEST_CASE("no arguments, any other argument, or extra arguments print the usage") {
-  const std::vector<std::vector<std::string>> calls{
-      {}, {"--help"}, {"version"}, {"--version", "extra"}, {"extra", "--version"}};
+  const std::vector<std::vector<std::string>> calls{{},
+                                                    {"--help"},
+                                                    {"version"},
+                                                    {"--version", "extra"},
+                                                    {"extra", "--version"},
+                                                    {"--version", "--version"},
+                                                    {"--version="},
+                                                    {"--version=true"},
+                                                    {"/version"},
+                                                    {"--"},
+                                                    {"--", "--version"},
+                                                    {"--version", "--"},
+                                                    {"-"},
+                                                    {"--="}};
   for (const std::vector<std::string>& args : calls) {
     std::vector<std::string> command{programs().pickygit};
     command.insert(command.end(), args.begin(), args.end());
