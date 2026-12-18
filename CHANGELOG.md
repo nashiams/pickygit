@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.0
+
+The plan: run with no arguments in a git repository, `pickygit` now plans your uncommitted change.
+
+- It makes a tree of your uncommitted files through a private index, so your staging stays as it
+  is. Then it reads git's diff, with every output setting pinned on the command line. It runs the
+  git you have, 2.36 or newer.
+- It pulls the imports out of the changed TypeScript, C++, Rust, Python and Go files with
+  tree-sitter, matches them to the changed files, and orders the change into commits by four fixed
+  rules. There is no AI in this step, so the same change always gives the same plan.
+- It prints the plan as one line of JSON with a schema number, in a terminal too, and keeps it in
+  `<git dir>/pickygit/plan.json`. Commits have no titles yet: drafts arrive in 0.2.0.
+- It writes no commit, moves no ref and never touches your files.
+- When it can't plan, it prints one line on stderr, such as `pickygit: not inside a git repository`,
+  and exits with 2. Anything but no arguments or `--version` prints `usage: pickygit [--version]`
+  and exits with 2.
+- On Windows, output now ends lines with `\n`, as on Linux and macOS.
+- Nothing is vendored. The five grammars come through vcpkg overlay ports under `ports/`, each
+  pinned to an upstream release commit and its SHA-512.
+- CI gains four jobs. On every push, libFuzzer runs on the diff parser and the plan.json loader
+  for 60 seconds each. On pull requests, the pull request's own pickygit plans it. Nightly,
+  fuzzing and CodeQL run. Monthly, a job opens an issue when the vcpkg baseline is behind.
+- The release archives carry notices for every library and grammar the binary now links.
+
+0.0.1 was tagged but never published: its Windows build ended lines with `\r\n`.
+
 ## 0.0.1
 
 The walking skeleton: no git features yet, only the build, the checks and the release around them.
