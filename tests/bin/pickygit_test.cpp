@@ -9,7 +9,7 @@
 
 namespace pickygit {
 namespace {
-const std::string usage = "usage: pickygit --version\n";
+const std::string usage = "usage: pickygit [--version]\n";
 const std::string version = "pickygit 0.0.1\n";
 const std::string cannot_write = "pickygit: cannot write to stdout\n";
 const std::string assert_expr = "args.size() < 2 || std::string_view(\"\\\"\\\\\").empty()";
@@ -19,9 +19,8 @@ TEST_CASE("--version prints the version and nothing else") {
   CHECK(run_program({programs().pickygit, "--version"}) == Ran{0, version, ""});
 }
 
-TEST_CASE("no arguments, any other argument, or extra arguments print the usage") {
-  const std::vector<std::vector<std::string>> calls{{},
-                                                    {"--help"},
+TEST_CASE("any argument but --version alone prints the usage") {
+  const std::vector<std::vector<std::string>> calls{{"--help"},
                                                     {"version"},
                                                     {"--version", "extra"},
                                                     {"extra", "--version"},
