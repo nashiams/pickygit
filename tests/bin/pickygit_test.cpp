@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -59,6 +60,23 @@ TEST_CASE("an empty argument to git is a bug line from src/git/git.cpp") {
   CHECK(cut_file(run_program({programs().unit, "--no-intro", "--no-skip",
                               "--test-case=an empty argument to git is a bug"}),
                  "src/git/git.cpp") == Ran{4, "", bug_line(expr, "src/git/git.cpp", 58)});
+}
+
+TEST_CASE("a bug line escapes the bytes of its text that are not utf-8") {
+  const std::array<std::array<std::string, 2>, 6> rows{{
+      {"a\xFF\x62", "a\\xFFb"},
+      {"\x80", "\\x80"},
+      {"\xE2\x82", "\\xE2\\x82"},
+      {"\xC0\xAF", "\\xC0\\xAF"},
+      {"\xED\xA0\x80", "\\xED\\xA0\\x80"},
+      {"caf\xC3\xA9", "caf\xC3\xA9"},
+  }};
+  const std::string out("out\0\r\n", 6);
+  for (const auto& [expr, shown] : rows) {
+    CAPTURE(hex(expr));
+    CHECK(cut_file(run_program(bug_probe_command(out, expr)), "bug_probe.cpp") ==
+          Ran{4, out, bug_line(shown, "bug_probe.cpp", 32)});
+  }
 }
 
 TEST_CASE("a stream on /dev/full is reported, where /dev/full exists") {

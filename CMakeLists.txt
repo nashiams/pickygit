@@ -87,8 +87,10 @@ if(DEFINED ENV{PICKYGIT_UNIT_EXCLUDE})
 endif()
 add_test(NAME unit COMMAND pickygit_unit ${unit_exclude} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
-add_executable(pickygit_assert_probe tests/probe/assert_probe.cpp ${streams})
-target_link_libraries(pickygit_assert_probe PRIVATE pickygit_core)
+foreach(probe IN ITEMS assert bug)
+  add_executable(pickygit_${probe}_probe tests/probe/${probe}_probe.cpp ${streams})
+  target_link_libraries(pickygit_${probe}_probe PRIVATE pickygit_core)
+endforeach()
 if(WIN32)
   add_executable(pickygit_missing_handle tests/probe/missing_handle_windows.cpp)
   target_link_libraries(pickygit_missing_handle PRIVATE pickygit_core)
@@ -102,8 +104,8 @@ target_include_directories(pickygit_bin PRIVATE tests/unit)
 target_compile_definitions(pickygit_bin PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_bin PRIVATE pickygit_core pickygit_git reproc++ doctest::doctest
   nlohmann_json::nlohmann_json)
-add_test(NAME bin COMMAND pickygit_bin $<TARGET_FILE:pickygit>
-  $<TARGET_FILE:pickygit_assert_probe> $<TARGET_FILE:pickygit_unit> ${missing_handle}
+add_test(NAME bin COMMAND pickygit_bin $<TARGET_FILE:pickygit> $<TARGET_FILE:pickygit_assert_probe>
+  $<TARGET_FILE:pickygit_bug_probe> $<TARGET_FILE:pickygit_unit> ${missing_handle}
   WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
 foreach(fuzz_target IN ITEMS diff_parser plan_json)
