@@ -5,8 +5,12 @@
 
 #include "core/base.hpp"
 
+bool binary_streams();
+
 int main(int argc, char* argv[]) {
   const std::span<char*> args(argv, static_cast<std::size_t>(argc));
+  const bool binary = binary_streams();
+  PICKYGIT_ASSERT(binary);
   if (args.size() > 2 && std::fputs("kept\n", stdout) == EOF) {
     return static_cast<int>(pickygit::Exit::problems);
   }
