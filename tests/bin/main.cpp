@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "fixture.hpp"
@@ -15,8 +16,11 @@ const Programs& programs(const std::vector<std::string>& given) {
   const auto at = [&given](std::size_t index) {
     return index < given.size() ? given[index] : std::string{};
   };
-  static const Programs saved{
-      .pickygit = at(1), .assert_probe = at(2), .unit = at(3), .missing_handle = at(4)};
+  static const Programs saved{.pickygit = at(1),
+                              .assert_probe = at(2),
+                              .bug_probe = at(3),
+                              .unit = at(4),
+                              .missing_handle = at(5)};
   return saved;
 }
 
@@ -40,6 +44,21 @@ Ran cut_file(Ran ran, const std::string& file) {
     ran.err = line.dump() + "\n";
   }
   return ran;
+}
+
+std::string hex(std::string_view bytes) {
+  constexpr std::string_view digits = "0123456789ABCDEF";
+  std::string text;
+  for (const char letter : bytes) {
+    const auto byte = static_cast<unsigned char>(letter);
+    text += digits[byte / 16];
+    text += digits[byte % 16];
+  }
+  return text;
+}
+
+std::vector<std::string> bug_probe_command(std::string_view out, std::string_view expr) {
+  return {programs().bug_probe, "0x" + hex(out), "0x" + hex(expr)};
 }
 }
 

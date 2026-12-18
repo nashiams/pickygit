@@ -54,13 +54,14 @@ std::size_t valid_size(std::string_view text) {
   }
   return 0;
 }
+}
 
-std::string escaped(std::string_view path) {
+std::string escape_non_utf8(std::string_view text) {
   constexpr std::string_view hex = "0123456789ABCDEF";
   std::string shown;
-  std::string_view rest = path;
+  std::string_view rest = text;
   std::size_t inside = 0;
-  for (const char letter : path) {
+  for (const char letter : text) {
     if (inside == 0) {
       inside = valid_size(rest);
     }
@@ -77,11 +78,10 @@ std::string escaped(std::string_view path) {
   }
   return shown;
 }
-}
 
 std::optional<std::string> first_non_utf8(std::span<const std::string> paths) {
   for (const std::string& path : paths) {
-    std::string shown = escaped(path);
+    std::string shown = escape_non_utf8(path);
     if (shown != path) {
       return shown;
     }
