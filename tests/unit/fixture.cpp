@@ -7,6 +7,7 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <ostream>
 #include <random>
 #include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>
@@ -162,26 +163,43 @@ Folder fixture_from(std::string_view stream) {
   return repo;
 }
 
-Ran run_git(const std::string& folder, const std::vector<std::string>& args,
-            std::string_view input) {
-  std::vector<std::string> command{"git", "-c", "user.name=Pickygit", "-c",
-                                   "user.email=pickygit@example.com"};
-  command.insert(command.end(), args.begin(), args.end());
+std::ostream& operator<<(std::ostream& stream, const Ran& ran) {
+  return stream << "exit " << ran.status << ", stdout [" << ran.out << "], stderr [" << ran.err
+                << "]";
+}
+
+Ran run_program(const std::vector<std::string>& command, const std::string& folder,
+                std::string_view input, Full full) {
   reproc::options options;
   options.redirect.in.type = reproc::redirect::pipe;
   options.redirect.out.type = reproc::redirect::pipe;
   options.redirect.err.type = reproc::redirect::pipe;
+  if (full == Full::out) {
+    options.redirect.out.type = reproc::redirect::path_;
+    options.redirect.out.path = "/dev/full";
+  }
+  if (full == Full::err) {
+    options.redirect.err.type = reproc::redirect::path_;
+    options.redirect.err.path = "/dev/full";
+  }
   options.working_directory = folder.c_str();
   reproc::process process;
   CHECK(!process.start(command, options));
   send(process, input);
   Ran ran;
-  std::string err;
-  CHECK(!reproc::drain(process, reproc::sink::string(ran.out), reproc::sink::string(err)));
+  CHECK(!reproc::drain(process, reproc::sink::string(ran.out), reproc::sink::string(ran.err)));
   const auto [status, error] = process.wait(reproc::infinite);
   CHECK(!error);
   ran.status = status;
   return ran;
+}
+
+Ran run_git(const std::string& folder, const std::vector<std::string>& args,
+            std::string_view input) {
+  std::vector<std::string> command{"git", "-c", "user.name=Pickygit", "-c",
+                                   "user.email=pickygit@example.com"};
+  command.insert(command.end(), args.begin(), args.end());
+  return run_program(command, folder, input);
 }
 
 std::string relative_to_here(const std::string& folder) {
@@ -216,6 +234,11 @@ void move_file(const std::string& from, const std::string& to) {
 }
 
 std::string file_text(const std::string& path) { return read_file(native(path)); }
+
+bool path_exists(const std::string& path) {
+  std::error_code error;
+  return std::filesystem::exists(native(path), error);
+}
 
 std::vector<std::string> names_in(const std::string& folder) {
   std::vector<std::string> names;

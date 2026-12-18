@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <ostream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,10 +33,15 @@ class PathVariable {
   std::vector<std::string> old_;
 };
 
+enum class Full { none, out, err };
+
 struct Ran {
   int status{};
   std::string out{};
+  std::string err{};
+  bool operator==(const Ran&) const = default;
 };
+std::ostream& operator<<(std::ostream& stream, const Ran& ran);
 
 std::string through_file(std::string_view text);
 bool posix();
@@ -46,6 +52,8 @@ std::string copy_error(const std::string& from, const std::string& to);
 Folder temp_folder();
 Folder fixture(std::string_view name);
 Folder fixture_from(std::string_view stream);
+Ran run_program(const std::vector<std::string>& command, const std::string& folder = ".",
+                std::string_view input = {}, Full full = Full::none);
 Ran run_git(const std::string& folder, const std::vector<std::string>& args,
             std::string_view input = {});
 std::string relative_to_here(const std::string& folder);
@@ -54,6 +62,7 @@ void write_file(const std::string& path, std::string_view text);
 void remove_file(const std::string& path);
 void move_file(const std::string& from, const std::string& to);
 std::string file_text(const std::string& path);
+bool path_exists(const std::string& path);
 std::vector<std::string> names_in(const std::string& folder);
 std::int64_t file_time(const std::string& path);
 void set_file_time(const std::string& path, std::int64_t seconds);
