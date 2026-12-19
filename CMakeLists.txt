@@ -8,32 +8,64 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 include(cmake/warnings.cmake)
 include(cmake/sanitizers.cmake)
 include(cmake/llvm.cmake)
+if(MSVC)
+  add_link_options(binmode.obj)
+endif()
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
 
-file(GLOB core_sources CONFIGURE_DEPENDS src/core/*.cpp)
+file(GLOB_RECURSE core_sources CONFIGURE_DEPENDS src/core/*.cpp)
 configure_file(src/core/version.cpp.in version.cpp @ONLY)
 add_library(pickygit_core STATIC ${core_sources} ${CMAKE_CURRENT_BINARY_DIR}/version.cpp)
 target_include_directories(pickygit_core PUBLIC src/core/include)
 target_link_libraries(pickygit_core PRIVATE nlohmann_json::nlohmann_json)
 
 add_executable(pickygit src/main.cpp)
+if(WIN32)
+  target_sources(pickygit PRIVATE src/streams_windows.cpp)
+else()
+  target_sources(pickygit PRIVATE src/streams_posix.cpp)
+endif()
 target_link_libraries(pickygit PRIVATE pickygit_core)
 
 enable_testing()
-file(GLOB unit_sources CONFIGURE_DEPENDS tests/unit/*.cpp)
+file(GLOB_RECURSE unit_sources CONFIGURE_DEPENDS tests/unit/*.cpp)
 add_executable(pickygit_unit ${unit_sources})
 set_source_files_properties(tests/unit/main.cpp PROPERTIES
   COMPILE_DEFINITIONS DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN)
+target_include_directories(pickygit_unit PRIVATE tests/unit)
 target_compile_definitions(pickygit_unit PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_unit PRIVATE pickygit_core doctest::doctest)
-add_test(NAME unit COMMAND pickygit_unit)
+if(DEFINED ENV{PICKYGIT_UNIT_EXCLUDE})
+  message(STATUS "pickygit_unit leaves out: $ENV{PICKYGIT_UNIT_EXCLUDE}")
+  set(unit_exclude "--test-case-exclude=$ENV{PICKYGIT_UNIT_EXCLUDE}")
+  add_test(NAME unit_exclude_matches_one
+    COMMAND pickygit_unit --count "--test-case=$ENV{PICKYGIT_UNIT_EXCLUDE}")
+  set_tests_properties(unit_exclude_matches_one PROPERTIES
+    PASS_REGULAR_EXPRESSION "current filters: 1(\r|\n|$)")
+endif()
+add_test(NAME unit COMMAND pickygit_unit ${unit_exclude})
 
 add_executable(pickygit_assert_probe tests/bin/assert_probe.cpp)
 target_link_libraries(pickygit_assert_probe PRIVATE pickygit_core)
+if(WIN32)
+  add_executable(pickygit_missing_handle tests/bin/missing_handle_windows.cpp)
+  target_link_libraries(pickygit_missing_handle PRIVATE pickygit_core)
+  set(missing_handle -DMISSING_HANDLE=$<TARGET_FILE:pickygit_missing_handle>)
+endif()
 add_test(NAME bin COMMAND ${CMAKE_COMMAND}
-  -DPICKYGIT=$<TARGET_FILE:pickygit> -DPROBE=$<TARGET_FILE:pickygit_assert_probe>
+  -DPICKYGIT=$<TARGET_FILE:pickygit> -DPROBE=$<TARGET_FILE:pickygit_assert_probe> ${missing_handle}
   -P ${PROJECT_SOURCE_DIR}/tests/bin/pickygit.cmake)
+
+foreach(fuzz_target IN ITEMS diff_parser plan_json)
+  add_executable(pickygit_fuzz_${fuzz_target} fuzz/${fuzz_target}.cpp)
+  target_link_libraries(pickygit_fuzz_${fuzz_target} PRIVATE pickygit_core)
+  if(PICKYGIT_FUZZ)
+    target_link_options(pickygit_fuzz_${fuzz_target} PRIVATE -fsanitize=fuzzer)
+  else()
+    target_sources(pickygit_fuzz_${fuzz_target} PRIVATE fuzz/replay.cpp)
+  endif()
+endforeach()
 
 add_custom_target(lint ALL
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCLANG_FORMAT=${CLANG_FORMAT}
@@ -43,10 +75,10 @@ file(GLOB lint_cases RELATIVE ${PROJECT_SOURCE_DIR}/tests/fixtures/lint CONFIGUR
   tests/fixtures/lint/*)
 set(lint_copies "${PROJECT_BINARY_DIR}/lint[é")
 if(CMAKE_HOST_WIN32)
-  list(REMOVE_ITEM lint_cases semicolon_root_bad)
+  list(REMOVE_ITEM lint_cases semicolon_root_bad wildcard_root)
 else()
-  file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/lint:1:x: error[")
-  file(CREATE_LINK "${PROJECT_BINARY_DIR}/lint:1:x: error[" "${PROJECT_BINARY_DIR}/lint-link" SYMBOLIC)
+  file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/lint:1:x: error[*?")
+  file(CREATE_LINK "${PROJECT_BINARY_DIR}/lint:1:x: error[*?" "${PROJECT_BINARY_DIR}/lint-link" SYMBOLIC)
   set(lint_copies "${PROJECT_BINARY_DIR}/lint-link")
 endif()
 foreach(lint_case IN LISTS lint_cases)
@@ -55,3 +87,12 @@ foreach(lint_case IN LISTS lint_cases)
     -DCLANG_FORMAT=${CLANG_FORMAT} -DLINT=${PROJECT_SOURCE_DIR}/tools/lint.cmake
     -P ${PROJECT_SOURCE_DIR}/tests/lint/expect.cmake)
 endforeach()
+foreach(driver IN ITEMS code/literals code/directives tree/paths tree/semicolons tree/roots)
+  cmake_path(GET driver FILENAME name)
+  add_test(NAME lint.property.${name} COMMAND ${CMAKE_COMMAND} -DLINT=${PROJECT_SOURCE_DIR}/tools/lint.cmake
+    -DCLANG_FORMAT=${CLANG_FORMAT} -DSCRATCH=${PROJECT_BINARY_DIR}/property/${name}
+    -P ${PROJECT_SOURCE_DIR}/tests/lint/${driver}.cmake)
+endforeach()
+add_test(NAME llvm.property COMMAND ${CMAKE_COMMAND} -DLLVM=${PROJECT_SOURCE_DIR}/cmake/llvm.cmake
+  -DCLANG_FORMAT=${CLANG_FORMAT} -DSCRATCH=${PROJECT_BINARY_DIR}/property/llvm
+  -P ${PROJECT_SOURCE_DIR}/tests/build/llvm.cmake)

@@ -1,0 +1,6 @@
+fuzz/x:0: path: a ; in a file or folder name hides it from the lint
+y:0: path: a ; in a file or folder name hides it from the lint
+fuzz/code/comment.cpp:1: comment: no comments, names and types carry the meaning
+fuzz/long/d.txt:401: file-lines: 401 lines, limit 400
+fuzz/vcpkg_installed/e.txt:0: path: vcpkg_installed in a path hides the file from clang-tidy
+fuzz:0: folder-lines: 1001 lines, limit 1000

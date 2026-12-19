@@ -1,0 +1,243 @@
+#include <algorithm>
+#include <compare>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <map>
+#include <optional>
+#include <ranges>
+#include <set>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "core/imports/imports.hpp"
+#include "core/order/order.hpp"
+#include "core/plan/plan.hpp"
+
+namespace pickygit::order_detail {
+using plan_detail::indexes;
+using plan_detail::Place;
+
+namespace {
+struct Key {
+  Place place;
+  std::optional<Tie> tie;
+  std::uint32_t position;
+  auto operator<=>(const Key&) const = default;
+};
+
+struct Ready {
+  std::set<Key> all{};
+  std::map<std::pair<std::string, Place>, std::set<Key>> in_folder{};
+};
+
+struct Queue {
+  const Ties& ties;
+  std::span<const Place> own;
+  std::vector<Place> place;
+  std::vector<std::uint32_t> position;
+  std::ptrdiff_t unplaced;
+  Ready ready;
+  std::size_t files;
+  std::vector<std::uint32_t> waits;
+  Graph needed_by;
+};
+
+void add(Ready& ready, const Key& key, const std::string& folder) {
+  ready.all.insert(key);
+  ready.in_folder[{folder, key.place}].insert(key);
+}
+
+void remove(Ready& ready, const Key& key, const std::string& folder) {
+  ready.all.erase(key);
+  std::set<Key>& near = ready.in_folder[{folder, key.place}];
+  near.erase(key);
+  if (near.empty()) {
+    ready.in_folder.erase({folder, key.place});
+  }
+}
+
+Key best_of(const Ready& ready, const std::string& previous) {
+  const Key first = *ready.all.begin();
+  if (first.tie && ready.in_folder.contains({previous, first.place})) {
+    return *ready.in_folder.at({previous, first.place}).begin();
+  }
+  return first;
+}
+
+void enter(Queue& queue, std::uint32_t node) {
+  const bool held = queue.own[node] == Place::last && queue.unplaced > 0;
+  add(queue.ready,
+      Key{.place = queue.place[node],
+          .tie = held ? std::optional<Tie>{} : tie_of(queue.ties, node),
+          .position = queue.position[node]},
+      queue.ties.folder[node]);
+}
+
+void release(Queue& queue, std::span<const std::uint32_t> left) {
+  std::vector<Key> held;
+  std::ranges::copy_if(queue.ready.all, std::back_inserter(held),
+                       [](const Key& key) { return !key.tie; });
+  for (Key key : held) {
+    const std::string& folder = queue.ties.folder[left[key.position]];
+    remove(queue.ready, key, folder);
+    key.tie = tie_of(queue.ties, left[key.position]);
+    add(queue.ready, key, folder);
+  }
+}
+
+void settle(Queue& queue, std::span<std::uint32_t> rank, std::uint32_t node) {
+  std::vector<std::uint32_t> passed{node};
+  for (const std::uint32_t step : indexes(rank.size())) {
+    if (step == passed.size()) {
+      break;
+    }
+    rank[passed[step]] = rank[node];
+    for (const std::uint32_t after : queue.needed_by[passed[step]]) {
+      --queue.waits[after];
+      queue.place[after] = std::max(queue.place[after], queue.place[node]);
+      if (queue.waits[after] == 0 && after < queue.files) {
+        enter(queue, after);
+      } else if (queue.waits[after] == 0) {
+        passed.push_back(after);
+      }
+    }
+  }
+}
+
+std::vector<bool> migrations_of(std::span<const ChangedFile> files,
+                                std::span<const std::uint32_t> group) {
+  std::vector<bool> migrates(group.size());
+  for (const std::uint32_t at : indexes(files.size())) {
+    if (plan_detail::place_of(files[at]) == Place::last && !plan_detail::deleted(files[at].diff)) {
+      migrates[group[at]] = true;
+    }
+  }
+  return migrates;
+}
+
+std::vector<std::set<std::uint32_t>> needs_of(std::span<const ChangedFile> files, const Graph& next,
+                                              std::span<const std::uint32_t> group,
+                                              std::span<const Place> own,
+                                              const std::vector<bool>& migrates) {
+  std::vector<std::set<std::uint32_t>> needs(group.size());
+  for (const std::uint32_t from : indexes(files.size())) {
+    const bool counts = own[from] == Place::middle ||
+                        ((plan_detail::deleted(files[from].diff) || own[from] == Place::last) &&
+                         !migrates[group[from]]);
+    for (const std::uint32_t to : next[from]) {
+      if (counts && group[to] != group[from]) {
+        needs[group[from]].insert(group[to]);
+      }
+    }
+  }
+  for (const std::uint32_t hub : std::views::iota(static_cast<std::uint32_t>(files.size()),
+                                                  static_cast<std::uint32_t>(group.size()))) {
+    for (const std::uint32_t to : next[hub]) {
+      if (group[to] != group[hub]) {
+        needs[hub].insert(group[to]);
+      }
+    }
+  }
+  return needs;
+}
+
+std::vector<std::uint32_t> nodes_in(std::span<const std::uint32_t> placed,
+                                    std::span<const std::uint32_t> group) {
+  std::vector<bool> listed(group.size());
+  std::vector<std::uint32_t> nodes;
+  for (const std::uint32_t at : placed) {
+    if (!listed[group[at]]) {
+      listed[group[at]] = true;
+      nodes.push_back(group[at]);
+    }
+  }
+  return nodes;
+}
+}
+
+Graph import_edges(std::span<const ChangedFile> files) {
+  std::vector<std::string> paths;
+  for (const ChangedFile& file : files) {
+    paths.push_back(plan_detail::deleted(file.diff) ? std::string{} : file.diff.new_path);
+  }
+  const PathIndex index = index_paths(paths);
+  Graph next;
+  for (const std::uint32_t at : indexes(files.size())) {
+    next.push_back(imported(index, at, files[at].imports));
+  }
+  return next;
+}
+
+void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
+  std::vector<std::string> paths;
+  for (const ChangedFile& file : files) {
+    paths.push_back(plan_detail::added(file.diff) ? std::string{} : file.diff.old_path);
+  }
+  const PathIndex index = index_paths(paths);
+  for (const std::uint32_t at : indexes(files.size())) {
+    for (const std::uint32_t gone : imported(index, at, files[at].old_imports)) {
+      if (plan_detail::deleted(files[gone].diff)) {
+        next[gone].push_back(at);
+      }
+    }
+  }
+}
+
+std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph& next,
+                                 std::span<const std::uint32_t> group, std::span<const Place> own,
+                                 std::span<const std::uint32_t> placed, const Ties& ties) {
+  const std::vector<bool> migrates = migrations_of(files, group);
+  const std::vector<std::set<std::uint32_t>> needs = needs_of(files, next, group, own, migrates);
+  Queue queue{.ties = ties,
+              .own = own,
+              .place = std::vector<Place>(own.begin(), own.end()),
+              .position = std::vector<std::uint32_t>(group.size()),
+              .unplaced = std::ranges::count(migrates, true),
+              .ready = {},
+              .files = files.size(),
+              .waits = std::vector<std::uint32_t>(group.size()),
+              .needed_by = Graph(group.size())};
+  for (const std::uint32_t node : indexes(group.size())) {
+    queue.waits[node] = static_cast<std::uint32_t>(needs[node].size());
+    for (const std::uint32_t need : needs[node]) {
+      queue.needed_by[need].push_back(node);
+    }
+  }
+  const std::vector<std::uint32_t> left = nodes_in(placed, group);
+  for (const std::uint32_t at : indexes(left.size())) {
+    queue.position[left[at]] = at;
+    if (queue.waits[left[at]] == 0) {
+      enter(queue, left[at]);
+    }
+  }
+  std::vector<std::uint32_t> rank(group.size());
+  for (const std::uint32_t hub : std::views::iota(static_cast<std::uint32_t>(files.size()),
+                                                  static_cast<std::uint32_t>(group.size()))) {
+    if (needs[hub].empty()) {
+      settle(queue, rank, hub);
+    }
+  }
+  std::optional<std::string> previous;
+  for (const std::uint32_t step : indexes(left.size())) {
+    const Key best = previous ? best_of(queue.ready, *previous) : *queue.ready.all.begin();
+    const std::uint32_t node = left[best.position];
+    remove(queue.ready, best, ties.folder[node]);
+    rank[node] = step;
+    previous = ties.folder[node];
+    if (migrates[node]) {
+      --queue.unplaced;
+      if (queue.unplaced == 0) {
+        release(queue, left);
+      }
+    }
+    settle(queue, rank, node);
+  }
+  for (const std::uint32_t at : indexes(group.size())) {
+    rank[at] = rank[group[at]];
+  }
+  return rank;
+}
+}
