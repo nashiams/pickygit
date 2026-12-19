@@ -4,6 +4,7 @@
 /CMakePresets.json @nashiams
 /vcpkg.json @nashiams
 /tools/lint.cmake @nashiams
+/tools/gate/ @nashiams
 /.github/ @nashiams
 /LICENSE @nashiams
 *.approved.* @nashiams
