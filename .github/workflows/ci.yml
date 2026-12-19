@@ -1,6 +1,8 @@
 name: ci
 on:
   push:
+    branches-ignore: ['wip/**-proof*']
+    tags: ['**']
   pull_request:
 permissions:
   contents: read
