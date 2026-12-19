@@ -1,0 +1,170 @@
+name: gate
+on:
+  push:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  MODE: ${{ github.event_name == 'pull_request' && 'full' || 'changed' }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  CCACHE_NOHASHDIR: 'true'
+  CCACHE_MAXSIZE: 2G
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      proofs: ${{ steps.plan.outputs.proofs }}
+      shards: ${{ steps.plan.outputs.shards }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - id: plan
+        run: |
+          if [ "$(git diff --name-only HEAD^ HEAD 2>/dev/null)" = proofs.txt ]; then proofs=true; else proofs=false; fi
+          echo "proofs=$proofs" >> "$GITHUB_OUTPUT"
+          mutants=$(python3 tools/gate/gate.py --mutants "$MODE" --list | wc -l)
+          count=$(( (mutants + 99) / 100 ))
+          count=$(( count < 1 ? 1 : count > 16 ? 16 : count ))
+          echo "$mutants mutants in $count shards" >> "$GITHUB_STEP_SUMMARY"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "shards=$(jq -cn "[range(1; $count + 1)]")" >> "$GITHUB_OUTPUT"
+  scan:
+    needs: plan
+    if: needs.plan.outputs.proofs == 'false'
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain
+      - run: python -m pip install actionlint-py==1.7.12.25
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-linux-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}
+          restore-keys: vcpkg-linux-
+      - run: python tools/gate/gate.py --only scan,bite
+  mutants:
+    needs: plan
+    if: needs.plan.outputs.proofs == 'false'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cache/vcpkg/archives
+            ~/.cache/ccache
+          key: mutants-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}-${{ github.sha }}
+          restore-keys: mutants-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}-
+      - run: python tools/gate/gate.py --only mutants --mutants "$MODE" --shard "${{ matrix.shard }}/${{ needs.plan.outputs.count }}" --out "$RUNNER_TEMP/gate"
+        env:
+          CCACHE_BASEDIR: ${{ runner.temp }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mutants-linux-${{ matrix.shard }}
+          path: ${{ runner.temp }}/gate/mutants.json
+      - if: ${{ !cancelled() && matrix.shard == 1 }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cache/vcpkg/archives
+            ~/.cache/ccache
+          key: mutants-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}-${{ github.sha }}
+  windows:
+    needs: plan
+    if: needs.plan.outputs.proofs == 'false'
+    runs-on: windows-2022
+    env:
+      CC: cl
+      CXX: cl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+      - uses: ./.github/actions/toolchain
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}
+      - run: python tools/gate/gate.py --only mutants --windows --mutants "$MODE" --out "$RUNNER_TEMP/gate"
+        shell: bash
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mutants-windows
+          path: ${{ runner.temp }}/gate/mutants.json
+  report:
+    needs: [plan, mutants, windows]
+    if: ${{ !cancelled() && needs.plan.outputs.proofs == 'false' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: mutants-*
+          path: ${{ runner.temp }}/results
+      - run: python3 tools/gate/gate.py --join "$RUNNER_TEMP/results"
+  proofs:
+    needs: plan
+    if: needs.plan.outputs.proofs == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: |
+          test "$(git diff --name-only HEAD^ HEAD)" = proofs.txt || { echo "::error::the top commit must add proofs.txt and change nothing else"; exit 1; }
+          git show HEAD:proofs.txt > "$RUNNER_TEMP/proofs.txt"
+          git checkout --quiet HEAD^
+      - uses: ./.github/actions/toolchain
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cache/vcpkg/archives
+            ~/.cache/ccache
+          key: mutants-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}-${{ github.sha }}
+          restore-keys: mutants-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}-
+      - run: python tools/gate/gate.py --proofs "$RUNNER_TEMP/proofs.txt"
+        env:
+          CCACHE_BASEDIR: ${{ runner.temp }}
