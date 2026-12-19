@@ -97,8 +97,12 @@ add_test(NAME llvm.property COMMAND ${CMAKE_COMMAND} -DLLVM=${PROJECT_SOURCE_DIR
   -DCLANG_FORMAT=${CLANG_FORMAT} -DSCRATCH=${PROJECT_BINARY_DIR}/property/llvm
   -P ${PROJECT_SOURCE_DIR}/tests/build/llvm.cmake)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(gate_test IN ITEMS pointers trees sections bite/bite)
+foreach(gate_test IN ITEMS pointers trees sections bite/bite mutation/listing mutation/verdicts)
   cmake_path(GET gate_test FILENAME name)
   add_test(NAME gate.${name} COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/gate/${gate_test}.py
     ${PROJECT_SOURCE_DIR}/tools/gate ${PROJECT_BINARY_DIR}/gate/${name})
+endforeach()
+foreach(gate_mode IN ITEMS stub build)
+  add_test(NAME gate.mutants.${gate_mode} COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/gate/mutation/mutants.py
+    ${PROJECT_SOURCE_DIR}/tools/gate ${PROJECT_BINARY_DIR}/gate/mutants-${gate_mode} ${gate_mode})
 endforeach()
