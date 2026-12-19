@@ -1,0 +1,4 @@
+O2a row never set	tools/gate/gate.py	results = [{"file": f, "line": n, "old": o, "new": w, "outcome": c, "row": (f, n, w) in rowset, "limit": lim, "clean": cl}	results = [{"file": f, "line": n, "old": o, "new": w, "outcome": c, "row": False, "limit": lim, "clean": cl}
+F7 lax configure raises	tools/gate/mutation/runner.py	return configured	raise RuntimeError("the build with warnings allowed does not configure")
+Q1b cmake not parsed	tools/gate/mutation/runner.py	elif rel.endswith(".cmake"):	elif False:
+Q1d verdict order	tools/gate/mutation/runner.py	return all(ok for ok, _ in verdicts.values()), lines + [verdicts[name][1] for name in edits]	return all(ok for ok, _ in verdicts.values()), lines + [v[1] for v in verdicts.values()]
