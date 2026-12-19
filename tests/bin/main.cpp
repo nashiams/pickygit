@@ -2,6 +2,7 @@
 
 #include <ApprovalTests.hpp>
 #include <algorithm>
+#include <csignal>
 #include <cstddef>
 #include <nlohmann/json.hpp>
 #include <span>
@@ -64,6 +65,11 @@ std::vector<std::string> bug_probe_command(std::string_view out, std::string_vie
 }
 
 int main(int argc, char* argv[]) {
+  sigset_t blocked{};
+  static_cast<void>(sigemptyset(&blocked));
+  static_cast<void>(sigaddset(&blocked, SIGPIPE));
+  static_cast<void>(pthread_sigmask(SIG_BLOCK, &blocked, nullptr));
+  static_cast<void>(std::raise(SIGPIPE));
   const std::span<char*> args(argv, static_cast<std::size_t>(argc));
   static_cast<void>(pickygit::programs(std::vector<std::string>(args.begin(), args.end())));
   doctest::Context context(argc, argv);

@@ -1,3 +1,1 @@
-#include <csignal>
-
-bool binary_streams() { return std::signal(SIGPIPE, SIG_IGN) != SIG_ERR; }
+bool binary_streams() { return true; }
