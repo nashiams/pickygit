@@ -96,3 +96,9 @@ endforeach()
 add_test(NAME llvm.property COMMAND ${CMAKE_COMMAND} -DLLVM=${PROJECT_SOURCE_DIR}/cmake/llvm.cmake
   -DCLANG_FORMAT=${CLANG_FORMAT} -DSCRATCH=${PROJECT_BINARY_DIR}/property/llvm
   -P ${PROJECT_SOURCE_DIR}/tests/build/llvm.cmake)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+foreach(gate_test IN ITEMS pointers trees sections bite/bite)
+  cmake_path(GET gate_test FILENAME name)
+  add_test(NAME gate.${name} COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/gate/${gate_test}.py
+    ${PROJECT_SOURCE_DIR}/tools/gate ${PROJECT_BINARY_DIR}/gate/${name})
+endforeach()
