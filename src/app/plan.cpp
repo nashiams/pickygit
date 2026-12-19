@@ -100,7 +100,7 @@ std::optional<std::vector<Import>> imports_of(const std::string& path, std::stri
 }
 
 ChangedFile changed(FileDiff diff, const FileText& text, const Kind& kind) {
-  const std::string_view shown = plan_detail::deleted(diff) ? text.old_text : text.new_text;
+  const std::string_view shown = !plan_detail::added(diff) ? text.old_text : text.new_text;
   const bool binary = kind.binary || text.filter == "lfs" || shown.starts_with(lfs_pointer);
   ChangedFile file{.diff = std::move(diff),
                    .code = false,
