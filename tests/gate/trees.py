@@ -2,9 +2,10 @@ import os
 import sys
 from pathlib import Path
 
-from fixture import commit, fresh
+from fixture import commit, fresh, git
 
 sys.path.insert(0, sys.argv[1])
+from mutation.listing import pick
 from scans.config import landed, pinned
 from scans.scan import scan_file, scan_index
 from text import kind_of
@@ -68,12 +69,20 @@ CODE = "int add(int a, int b) {\n  return a + b;\n}\n"
 NAIVE = "src/core/na\u00efve.cpp"
 NAMES = [NAIVE, "src/core/plain.cpp", "src/core/two words.cpp"]
 ODD = [] if os.name == "nt" else ['src/core/say"hi".cpp']
+QUOTED = 'git quotes this changed path, so its lines cannot be read: "b/src/core/say\\"hi\\".cpp"'
 
 
 def config(files):
     def read(rel):
         return files.get(rel, "")
     return pinned(read, sorted(files)) + landed(read)
+
+
+def changed(base):
+    try:
+        return sorted({m[0] for m in pick(REPO, SCRATCH / "head", base, False)})
+    except RuntimeError as e:
+        return str(e)
 
 
 def tracked():
@@ -100,14 +109,16 @@ if config(CONFIG) or config({k: v for k, v in CONFIG.items() if k not in (PORT, 
 for rel, old, new, want in CONFIG_EDITS:
     if CONFIG[rel].count(old) != 1 or config(dict(CONFIG, **{rel: CONFIG[rel].replace(old, new)})) != [want]:
         errors.append(f"config, {rel} with {old!r} as {new!r}: got {config(dict(CONFIG, **{rel: CONFIG[rel].replace(old, new)}))}, want {[want]}")
-commit(REPO, {"a.txt": "a\n"})
+base = commit(REPO, {"a.txt": "a\n"})
 commit(REPO, {rel: CODE for rel in NAMES})
-if (tracked(), scan_index(REPO)) != (["a.txt", *NAMES], []):
-    errors.append(f"unusual names: tracked files and index findings are {tracked()}, {scan_index(REPO)}")
+got = (tracked(), sorted({m[0] for m in pick(REPO, SCRATCH / "head", None, False)}), changed(base), scan_index(REPO))
+if got != (["a.txt", *NAMES], NAMES, NAMES, []):
+    errors.append(f"unusual names: tracked, every mutant's file, changed mutants' files and index findings are {got}")
 if ODD:
+    middle = git(REPO, "rev-parse", "HEAD")
     commit(REPO, {ODD[0]: CODE})
-    if tracked() != ["a.txt", *NAMES[:2], *ODD, NAMES[2]]:
-        errors.append(f"a path git quotes: tracked files are {tracked()}")
+    if (tracked(), changed(middle)) != (["a.txt", *NAMES[:2], *ODD, NAMES[2]], QUOTED):
+        errors.append(f"a path git quotes: tracked files and changed listing are {tracked()}, {changed(middle)}")
 commit(REPO, {"proofs.txt": "p\tsrc/core/plain.cpp\treturn a + b;\treturn a - b;\n"})
 if scan_index(REPO) != [PROOFS]:
     errors.append(f"a tracked proofs.txt gives {scan_index(REPO)}, want {[PROOFS]}")
