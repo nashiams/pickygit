@@ -104,4 +104,10 @@ endforeach()
 foreach(gate_mode IN ITEMS stub build)
   add_test(NAME gate.bite.${gate_mode} COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/gate/bite/bite.py
     ${PROJECT_SOURCE_DIR}/tools/gate ${PROJECT_BINARY_DIR}/gate/bite-${gate_mode} ${gate_mode})
+  add_test(NAME gate.mutants.${gate_mode} COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/gate/mutation/mutants.py
+    ${PROJECT_SOURCE_DIR}/tools/gate ${PROJECT_BINARY_DIR}/gate/mutants-${gate_mode} ${gate_mode})
+endforeach()
+foreach(gate_test IN ITEMS listing verdicts)
+  add_test(NAME gate.${gate_test} COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/gate/mutation/${gate_test}.py
+    ${PROJECT_SOURCE_DIR}/tools/gate ${PROJECT_BINARY_DIR}/gate/${gate_test})
 endforeach()
