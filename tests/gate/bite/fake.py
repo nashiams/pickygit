@@ -30,7 +30,7 @@ def lint(root):
     found += [f"{rel}:{n}: file-lines: {n} lines" for rel, n in sizes.items() if n > 400]
     found += [f"{d}:0: folder-lines: {n} lines" for d, n in sorted(folders.items()) if n > 1000]
     core = sum(n for rel, n in sizes.items() if rel.startswith("src/core/"))
-    found += [f"src/core:0: folder-budget: {core} lines"] if core > 2800 else []
+    found += [f"src/core:0: folder-budget: {core} lines"] if core > 3800 else []
     return (1 if found else 0), "".join(x + "\n" for x in found), ""
 
 

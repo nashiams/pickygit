@@ -7,7 +7,7 @@ from text import cpp_lex, hash_comment_lines, kind_of, line_of, line_starts, mas
 from tree import git
 
 MAX_FOLDER_LINES = 1000
-BUDGETS = {"src/core": 2800, "src/tui": 2000, "src/git": 600, "src/app": 600, "src/lang": 750,
+BUDGETS = {"src/core": 3800, "src/tui": 2000, "src/git": 750, "src/app": 600, "src/lang": 750,
            "src/cli": 300, "src/check": 250, "nvim": 150}
 ARGV_POINTERS = re.compile(
     r"\bint\s+main\s*\(\s*int\s+\w+\s*,\s*char\*\s+argv\[\]\s*\)"

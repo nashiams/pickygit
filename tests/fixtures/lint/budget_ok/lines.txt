@@ -7,13 +7,16 @@ src/core/a.txt 400
 src/core/b.txt 400
 src/core/empty.txt 0
 src/core/include/core/a.txt 400
+src/core/include/core/b.txt 200
 src/core/x/a.txt 400
 src/core/x/b.txt 400
 src/core/y/a.txt 400
 src/core/y/b.txt 400
+src/core/z/a.txt 400
+src/core/z/b.txt 400
 src/corex/a.txt 1
 src/git/a.txt 400
-src/git/b.txt 200
+src/git/b.txt 350
 src/lang/a.txt 400
 src/lang/b.txt 350
 src/tui/a.txt 400
