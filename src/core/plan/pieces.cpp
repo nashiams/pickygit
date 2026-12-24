@@ -1,7 +1,13 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <map>
+#include <optional>
+#include <ranges>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/diff/diff.hpp"
@@ -16,6 +22,17 @@ std::uint32_t changed_lines(const Hunk& hunk) {
   return static_cast<std::uint32_t>(std::ranges::count_if(hunk.lines, [](const std::string& line) {
     return line.starts_with('+') || line.starts_with('-');
   }));
+}
+
+std::vector<std::pair<std::uint32_t, std::uint32_t>> runs_of(std::span<const std::uint32_t> lines) {
+  std::vector<std::pair<std::uint32_t, std::uint32_t>> runs;
+  for (const std::uint32_t line : lines) {
+    if (runs.empty() || runs.back().second + 1 != line) {
+      runs.emplace_back(line, line);
+    }
+    runs.back().second = line;
+  }
+  return runs;
 }
 }
 
@@ -45,7 +62,48 @@ std::string id_of(std::span<const ChangedFile> files, std::span<const Slot> slot
                   const Piece& piece) {
   const Slot& slot = slots[piece.slot];
   const FileDiff& diff = files[slot.file].diff;
-  return diff.new_path + ":" + std::to_string(slot.hunk ? diff.hunks[*slot.hunk].old_start : 0);
+  std::string id =
+      diff.new_path + ":" + std::to_string(slot.hunk ? diff.hunks[*slot.hunk].old_start : 0);
+  std::string sign = "/";
+  for (const auto& [first, last] : runs_of(piece.lines)) {
+    id += sign + std::to_string(first + 1);
+    if (first != last) {
+      id += "-" + std::to_string(last + 1);
+    }
+    sign = ",";
+  }
+  return id;
+}
+
+std::optional<Piece> piece_named(std::span<const Slot> slots,
+                                 const std::map<std::string, std::uint32_t>& slot_of,
+                                 std::string_view id) {
+  const std::size_t slash = id.find('/', id.rfind(':'));
+  const auto found = slot_of.find(std::string(id.substr(0, slash)));
+  if (found == slot_of.end()) {
+    return std::nullopt;
+  }
+  Piece piece{.slot = found->second};
+  if (slash == id.npos) {
+    return piece;
+  }
+  const Slot& slot = slots[piece.slot];
+  std::uint32_t next = 1;
+  for (const auto part : std::views::split(id.substr(slash + 1), ',')) {
+    const std::string_view range(part.begin(), part.end());
+    const std::size_t dash = range.find('-');
+    const std::optional<std::uint32_t> first = diff_detail::to_number(range.substr(0, dash));
+    const std::optional<std::uint32_t> last =
+        dash == range.npos ? first : diff_detail::to_number(range.substr(dash + 1));
+    if (!slot.hunk || first < next || last < first || last > slot.lines) {
+      return std::nullopt;
+    }
+    for (const std::uint32_t line : std::views::iota(*first - 1, *last)) {
+      piece.lines.push_back(line);
+    }
+    next = *last + 1;
+  }
+  return piece.lines.empty() ? std::nullopt : std::optional<Piece>(std::move(piece));
 }
 
 Pieces pieces_of(const Plan& planned) {

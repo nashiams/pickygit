@@ -1,6 +1,8 @@
 #include <doctest/doctest.h>
 
 #include <cstdint>
+#include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -70,6 +72,25 @@ TEST_CASE("pieces are listed commit by commit, then the unplaced ones, then thos
                                         {Piece{.slot = 0}, Piece{.slot = 1, .lines = {0, 1}}},
                                         {Piece{.slot = 2}},
                                         {Piece{.slot = 1, .lines = {2}}}});
+}
+
+TEST_CASE("an id names a hunk, or the lines of it that it lists in rising order") {
+  const std::vector<Slot> slots = slots_of(files);
+  const std::map<std::string, std::uint32_t> slot_of{{"a.cpp:1", 0}, {"a.cpp:9", 1}};
+  const auto named = [&](const std::string& id) {
+    const std::optional<Piece> piece = piece_named(slots, slot_of, id);
+    return piece ? id_of(files, slots, *piece) : "none";
+  };
+  for (const std::string id : {"a.cpp:1", "a.cpp:9", "a.cpp:9/2", "a.cpp:9/1,3", "a.cpp:9/2-3"}) {
+    CHECK(named(id) == id);
+  }
+  CHECK(named("a.cpp:9/1,2-3") == "a.cpp:9/1-3");
+  for (const std::string id :
+       {"a.cpp", "a.cpp:2", "a.cpp:9/", "a.cpp:9/0", "a.cpp:9/4", "a.cpp:9/2,2", "a.cpp:9/2,1",
+        "a.cpp:9/3-2", "a.cpp:9/x", "a.cpp:9/1-x"}) {
+    CAPTURE(id);
+    CHECK(named(id) == "none");
+  }
 }
 
 TEST_CASE("a commit counts each file it holds a piece of once, and only the lines it holds") {
