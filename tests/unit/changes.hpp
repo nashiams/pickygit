@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <set>
 #include <span>
@@ -7,6 +9,7 @@
 
 #include "core/diff/diff.hpp"
 #include "core/imports/imports.hpp"
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
@@ -94,16 +97,34 @@ using Shown = std::vector<std::string>;
 
 inline Shown shown(const std::vector<ChangedFile>& files, const Plan& planned) {
   Shown commits;
-  for (const Commit& commit : planned.commits) {
-    std::string& line = commits.emplace_back(commit.mechanical ? "mechanical:" : "");
-    for (const std::uint32_t at : commit.files) {
-      line += (line.empty() ? "" : " ") + (at < files.size() ? files[at].diff.new_path : "?");
+  for (const bool assets : mechanical(files, planned)) {
+    commits.emplace_back(assets ? "mechanical:" : "");
+  }
+  const std::vector<Slot> slots = slots_of(files);
+  for (const auto& [spot, pieces] : pieces_of(planned)) {
+    std::vector<std::string> paths;
+    for (const std::uint32_t at : files_in(slots, pieces)) {
+      paths.push_back(files[at].diff.new_path);
+    }
+    std::ranges::sort(paths);
+    for (const std::string& path : paths) {
+      std::string& line = commits.at(spot.commit);
+      line += (line.empty() ? "" : " ") + path;
     }
   }
   return commits;
 }
 
 inline Shown shown(const std::vector<ChangedFile>& files) { return shown(files, plan(files)); }
+
+inline Plan placed(const std::vector<std::uint32_t>& commit_of_slot) {
+  Plan planned;
+  for (const std::uint32_t commit : commit_of_slot) {
+    planned.commits.resize(std::max(planned.commits.size(), std::size_t{commit} + 1));
+    planned.spots.push_back(Spot{.held = Held::commit, .commit = commit});
+  }
+  return planned;
+}
 
 inline std::vector<std::string> matched(Language language, std::vector<std::string> changed,
                                         const std::string& importer, const std::string& text) {

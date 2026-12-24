@@ -45,7 +45,7 @@ TEST_CASE("a plan written and read back is equal, with ids recomputed from the s
     CHECK(read_plan_json(text, files) == saved);
   }
   CHECK(written(files) ==
-        saved_text(R"([{"hunks":["img/icon.png:0","img/logo.png:0"],"kind":"mechanical"},)"
+        saved_text(R"([{"hunks":["img/logo.png:0","img/icon.png:0"],"kind":"mechanical"},)"
                    R"({"hunks":["run.sh:0"]},{"hunks":["src/b.cpp:0"]},)"
                    R"({"hunks":["src/empty.cpp:0"]},{"hunks":["src/a.cpp:3","src/a.cpp:40"]},)"
                    R"({"hunks":["src/gone.cpp:1"]},{"hunks":["lib/new.cpp:0"]}])"));
@@ -69,10 +69,11 @@ TEST_CASE("reading keeps the commits as saved, down to each hunk") {
   CHECK(read_plan_json(R"({"schema":1,"base":"x","tree":"y","commits":[{"hunks":["b.cpp:7"]},)"
                        R"({"hunks":["c.cpp:0","a.cpp:9","a.cpp:3"],"kind":"mechanical"}]})",
                        read_files) ==
-        SavedPlan{.base = "x",
-                  .tree = "y",
-                  .plan = Plan{.commits = {{.files = {1}}, {.files = {2, 0}, .mechanical = true}},
-                               .hunk_commit = {1, 1, 0}}});
+        SavedPlan{.base = "x", .tree = "y", .plan = placed({1, 1, 0, 1})});
+  CHECK(read_plan_json(R"({"schema":1,"base":"x","tree":"y","commits":[{"hunks":["a.cpp:3",)"
+                       R"("b.cpp:7"]},{"hunks":["c.cpp:0","a.cpp:9"]}]})",
+                       read_files) ==
+        SavedPlan{.base = "x", .tree = "y", .plan = placed({0, 1, 0, 1})});
 }
 
 TEST_CASE("a bad file reads as no plan") {
@@ -105,8 +106,6 @@ TEST_CASE("a bad file reads as no plan") {
       R"({"hunks":["b.cpp:7","c.cpp:0","a.cpp:3"]}]})",
       R"({"schema":1,"base":"x","tree":"y","commits":[{"hunks":["a.cpp:3","a.cpp:9"]},)"
       R"({"hunks":["b.cpp:7"]}]})",
-      R"({"schema":1,"base":"x","tree":"y","commits":[{"hunks":["a.cpp:3","b.cpp:7"]},)"
-      R"({"hunks":["c.cpp:0","a.cpp:9"],"kind":"mechanical"}]})",
       R"({"schema":1,"base":"x","tree":"y","commits":[{"hunks":["a.cpp:3","a.cpp:9"]},)"
       R"({"hunks":[]},{"hunks":["b.cpp:7","c.cpp:0"]}]})"};
   for (const std::string& text : bad) {

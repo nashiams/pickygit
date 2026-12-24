@@ -3,34 +3,42 @@
 #include <cstdint>
 #include <map>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "core/order/order.hpp"
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit::plan_detail {
 namespace {
-std::vector<bool> join_asset_folders(std::span<const ChangedFile> files,
-                                     std::span<std::uint32_t> group) {
+std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile> files) {
   std::map<std::string, std::uint32_t> asset_folders;
   for (const std::uint32_t at : indexes(files.size())) {
     if (files[at].binary) {
       asset_folders.try_emplace(folder_of(files[at].diff.new_path), at);
     }
   }
-  std::vector<bool> mechanical;
+  std::vector<std::optional<std::uint32_t>> assets(files.size());
   for (const std::uint32_t at : indexes(files.size())) {
     const auto folder = asset_folders.find(folder_of(files[at].diff.new_path));
-    mechanical.push_back(place_of(files[at]) == Place::first && folder != asset_folders.end());
-    if (mechanical.back()) {
-      unite(group, at, folder->second);
+    if (place_of(files[at]) == Place::first && folder != asset_folders.end()) {
+      assets[at] = folder->second;
     }
   }
+  return assets;
+}
+
+void join_asset_folders(std::span<const ChangedFile> files, std::span<std::uint32_t> group) {
+  std::uint32_t at = 0;
+  for (const std::optional<std::uint32_t>& asset : assets_of(files)) {
+    unite(group, at, asset.value_or(at));
+    ++at;
+  }
   flatten(group);
-  return mechanical;
 }
 
 struct Key {
@@ -88,28 +96,37 @@ Place place_of(const ChangedFile& file) {
   return Place::middle;
 }
 
-std::vector<Commit> place_commits(std::span<const ChangedFile> files) {
+std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files) {
   const Graph imports = order_detail::import_edges(files);
   Graph next = imports;
   order_detail::add_deletion_edges(files, next);
   std::vector<std::uint32_t> group = path_groups(files, next.size());
-  const std::vector<bool> mechanical = join_asset_folders(files, group);
+  join_asset_folders(files, group);
   const Joins joins = joins_of(files, group, imports, next);
   reroute(joins, next, group);
   order_detail::merge_cycles(next, group);
   split_hubs(next, group, files.size());
-  std::vector<std::uint32_t> order = ordered(keys_of(files));
-  std::vector<std::uint32_t> placed = order;
+  std::vector<std::uint32_t> placed = ordered(keys_of(files));
   std::erase_if(placed, [&joins](std::uint32_t at) { return joins.into[at] != at; });
   std::vector<std::uint32_t> rank =
       order_detail::ranks(files, next, group, group_places(files, group), placed,
                           order_detail::ties_of(files, group, next));
   join_tests(joins, rank);
-  std::ranges::stable_sort(order, {}, [&rank](std::uint32_t at) { return rank[at]; });
-  std::vector<Commit> commits = commits_in(order, rank);
-  for (Commit& commit : commits) {
-    commit.mechanical = std::ranges::all_of(
-        commit.files, [&mechanical](std::uint32_t at) { return mechanical[at]; });
+  return rank;
+}
+}
+
+namespace pickygit {
+std::vector<bool> mechanical(std::span<const ChangedFile> files, const Plan& planned) {
+  const std::vector<std::optional<std::uint32_t>> assets = plan_detail::assets_of(files);
+  const std::vector<Slot> slots = slots_of(files);
+  std::vector<bool> commits(planned.commits.size(), true);
+  for (const auto& [spot, pieces] : pieces_of(planned)) {
+    for (const std::uint32_t file : files_in(slots, pieces)) {
+      if (spot.held == Held::commit && !assets[file]) {
+        commits[spot.commit] = false;
+      }
+    }
   }
   return commits;
 }

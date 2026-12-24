@@ -10,6 +10,7 @@
 #include "app/plan.hpp"
 #include "changes.hpp"
 #include "core/base.hpp"
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "fixture.hpp"
 #include "git/change.hpp"
@@ -94,6 +95,18 @@ TEST_CASE("git lfs files are binary assets that count their pointers' bytes") {
   CHECK(counts.binary_files == 4);
   CHECK(counts.binary_bytes == 275);
   CHECK(counts.total == Count{.files = 6, .lines = 7});
+}
+
+TEST_CASE("a file moved out of git lfs is one piece with all its changed lines") {
+  const Folder repo = fixture("states/clean");
+  write_file(repo.path() + "/logo.svg", pointer('1'));
+  commit_all(repo.path());
+  write_file(repo.path() + "/logo.svg", "<svg>\n <a/>\n <b/>\n</svg>\n");
+  const Planned planned = planned_in(repo.path());
+  const std::vector<Slot> slots = slots_of(planned.files);
+  REQUIRE(slots.size() == 1);
+  CHECK(id_of(planned.files, slots, Piece{.slot = 0}) == "logo.svg:0");
+  CHECK(slots[0].lines == 7);
 }
 
 TEST_CASE("a file renamed between text and binary is a binary asset, either way") {

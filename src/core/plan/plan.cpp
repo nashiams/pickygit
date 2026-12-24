@@ -6,8 +6,10 @@
 #include <ranges>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
@@ -15,6 +17,8 @@ namespace plan_detail {
 bool added(const FileDiff& diff) { return diff.old_mode.empty() && !diff.new_mode.empty(); }
 
 bool deleted(const FileDiff& diff) { return diff.new_mode.empty() && !diff.old_mode.empty(); }
+
+bool is_link(std::string_view mode) { return mode == "120000" || mode == "160000"; }
 
 namespace {
 std::uint32_t root_of(std::span<std::uint32_t> group, std::uint32_t at) {
@@ -61,45 +65,16 @@ std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files, std::
   return group;
 }
 
-std::vector<Commit> commits_in(std::span<const std::uint32_t> order,
-                               std::span<const std::uint32_t> group) {
-  std::vector<Commit> commits;
-  std::map<std::uint32_t, std::size_t> commit_of;
-  for (const std::uint32_t at : order) {
-    const auto [slot, added] = commit_of.try_emplace(group[at], commits.size());
-    if (added) {
-      commits.emplace_back();
-    }
-    commits[slot->second].files.push_back(at);
-  }
-  return commits;
-}
-}
-
-namespace {
-std::vector<std::uint32_t> hunk_commits(std::span<const ChangedFile> files,
-                                        const std::vector<Commit>& commits) {
-  std::vector<std::uint32_t> commit_of(files.size());
-  std::uint32_t number = 0;
-  for (const Commit& commit : commits) {
-    for (const std::uint32_t at : commit.files) {
-      commit_of[at] = number;
-    }
-    ++number;
-  }
-  std::vector<std::uint32_t> hunk_commit;
-  auto commit = commit_of.cbegin();
-  for (const ChangedFile& file : files) {
-    hunk_commit.insert(hunk_commit.end(), file.diff.hunks.size(), *commit);
-    ++commit;
-  }
-  return hunk_commit;
-}
 }
 
 Plan plan(std::span<const ChangedFile> files) {
-  Plan result{.commits = plan_detail::place_commits(files), .hunk_commit = {}};
-  result.hunk_commit = hunk_commits(files, result.commits);
+  const std::vector<std::uint32_t> commit_of = plan_detail::commit_numbers(files);
+  Plan result;
+  for (const Slot& slot : slots_of(files)) {
+    const std::uint32_t commit = commit_of[slot.file];
+    result.commits.resize(std::max(result.commits.size(), std::size_t{commit} + 1));
+    result.spots.push_back(Spot{.held = Held::commit, .commit = commit});
+  }
   return result;
 }
 }

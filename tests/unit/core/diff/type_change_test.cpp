@@ -1,10 +1,13 @@
 #include <doctest/doctest.h>
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "changes.hpp"
 #include "core/diff/diff.hpp"
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
@@ -226,20 +229,20 @@ TEST_CASE("a deleted file and a new file under its path stay two files") {
                                         .lines = {"+x"}}}}});
 }
 
-TEST_CASE("a type change is one commit, and its hunk ids differ") {
+TEST_CASE("a type change is one commit, and moves as a whole") {
   const std::vector<FileDiff> files =
       parse_diff(std::string(link_to_file) + std::string(empty_to_link) + std::string(file_to_link))
           .value_or(std::vector<FileDiff>{});
-  std::vector<std::string> ids;
   std::vector<ChangedFile> changes;
   for (const FileDiff& file : files) {
-    changes.push_back(ChangedFile{.diff = file});
-    for (const Hunk& hunk : file.hunks) {
-      ids.push_back(file.new_path + ":" + std::to_string(hunk.old_start));
-    }
+    changes.push_back(ChangedFile{.diff = file, .link = file.new_mode == "120000"});
   }
-  CHECK(ids == std::vector<std::string>{"l.cpp:1", "l.cpp:0", "e.txt:0", "a.cpp:1", "a.cpp:0"});
-  CHECK(plan(changes) == Plan{.commits = {{.files = {2}}, {.files = {1}}, {.files = {0}}},
-                              .hunk_commit = {2, 2, 1, 0, 0}});
+  std::vector<std::string> ids;
+  const std::vector<Slot> slots = slots_of(changes);
+  for (std::uint32_t slot = 0; slot < slots.size(); ++slot) {
+    ids.push_back(id_of(changes, slots, Piece{.slot = slot}));
+  }
+  CHECK(ids == std::vector<std::string>{"l.cpp:0", "e.txt:0", "a.cpp:0"});
+  CHECK(plan(changes) == placed({2, 1, 0}));
 }
 }

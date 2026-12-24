@@ -1,6 +1,9 @@
 #pragma once
+#include <compare>
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <string>
@@ -15,21 +18,43 @@ struct ChangedFile {
   bool code{};
   bool binary{};
   bool link{};
+  bool whole{};
   std::vector<Import> imports{};
   std::vector<Import> old_imports{};
   std::uint64_t new_bytes{};
 };
+struct Piece {
+  std::uint32_t slot{};
+  std::vector<std::uint32_t> lines{};
+  bool operator==(const Piece&) const = default;
+};
+struct Comment {
+  std::string text{};
+  std::optional<Piece> on{};
+  bool operator==(const Comment&) const = default;
+};
 struct Commit {
-  std::vector<std::uint32_t> files{};
-  bool mechanical{};
+  std::string title{};
+  std::string body{};
+  std::string note{};
+  std::vector<Comment> comments{};
+  bool reviewed{};
   bool operator==(const Commit&) const = default;
+};
+enum class Held : std::uint8_t { commit, unplaced, left_out };
+struct Spot {
+  Held held{};
+  std::uint32_t commit{};
+  auto operator<=>(const Spot&) const = default;
 };
 struct Plan {
   std::vector<Commit> commits{};
-  std::vector<std::uint32_t> hunk_commit{};
+  std::vector<Spot> spots{};
+  std::map<std::uint32_t, std::vector<Spot>> parts{};
   bool operator==(const Plan&) const = default;
 };
 Plan plan(std::span<const ChangedFile> files);
+std::vector<bool> mechanical(std::span<const ChangedFile> files, const Plan& planned);
 struct Count {
   std::uint64_t files{};
   std::uint64_t lines{};
@@ -52,12 +77,11 @@ inline auto indexes(std::size_t count) {
 std::string folder_of(std::string_view path);
 bool added(const FileDiff& diff);
 bool deleted(const FileDiff& diff);
+bool is_link(std::string_view mode);
 Place place_of(const ChangedFile& file);
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other);
 void flatten(std::span<std::uint32_t> group);
 std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files, std::size_t nodes);
-std::vector<Commit> commits_in(std::span<const std::uint32_t> order,
-                               std::span<const std::uint32_t> group);
 bool is_test(const ChangedFile& file);
 struct Joins {
   std::vector<std::uint32_t> into{};
@@ -68,6 +92,6 @@ Joins joins_of(std::span<const ChangedFile> files, std::span<std::uint32_t> grou
 void reroute(const Joins& joins, Graph& next, std::vector<std::uint32_t>& group);
 void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t files);
 void join_tests(const Joins& joins, std::span<std::uint32_t> rank);
-std::vector<Commit> place_commits(std::span<const ChangedFile> files);
+std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files);
 }
 }

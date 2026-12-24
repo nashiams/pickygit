@@ -14,7 +14,7 @@ namespace pickygit {
 TEST_CASE("b comes before a when a imports b") {
   const std::vector<ChangedFile> files{Change("a.cpp").uses({"b.cpp"}).hunk(1, 3),
                                        Change("b.cpp").hunk(1, 3)};
-  CHECK(plan(files) == Plan{.commits = {{.files = {1}}, {.files = {0}}}, .hunk_commit = {1, 0}});
+  CHECK(plan(files) == placed({1, 0}));
   CHECK(shown({Change("b.cpp"), Change("a.cpp").uses({"b.cpp"})}) == Shown{"b.cpp", "a.cpp"});
   CHECK(shown({Change("l.cpp").uses({"m.cpp"}).old_mode("120000"), Change("m.cpp")}) ==
         Shown{"m.cpp", "l.cpp"});
@@ -115,7 +115,7 @@ TEST_CASE("a commit merged with a migration keeps base-name order, whatever its 
   CHECK(shown({Change("c.py").uses({"db/migrations/1.py", "a/l.py"}),
                Change("db/migrations/1.py").uses({"c.py"}),
                Change("a/l.py").uses({"db/migrations/2.py"}), Change("db/migrations/2.py")}) ==
-        Shown{"db/migrations/1.py c.py", "db/migrations/2.py", "a/l.py"});
+        Shown{"c.py db/migrations/1.py", "db/migrations/2.py", "a/l.py"});
 }
 
 TEST_CASE("an import finds a renamed file by its new path, and never a deleted file") {

@@ -56,11 +56,12 @@ std::optional<bool> wants_version(const std::vector<std::string>& args) {
 
 std::string plan_json(const Planned& planned) {
   const Counts counts = count(planned.files, planned.plan);
+  const std::vector<bool> assets = mechanical(planned.files, planned.plan);
   nlohmann::ordered_json commits = nlohmann::ordered_json::array();
   for (std::size_t at = 0; at < counts.commits.size(); ++at) {
     nlohmann::ordered_json commit = {
         {"n", at + 1}, {"files", counts.commits[at].files}, {"lines", counts.commits[at].lines}};
-    if (planned.plan.commits[at].mechanical) {
+    if (assets[at]) {
       commit["kind"] = "mechanical";
     }
     commits.push_back(std::move(commit));

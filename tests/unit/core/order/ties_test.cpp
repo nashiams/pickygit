@@ -184,7 +184,7 @@ TEST_CASE("after the last migration that runs, a commit of deleted ones takes th
                Change("b.ts").uses({"p/x.ts"}).used({"db/migrations/1.py"}),
                Change("a/x.ts").uses({"db/migrations/3.py"}),
                Change("a/y.ts").uses({"db/migrations/3.py"}), Change("db/migrations/3.py")}) ==
-        Shown{"db/migrations/3.py", "a/x.ts", "a/y.ts", "db/migrations/1.py b.ts p p/x.ts"});
+        Shown{"db/migrations/3.py", "a/x.ts", "a/y.ts", "b.ts db/migrations/1.py p p/x.ts"});
   CHECK(shown({Change("y.ts").uses({"x/a.ts"}), Change("x/a.ts").uses({"db/migrations/1.py"}),
                Change("old/migrations/2.py").new_mode(""), Change("db/migrations/1.py")}) ==
         Shown{"db/migrations/1.py", "x/a.ts", "old/migrations/2.py", "y.ts"});
@@ -210,7 +210,7 @@ TEST_CASE("commits after the migrations take the tie-breaks, and the migrations 
                Change("db/migrations/1.py").uses({"b/x.ts"}),
                Change("a/c.json").code(false).new_mode(""),
                Change("b/c.json").code(false).new_mode("")}) ==
-        Shown{"db/migrations/1.py b/x.ts", "b/c.json", "a/c.json"});
+        Shown{"b/x.ts db/migrations/1.py", "b/c.json", "a/c.json"});
 }
 
 TEST_CASE("the folder after a commit with tests is that of its first non-test file") {
