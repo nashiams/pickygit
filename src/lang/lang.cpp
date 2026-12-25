@@ -8,136 +8,72 @@
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
 #include <optional>
-#include <ranges>
-#include <span>
-#include <string>
 #include <string_view>
-#include <vector>
 
-#include "core/base.hpp"
 #include "core/imports/imports.hpp"
 #include "lang/lang.hpp"
 #include "syntax.hpp"
 
 namespace pickygit {
-namespace lang_detail {
-Tree parse(const TSLanguage& grammar, std::string_view text) {
-  const std::unique_ptr<TSParser, decltype([](auto parser) { ts_parser_delete(parser); })> parser(
-      ts_parser_new());
-  PICKYGIT_ASSERT(ts_parser_set_language(parser.get(), &grammar));
-  ts_parser_set_work_limit(parser.get(), (text.size() << 6U) + (std::size_t{1} << 10U));
-  Tree tree(ts_parser_parse_string(parser.get(), nullptr, text.data(),
-                                   static_cast<std::uint32_t>(text.size())));
-  ts_parser_reset(parser.get());
-  return Tree(tree ? tree.release() : ts_parser_parse_string(parser.get(), nullptr, nullptr, 0));
-}
-
-std::string without_unclosed_comments(std::string_view text) {
-  std::string rewritten(text);
-  const std::size_t closed = text.rfind("*/");
-  for (const std::size_t at :
-       std::views::iota(closed == std::string_view::npos ? 0 : closed + 2, text.size())) {
-    if (text.substr(at).starts_with("/*")) {
-      rewritten[at + 1] = '%';
-    }
-  }
-  return rewritten;
-}
-
-std::vector<Found> nodes_of(const Tree& tree, std::span<const std::string_view> types) {
-  std::vector<Found> found;
-  Cursor(ts_tree_root_node(tree.get())).walk([&found, types](TSNode node, TSNode previous) {
-    if (std::ranges::contains(types, std::string_view(ts_node_type(node)))) {
-      found.push_back(Found{.node = node, .previous = previous});
-    }
-    return !ts_node_is_extra(node);
-  });
-  return found;
-}
-
-std::vector<TSNode> children_of(TSNode node) {
-  std::vector<TSNode> children;
-  if (!ts_node_is_null(node)) {
-    Cursor(node).walk([&children, node](TSNode child, TSNode) {
-      const bool parent = ts_node_eq(child, node);
-      if (!parent) {
-        children.push_back(child);
-      }
-      return parent;
-    });
-  }
-  return children;
-}
-
-TSNode first_named(TSNode node) {
-  const std::vector<TSNode> children = children_of(node);
-  const auto named = std::ranges::find_if(
-      children, [](TSNode child) { return ts_node_is_named(child) && !ts_node_is_extra(child); });
-  return named == children.end() ? TSNode{} : *named;
-}
-
-bool is(TSNode node, std::string_view type) {
-  return !ts_node_is_null(node) && std::string_view(ts_node_type(node)) == type;
-}
-
-bool broken(TSNode node) { return !ts_node_is_null(node) && ts_node_has_error(node); }
-
-TSNode field(TSNode node, std::string_view name) {
-  return ts_node_child_by_field_name(node, name.data(), static_cast<std::uint32_t>(name.size()));
-}
-
-std::string text_of(TSNode node, std::string_view text) {
-  const std::uint32_t start = ts_node_start_byte(node);
-  const std::uint32_t end = ts_node_is_null(node) ? start : ts_node_end_byte(node);
-  return std::string(text.substr(start, end - start));
-}
-
-std::string inside_quotes(TSNode node, std::string_view text) {
-  std::string inside;
-  for (const TSNode child : children_of(node)) {
-    inside += ts_node_is_named(child) ? text_of(child, text) : std::string();
-  }
-  return inside;
-}
-}
-
 namespace {
-constexpr auto typescript_extensions = std::to_array<std::string_view>({".ts", ".mts", ".cts"});
-constexpr auto tsx_extensions =
-    std::to_array<std::string_view>({".tsx", ".jsx", ".js", ".mjs", ".cjs"});
-constexpr auto cpp_extensions =
-    std::to_array<std::string_view>({".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"});
+constexpr std::string_view cpp_query = R"query(
+(preproc_include path: [(string_literal) (system_lib_string)] @text)
+(preproc_call) @reparse)query";
+
+constexpr std::string_view go_query = R"query((import_spec path: (_) @string))query";
+
+constexpr std::string_view python_query = R"query(
+(import_statement name: [(dotted_name) @name (aliased_import name: (dotted_name) @name)])
+(import_from_statement module_name: [(dotted_name) (relative_import (dotted_name))] @name)
+(import_from_statement module_name: (relative_import . (import_prefix) .) @name
+  name: [(dotted_name) @name (aliased_import name: (dotted_name) @name)])
+(import_from_statement module_name: (relative_import . (import_prefix) .) @name
+  (wildcard_import)))query";
+
+constexpr std::string_view rust_query = R"query(
+(use_declaration argument: (_) @name)
+(use_list) @list
+(use_as_clause "as" @drop alias: (_) @drop)
+((mod_item !body name: (_) @name) @_mod (#set! prefix "mod "))
+(mod_item body: (declaration_list (mod_item) @skip))
+((attribute_item (attribute . (identifier) @_name)) @skip (#eq? @_name "path"))
+((attribute_item) @attached . [(line_comment) (block_comment)]* .
+  [(attribute_item) (mod_item)] @to))query";
+
+constexpr std::string_view typescript_query = R"query(
+(import_statement source: (string) @string)
+(export_statement source: (string) @string)
+(import_require_clause source: (string) @string)
+(call_expression function: (import)
+  arguments: (arguments . [(string) @string ((comment)+ . (string) @string)]))
+((call_expression function: (identifier) @_call
+  arguments: (arguments . [(string) @string ((comment)+ . (string) @string)]))
+  (#eq? @_call "require"))
+((export_statement declaration: (import_alias (identifier) @_call . (comment)* . ";"? @_end .))
+  . (comment)* .
+  (expression_statement
+    (parenthesized_expression . [(string) @string ((comment)+ . (string) @string)]))
+  (#eq? @_call "require") (#not-eq? @_end ";")))query";
 }
 
 std::optional<Code> code_of(std::string_view path, std::string_view text) {
+  static const std::array<lang_detail::Reader, 6> readers{
+      lang_detail::compiled(Language::typescript, {".ts", ".mts", ".cts"},
+                            *tree_sitter_typescript(), typescript_query, true),
+      lang_detail::compiled(Language::typescript, {".tsx", ".jsx", ".js", ".mjs", ".cjs"},
+                            *tree_sitter_tsx(), typescript_query, true),
+      lang_detail::compiled(Language::cpp, {".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"},
+                            *tree_sitter_cpp(), cpp_query, true),
+      lang_detail::compiled(Language::rust, {".rs"}, *tree_sitter_rust(), rust_query, false, "r#"),
+      lang_detail::compiled(Language::python, {".py"}, *tree_sitter_python(), python_query, false),
+      lang_detail::compiled(Language::go, {".go"}, *tree_sitter_go(), go_query, true),
+  };
   const std::string_view extension = path.substr(std::min(path.rfind('.'), path.size()));
-  if (std::ranges::contains(typescript_extensions, extension)) {
-    return Code{.language = Language::typescript,
-                .imports = lang_detail::typescript_imports(*tree_sitter_typescript(), text)};
-  }
-  if (std::ranges::contains(tsx_extensions, extension)) {
-    return Code{.language = Language::typescript,
-                .imports = lang_detail::typescript_imports(*tree_sitter_tsx(), text)};
-  }
-  if (std::ranges::contains(cpp_extensions, extension)) {
-    return Code{.language = Language::cpp,
-                .imports = lang_detail::cpp_imports(*tree_sitter_cpp(), text)};
-  }
-  if (extension == ".rs") {
-    return Code{.language = Language::rust,
-                .imports = lang_detail::rust_imports(*tree_sitter_rust(), text)};
-  }
-  if (extension == ".py") {
-    return Code{.language = Language::python,
-                .imports = lang_detail::python_imports(*tree_sitter_python(), text)};
-  }
-  if (extension == ".go") {
-    return Code{.language = Language::go,
-                .imports = lang_detail::go_imports(*tree_sitter_go(), text)};
+  for (const lang_detail::Reader& reader : readers) {
+    if (std::ranges::contains(reader.extensions, extension)) {
+      return Code{.language = reader.language, .imports = lang_detail::imports_of(reader, text)};
+    }
   }
   return std::nullopt;
 }

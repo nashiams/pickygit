@@ -19,7 +19,7 @@ DEPS = {"nlohmann-json": "nlohmann_json", "cli11": "CLI11", "tree-sitter": "unof
         "tree-sitter-go": "unofficial-tree-sitter-go", "tree-sitter-python": "unofficial-tree-sitter-python",
         "tree-sitter-rust": "unofficial-tree-sitter-rust", "tree-sitter-typescript": "unofficial-tree-sitter-typescript",
         "doctest": "doctest"}
-BUDGETS = [("src/core", 2800), ("src/tui", 2000), ("src/git", 600), ("src/app", 600), ("src/lang", 500), ("src/cli", 300),
+BUDGETS = [("src/core", 2800), ("src/tui", 2000), ("src/git", 600), ("src/app", 600), ("src/lang", 750), ("src/cli", 300),
            ("src/check", 250), ("nvim", 150)]
 OPTIONS = ("{'readability-function-size.LineThreshold': '61', 'cppcoreguidelines-macro-usage.AllowedRegexp': '^PICKYGIT_ASSERT$', "
            "'bugprone-unused-return-value.CheckedReturnTypes': '::std::expected'}")

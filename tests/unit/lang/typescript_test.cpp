@@ -134,6 +134,10 @@ TEST_CASE("an import after an unclosed /* is found") {
         typescript({"./c"}));
 }
 
+TEST_CASE("an import after an unclosed /* is found in javascript too") {
+  CHECK(code_of("a/m.js", "class A { /*\nimport a from \"./a\";\n") == typescript({"./a"}));
+}
+
 TEST_CASE("a * right after the last */ is code, not the start of a comment") {
   CHECK(code_of("a/m.ts", "type T = /* a */*\nimport a from \"./a\";\n") == typescript({"./a"}));
 }
@@ -155,6 +159,23 @@ TEST_CASE("export import x = require(...) gives its specifier though the grammar
                 "export import a = require;\n(\"./x\");\nexport import c = b(\"./y\");\n") ==
         typescript({}));
   CHECK(code_of("a/m.ts", "export type A = require\n(\"./a\");\n") == typescript({}));
+}
+
+TEST_CASE("export import require = x(...) gives an import only when x is require") {
+  CHECK(code_of("a/m.ts", "export import require = b\n(\"./y\");") == typescript({}));
+  CHECK(code_of("a/m.ts", "export import require = require\n(\"./z\");") == typescript({"./z"}));
+}
+
+TEST_CASE("twenty thousand split requires before one argument give one import" *
+          doctest::timeout(11)) {
+  CHECK(code_of("a/m.ts", times("export import x = require\n", 20000) + "(\"./b\");") ==
+        typescript({"./b"}));
+}
+
+TEST_CASE("twenty thousand statements in two thousand nested exports give no import" *
+          doctest::timeout(5)) {
+  CHECK(code_of("a/m.js", "import a from './a';\n" + times("export default () => {\n", 2000) +
+                              times("x;\n", 20000) + times("};\n", 2000)) == typescript({}));
 }
 
 TEST_CASE("a file that starts with an expression statement keeps its imports") {

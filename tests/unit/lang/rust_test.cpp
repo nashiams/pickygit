@@ -116,6 +116,64 @@ TEST_CASE("a rust file whose parse runs out of work counts as having no imports"
   CHECK(code_of("src/lib.rs", "use a;\n" + times("r#\"", 6664)) == rust({}));
 }
 
+TEST_CASE("a use whose path is missing gives no import") {
+  CHECK(code_of("src/lib.rs", "pub use ;\nmod m;\n") == rust({"mod m"}));
+}
+
+TEST_CASE("a mod with no semicolon at the end of the file still gives its import") {
+  CHECK(code_of("src/lib.rs", "mod m;\nmod n") == rust({"mod m", "mod n"}));
+}
+
+TEST_CASE("a /* with no */ after it is not defused in rust") {
+  CHECK(code_of("src/lib.rs", "use a;\n/*\nuse b;\n") == rust({"a"}));
+}
+
+TEST_CASE("a path attribute reaches its mod across twenty thousand attributes" *
+          doctest::timeout(16)) {
+  CHECK(code_of("src/lib.rs", "#[path = \"x\"]\n" + times("#[a]\n", 20000) + "mod m;\n") ==
+        rust({}));
+}
+
+TEST_CASE("an attribute reaches its mod across twenty thousand comment lines" *
+          doctest::timeout(4)) {
+  CHECK(code_of("src/lib.rs", "#[a]\n" + times("// c\n", 20000) + "mod m;\n") == rust({"mod m"}));
+}
+
+TEST_CASE("eight thousand nested mods count as having no imports" * doctest::timeout(3)) {
+  CHECK(code_of("src/lib.rs", "use a;\n" + times("mod a {\n", 8000) + times("}\n", 8000)) ==
+        rust({}));
+}
+
+TEST_CASE("nested mods keep their imports while the query stays within its work") {
+  CHECK(code_of("src/lib.rs", "use a;\n" + times("mod a {\n", 120) + times("}\n", 120)) ==
+        rust({"a"}));
+  CHECK(code_of("src/lib.rs", "use a;\n" + times("mod a {\n", 130) + times("}\n", 130)) ==
+        rust({}));
+}
+
+TEST_CASE("nested mods in a long rust file keep their imports up to the query's work ceiling") {
+  const std::string comment = "//" + std::string(1200000, 'x') + "\n";
+  CHECK(code_of("src/lib.rs", "use a;\n" + times("mod a {\n", 2250) + times("}\n", 2250) +
+                                  comment) == rust({"a"}));
+  CHECK(code_of("src/lib.rs",
+                "use a;\n" + times("mod a {\n", 3200) + times("}\n", 3200) + comment) == rust({}));
+}
+
+TEST_CASE("a three megabyte rust table stops at the query's work ceiling" * doctest::timeout(178)) {
+  CHECK(code_of("src/lib.rs", "use a;\npub const T: &[u8] = &[" + times("0, ", 1000000) + "];\n") ==
+        rust({}));
+}
+
+TEST_CASE("a rust file deeper than the query can count counts as having no imports" *
+          doctest::timeout(41)) {
+  std::vector<std::string> imports{"deep"};
+  imports.insert(imports.end(), 32766, "x");
+  CHECK(code_of("src/lib.rs", times("fn f() {\n", 32766) + "use deep;\n" +
+                                  times("}\nuse x;\n", 32766)) == rust(imports));
+  CHECK(code_of("src/lib.rs", times("fn f() {\n", 32767) + "use deep;\n" +
+                                  times("}\nuse x;\n", 32767)) == rust({}));
+}
+
 TEST_CASE("a long rust file keeps every use") {
   std::string text;
   std::vector<std::string> paths;
