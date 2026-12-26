@@ -11,6 +11,7 @@
 #include "core/base.hpp"
 #include "core/json/plan_json.hpp"
 #include "core/plan/plan.hpp"
+#include "corpus.hpp"
 #include "fixture.hpp"
 #include "planned.hpp"
 
@@ -35,7 +36,7 @@ void save(const std::string& folder, const Planned& planned, const SavedPlan& sa
 }
 
 TEST_CASE("the plan is kept in plan.json, with no temp file left and git status unchanged") {
-  const Folder repo = fixture("rules/mixed");
+  const Folder repo = real_change("flask", 1);
   const std::string status = run_git(repo.path(), {"status", "--porcelain"}).out;
   const Planned planned = planned_in(repo.path());
   CHECK(saved_in(repo.path(), planned) ==
@@ -46,7 +47,7 @@ TEST_CASE("the plan is kept in plan.json, with no temp file left and git status 
 }
 
 TEST_CASE("a saved plan for the same base and tree is returned as saved") {
-  const Folder repo = fixture("rules/mixed");
+  const Folder repo = real_change("cobra", 2);
   const Planned planned = planned_in(repo.path());
   const SavedPlan saved = reversed(planned);
   REQUIRE(saved.plan != planned.plan);
@@ -63,10 +64,14 @@ TEST_CASE("a saved plan for the same base and tree is returned as saved") {
 }
 
 TEST_CASE("a change to a working file plans again and replaces the saved plan") {
-  const Folder repo = fixture("rules/mixed");
+  const Folder repo = real_change("cobra", 2);
   const Planned planned = planned_in(repo.path());
   save(repo.path(), planned, reversed(planned));
-  write_file(repo.path() + "/settings.json", "{\"debug\": 1}\n");
+  constexpr std::string_view call = "\t_, err := fmt.Fprintf(w, format, name)";
+  const std::string path = repo.path() + "/bash_completions.go";
+  std::string text = file_text(path);
+  REQUIRE(text.find(call) != std::string::npos);
+  write_file(path, text.insert(text.find(call) + call.size() - 1, ", 0"));
   const Planned again = planned_in(repo.path());
   CHECK(again.base == planned.base);
   CHECK(again.tree != planned.tree);
@@ -76,7 +81,7 @@ TEST_CASE("a change to a working file plans again and replaces the saved plan") 
 }
 
 TEST_CASE("a corrupt plan.json is replaced") {
-  const Folder repo = fixture("rules/mixed");
+  const Folder repo = real_change("flask", 1);
   const Planned planned = planned_in(repo.path());
   write_file(repo.path() + "/.git/pickygit/plan.json", "{");
   CHECK(planned_in(repo.path()).plan == planned.plan);
@@ -88,7 +93,7 @@ TEST_CASE("a plan.json or temp file that can't be written gives the path and the
   constexpr std::string_view prefix = "cannot write .git/pickygit/plan.json: ";
   for (const std::string name : {"plan.json", "plan.json.tmp"}) {
     CAPTURE(name);
-    const Folder repo = fixture("rules/mixed");
+    const Folder repo = real_change("flask", 1);
     write_file(repo.path() + "/.git/pickygit/" + name + "/keep", "x");
     const std::string message = usage_error(plan_uncommitted(repo.path()));
     CHECK(message.starts_with(prefix));
@@ -99,7 +104,7 @@ TEST_CASE("a plan.json or temp file that can't be written gives the path and the
 }
 
 TEST_CASE("from a subfolder, the message names the git dir as git prints it there") {
-  const Folder repo = fixture("rules/mixed");
+  const Folder repo = real_change("flask", 1);
   write_file(repo.path() + "/.git/pickygit/plan.json/keep", "x");
   const std::string folder = repo.path() + "/src";
   const std::string git_dir = run_git(folder, {"rev-parse", "--git-dir"}).out;

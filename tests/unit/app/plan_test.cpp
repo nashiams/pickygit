@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "core/base.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
+#include "corpus.hpp"
 #include "fixture.hpp"
 #include "git/change.hpp"
 #include "git/repo.hpp"
@@ -57,14 +59,14 @@ TEST_CASE("rules/mixed plans assets, config, code with its test, a deletion and 
 }
 
 TEST_CASE("two runs give the same plan and leave git status as it was") {
-  const Folder repo = fixture("rules/mixed");
+  const Folder repo = real_change("flask", 1);
   const std::string status = run_git(repo.path(), {"status", "--porcelain"}).out;
   const Planned first = planned_in(repo.path());
   const Planned second = planned_in(repo.path());
   CHECK(first.plan == second.plan);
   CHECK(first.base == second.base);
   CHECK(first.tree == second.tree);
-  CHECK(first.branch == "main");
+  CHECK(first.branch == std::nullopt);
   CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == status);
 }
 
