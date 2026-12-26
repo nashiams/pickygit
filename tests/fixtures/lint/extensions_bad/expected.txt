@@ -12,3 +12,7 @@ src/c.in:1: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake
 src/c.in:2: comment: no comments, names and types carry the meaning
 src/c.in:2: nolint: no lint suppressions
 src/c.in:3: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
+src/d.hpp:1: format: clang-format would change this file
+src/e.cc:1: format: clang-format would change this file
+src/f.cxx:1: format: clang-format would change this file
+src/g.ipp:1: format: clang-format would change this file
