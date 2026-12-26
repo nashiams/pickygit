@@ -56,12 +56,14 @@ pickygit_layer(lang PUBLIC pickygit_core PRIVATE unofficial::tree-sitter::tree-s
   unofficial::tree-sitter-python::tree-sitter-python
   unofficial::tree-sitter-go::tree-sitter-go)
 pickygit_layer(git PUBLIC pickygit_core PRIVATE reproc++)
+pickygit_layer(app PUBLIC pickygit_core PRIVATE pickygit_lang pickygit_git)
 if(WIN32)
   target_sources(pickygit_git PRIVATE src/git/env_windows.cpp)
+  target_sources(pickygit_app PRIVATE src/app/config_windows.cpp)
 else()
   target_sources(pickygit_git PRIVATE src/git/env_posix.cpp)
+  target_sources(pickygit_app PRIVATE src/app/config_posix.cpp)
 endif()
-pickygit_layer(app PUBLIC pickygit_core PRIVATE pickygit_lang pickygit_git)
 pickygit_layer(cli PRIVATE pickygit_app CLI11::CLI11 nlohmann_json::nlohmann_json)
 
 if(WIN32)
