@@ -30,6 +30,8 @@ void drop_cycle_closers(const Imports& imports, Graph& next, std::span<const std
 Ties ties_of(std::span<const ChangedFile> files, std::span<const std::uint32_t> group,
              const Graph& next);
 Tie tie_of(const Ties& ties, std::uint32_t node);
+std::vector<std::int64_t> reach_counts(const Graph& forward,
+                                       std::span<const std::uint32_t> counted);
 std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph& next,
                                  std::span<const std::uint32_t> group,
                                  std::span<const plan_detail::Place> own,

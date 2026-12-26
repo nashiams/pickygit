@@ -104,7 +104,14 @@ std::vector<std::int64_t> counts_of(const Graph& forward,
   }
   return count;
 }
+}
 
+std::vector<std::int64_t> reach_counts(const Graph& forward,
+                                       std::span<const std::uint32_t> counted) {
+  return counts_of(forward, classes_of(forward, counted));
+}
+
+namespace {
 std::vector<std::int64_t> dependents_of(const Graph& next, std::span<const std::uint32_t> group,
                                         std::size_t files) {
   const Dag dag = dag_of(next, group);
@@ -125,7 +132,7 @@ std::vector<std::int64_t> dependents_of(const Graph& next, std::span<const std::
       counted.push_back(slot[node]);
     }
   }
-  const std::vector<std::int64_t> count = counts_of(forward, classes_of(forward, counted));
+  const std::vector<std::int64_t> count = reach_counts(forward, counted);
   std::vector<std::int64_t> dependents(group.size());
   for (const std::uint32_t at : indexes(size)) {
     dependents[dag.order[at]] = count[at];
