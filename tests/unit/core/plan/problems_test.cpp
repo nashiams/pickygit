@@ -79,6 +79,9 @@ TEST_CASE("an import that several files answer needs all of them") {
   CHECK(problems(files, placed({2, 0, 1})) == Problems{});
   CHECK(problems(files, placed({1, 0, 2})) == Problems{.order = {{.n = 2, .needs = 3}}});
   CHECK(problems(files, placed({1, 2, 0})) == Problems{.order = {{.n = 2, .needs = 3}}});
+  std::vector<ChangedFile> kept = files;
+  kept[0].old_imports = kept[0].imports;
+  CHECK(problems(kept, placed({1, 0, 2})) == Problems{.order = {{.n = 2, .needs = 3}}});
 }
 
 TEST_CASE("a split file is out of order only when all of it comes before all of the other") {

@@ -53,7 +53,7 @@ struct Plan {
   std::map<std::uint32_t, std::vector<Spot>> parts{};
   bool operator==(const Plan&) const = default;
 };
-Plan plan(std::span<const ChangedFile> files);
+Plan plan(std::span<const ChangedFile> files, std::span<const std::string> sample = {});
 std::vector<bool> mechanical(std::span<const ChangedFile> files, const Plan& planned);
 struct Count {
   std::uint64_t files{};
@@ -92,6 +92,7 @@ Joins joins_of(std::span<const ChangedFile> files, std::span<std::uint32_t> grou
 void reroute(const Joins& joins, Graph& next, std::vector<std::uint32_t>& group);
 void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t files);
 void join_tests(const Joins& joins, std::span<std::uint32_t> rank);
-std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files);
+std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
+                                          std::span<const std::string> sample);
 }
 }

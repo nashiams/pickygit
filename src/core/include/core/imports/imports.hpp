@@ -1,4 +1,5 @@
 #pragma once
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -13,7 +14,7 @@ enum class Match { path, suffix, module, script, relative, package };
 struct Candidate {
   Match match{};
   std::string text{};
-  bool operator==(const Candidate&) const = default;
+  auto operator<=>(const Candidate&) const = default;
 };
 using Import = std::vector<Candidate>;
 struct PathKey {

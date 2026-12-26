@@ -178,6 +178,10 @@ std::uint32_t node_of(std::span<const PathKey> range, Relays& relays, Graph& nex
   return relay->second;
 }
 
+std::vector<std::span<const Import>> spans_of(const std::vector<std::vector<Import>>& imports) {
+  return {imports.begin(), imports.end()};
+}
+
 Graph relayed(std::span<const std::string> paths, std::span<const std::span<const Import>> imports,
               Graph& next) {
   const PathIndex index = index_paths(paths);
@@ -194,16 +198,30 @@ Graph relayed(std::span<const std::string> paths, std::span<const std::span<cons
 }
 }
 
-Graph import_edges(std::span<const ChangedFile> files) {
+Imports import_edges(std::span<const ChangedFile> files) {
   std::vector<std::string> paths;
-  std::vector<std::span<const Import>> imports;
-  for (const ChangedFile& file : files) {
-    paths.push_back(plan_detail::deleted(file.diff) ? std::string{} : file.diff.new_path);
-    imports.emplace_back(file.imports);
+  std::vector<std::vector<Import>> added(files.size());
+  std::vector<std::vector<Import>> kept(files.size());
+  for (const std::uint32_t at : indexes(files.size())) {
+    paths.push_back(plan_detail::deleted(files[at].diff) ? std::string{} : files[at].diff.new_path);
+    std::vector<Import> old = files[at].old_imports;
+    std::ranges::sort(old);
+    for (const Import& import : files[at].imports) {
+      (std::ranges::binary_search(old, import) ? kept : added)[at].push_back(import);
+    }
   }
-  Graph next(files.size());
-  Graph uses = relayed(paths, imports, next);
-  std::ranges::move(uses, next.begin());
+  Imports found{.added = Graph(files.size()), .kept = {}};
+  Graph uses = relayed(paths, spans_of(added), found.added);
+  found.kept = relayed(paths, spans_of(kept), found.added);
+  std::ranges::move(uses, found.added.begin());
+  return found;
+}
+
+Graph all_edges(const Imports& imports) {
+  Graph next = imports.added;
+  for (const std::uint32_t at : indexes(imports.kept.size())) {
+    next[at].insert(next[at].end(), imports.kept[at].begin(), imports.kept[at].end());
+  }
   return next;
 }
 

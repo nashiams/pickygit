@@ -80,8 +80,8 @@ TEST_CASE("binary decides lines and binary counts, whether a grammar parses the 
 }
 
 TEST_CASE("a commit counts the lines of every file in it, its tests included") {
-  CHECK(counted({Change("src/x_test.cpp").uses({"src/x.cpp"}).hunk(1, 1, {"+a", "+b", "-c"}),
-                 Change("src/x.cpp").hunk(1, 1, {"-a", "+b"})}) ==
+  CHECK(counted({Change("src/x_test.cpp").uses({"src/x.cpp"}).hunk(1, 1, {"+one", "+two", "-c"}),
+                 Change("src/x.cpp").hunk(1, 1, {"-one", "+two"})}) ==
         Counts{.total = {.files = 2, .lines = 5},
                .binary_files = 0,
                .binary_bytes = 0,

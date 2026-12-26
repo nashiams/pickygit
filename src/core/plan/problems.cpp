@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <map>
+#include <numeric>
 #include <ranges>
 #include <set>
 #include <span>
@@ -61,6 +63,16 @@ std::vector<std::uint32_t> highest(const Graph& next, std::span<const std::uint3
   return found;
 }
 
+std::vector<std::uint32_t> commit_groups(std::span<const std::uint32_t> last, std::size_t nodes) {
+  std::vector<std::uint32_t> group(nodes);
+  std::iota(group.begin(), group.end(), std::uint32_t{});
+  std::map<std::uint32_t, std::uint32_t> first_file;
+  for (const std::uint32_t file : indexes(last.size())) {
+    group[file] = last[file] == 0 ? file : first_file.try_emplace(last[file], file).first->second;
+  }
+  return group;
+}
+
 bool brings_path(const FileDiff& diff) {
   return plan_detail::added(diff) || diff.old_path != diff.new_path;
 }
@@ -83,11 +95,13 @@ Problems problems(std::span<const ChangedFile> files, const Plan& planned) {
       gone[file] = static_cast<std::uint32_t>(ids.size());
     }
   }
-  const Graph imports = order_detail::import_edges(files);
-  Graph next = imports;
+  const order_detail::Imports imports = order_detail::import_edges(files);
+  const Graph imported = order_detail::all_edges(imports);
+  Graph next = imported;
   order_detail::add_deletion_edges(files, next);
+  order_detail::drop_cycle_closers(imports, next, commit_groups(numbers.last, next.size()));
   const std::vector<std::uint32_t> needed = highest(next, numbers.first);
-  const std::vector<std::uint32_t> missed = highest(imports, gone);
+  const std::vector<std::uint32_t> missed = highest(imported, gone);
   std::map<std::uint32_t, std::uint32_t> needs;
   std::map<std::uint32_t, std::uint32_t> misses;
   for (const std::uint32_t file : indexes(files.size())) {

@@ -16,10 +16,10 @@ bool joins(const std::string& path) {
 }
 }
 
-TEST_CASE("card-fonts.spec.ts joins card-fonts.ts") {
+TEST_CASE("card-fonts.spec.ts, renamed with no changed lines, joins card-fonts.ts") {
   const std::string lib = "libs/automator/actions/src/lib/autonomous-aging/";
   const std::vector<ChangedFile> files{
-      Change(lib + "card-fonts.spec.ts").uses({lib + "card-fonts.ts"}).hunk(1, 2),
+      Change(lib + "card-fonts.spec.ts").from(lib + "fonts.spec.ts").uses({lib + "card-fonts.ts"}),
       Change(lib + "card-fonts.ts").hunk(1, 2), Change(lib + "a.ts").hunk(1, 2)};
   CHECK(plan(files) == placed({1, 1, 0}));
 }

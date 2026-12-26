@@ -49,12 +49,12 @@ void set_user_diff_settings(const std::string& folder) {
 }
 }
 
-TEST_CASE("rules/mixed plans assets, config, code with its test, a deletion and a migration") {
+TEST_CASE("rules/mixed plans assets, config, code that shares words, a deletion and a migration") {
   const Folder repo = fixture("rules/mixed");
   CHECK(shown_in(repo.path()) ==
         Shown{"mechanical: assets/icon.png assets/logo.png assets/notes.txt",
-              "mechanical: fonts/b.woff", "settings.json", "src/latest.ts",
-              "src/helper.test.ts src/helper.ts", "src/tools.ts", "src/app.ts", "src/old.ts",
+              "mechanical: fonts/b.woff", "settings.json", "src/latest.ts", "src/helper.ts",
+              "src/tools.ts", "src/app.ts src/helper.test.ts src/old.ts",
               "db/migrations/002_add_users.sql"});
 }
 
@@ -222,8 +222,8 @@ TEST_CASE("a deleted file goes after the files that imported it, from where they
   const Folder repo = fixture("states/clean");
   const std::string shared =
       "export const one = 1;\nexport const two = 2;\nexport const three = 3;\n";
-  write_file(repo.path() + "/src/lib/gone.ts", "export const gone = 1;\n");
-  write_file(repo.path() + "/src/lib/user.ts", "import { gone } from \"./gone\";\n" + shared);
+  write_file(repo.path() + "/src/lib/gone.ts", "export default 1;\n");
+  write_file(repo.path() + "/src/lib/user.ts", "import gone from \"./gone\";\n" + shared);
   commit_all(repo.path());
   remove_file(repo.path() + "/src/lib/gone.ts");
   move_file(repo.path() + "/src/lib/user.ts", repo.path() + "/src/user.ts");
