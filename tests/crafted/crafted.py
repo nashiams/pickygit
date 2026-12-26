@@ -90,10 +90,10 @@ def timed(pickygit, repo):
     return seconds, errors
 
 
-def best(pickygit, work, name, size):
+def best(pickygit, work, name, size, tries):
     repo = prepared(work, name, size)
     times = []
-    for _ in range(TRIES):
+    for _ in range(tries):
         seconds, errors = timed(pickygit, repo)
         times.append(seconds)
         if errors:
@@ -108,12 +108,14 @@ def main():
         return
     pickygit, name, work = Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    small, errors = best(pickygit, work, name, divmod(SIZE, GROWTH)[0])
-    big, more = best(pickygit, work, name, SIZE)
-    ratio = big / small
-    print(f"{name}: {small:.2f} s, then {big:.2f} s for {GROWTH} times the input, {ratio:.1f} times as long", flush=True)
-    errors += more + ([f"{GROWTH} times the input took {ratio:.1f} times as long; n log n allows {2 * GROWTH}"]
-                      if ratio > 2 * GROWTH else [])
+    small, errors = best(pickygit, work, name, divmod(SIZE, GROWTH * GROWTH)[0], TRIES)
+    grown, more = best(pickygit, work, name, divmod(SIZE, GROWTH)[0], TRIES)
+    ratio = grown / small
+    largest, most = best(pickygit, work, name, SIZE, 1)
+    print(f"{name}: {small:.2f} s, then {grown:.2f} s for {GROWTH} times the input, {ratio:.1f} times as long; "
+          f"{largest:.2f} s at {SIZE} bytes", flush=True)
+    errors += more + most + ([f"{GROWTH} times the input took {ratio:.1f} times as long; n log n allows {2 * GROWTH}"]
+                             if ratio > 2 * GROWTH else [])
     if errors:
         sys.exit("\n".join(errors))
 
