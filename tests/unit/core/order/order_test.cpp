@@ -142,7 +142,8 @@ TEST_CASE("files inside a commit stay in path order, however many it holds") {
   CHECK(shown(files) == Shown{expected});
 }
 
-TEST_CASE("a hundred thousand files with no imports take path order" * doctest::timeout(120)) {
+TEST_CASE("a hundred thousand files with no imports take path order" * doctest::timeout(60) *
+          doctest::test_suite("heavy")) {
   Shown paths;
   for (const std::uint32_t at : std::views::iota(std::uint32_t{}, std::uint32_t{100000})) {
     paths.push_back("d" + std::to_string(at / 25) + "/f" + std::to_string(at) + ".go");
@@ -155,7 +156,8 @@ TEST_CASE("a hundred thousand files with no imports take path order" * doctest::
   CHECK(shown(files) == paths);
 }
 
-TEST_CASE("a chain of thirty thousand imports goes from its last import" * doctest::timeout(120)) {
+TEST_CASE("a chain of thirty thousand imports goes from its last import" * doctest::timeout(60) *
+          doctest::test_suite("heavy")) {
   Shown chain;
   std::vector<ChangedFile> files;
   for (const std::uint32_t at : std::views::iota(std::uint32_t{}, std::uint32_t{30000})) {
@@ -196,7 +198,7 @@ TEST_CASE("a file whose first matching candidate matches only its own path waits
 }
 
 TEST_CASE("ten thousand imports that match ten thousand same-named files follow them all" *
-          doctest::timeout(120)) {
+          doctest::timeout(60) * doctest::test_suite("heavy")) {
   Shown names;
   Shown importers;
   std::vector<ChangedFile> files;
@@ -213,7 +215,7 @@ TEST_CASE("ten thousand imports that match ten thousand same-named files follow 
 }
 
 TEST_CASE("ten thousand uses of different items from same-named modules follow them all" *
-          doctest::timeout(120)) {
+          doctest::timeout(60) * doctest::test_suite("heavy")) {
   Shown names;
   Shown importers;
   std::vector<ChangedFile> files;

@@ -279,7 +279,7 @@ TEST_CASE("a file importing a joined test counts once as a dependent of the test
 }
 
 TEST_CASE("a chain of thirty thousand tests, each importing its own file, joins those files" *
-          doctest::timeout(120)) {
+          doctest::timeout(60) * doctest::test_suite("heavy")) {
   std::vector<ChangedFile> files{Change("src/a.go")};
   Shown expected{"src/a.go"};
   for (const std::uint32_t at : std::views::iota(std::uint32_t{100001}, std::uint32_t{130001})) {

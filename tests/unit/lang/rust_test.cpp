@@ -159,7 +159,8 @@ TEST_CASE("nested mods in a long rust file keep their imports up to the query's 
                 "use a;\n" + times("mod a {\n", 3200) + times("}\n", 3200) + comment) == rust({}));
 }
 
-TEST_CASE("a three megabyte rust table stops at the query's work ceiling" * doctest::timeout(178)) {
+TEST_CASE("a three megabyte rust table stops at the query's work ceiling" * doctest::timeout(60) *
+          doctest::test_suite("heavy")) {
   CHECK(code_of("src/lib.rs", "use a;\npub const T: &[u8] = &[" + times("0, ", 1000000) + "];\n") ==
         rust({}));
 }

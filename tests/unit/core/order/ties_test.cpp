@@ -109,7 +109,7 @@ TEST_CASE("past sixty-four different import lists, every importer still counts o
 }
 
 TEST_CASE("two hundred and twenty-five thousand files importing one file follow it in path order" *
-          doctest::timeout(120)) {
+          doctest::timeout(60) * doctest::test_suite("heavy")) {
   Shown paths;
   for (const std::uint32_t at : std::views::iota(std::uint32_t{}, std::uint32_t{225000})) {
     paths.push_back("f" + std::to_string(at) + ".go");

@@ -26,6 +26,14 @@
       }
     },
     {
+      "name": "heavy",
+      "inherits": "release",
+      "binaryDir": "build/heavy",
+      "cacheVariables": {
+        "PICKYGIT_HEAVY": "ON"
+      }
+    },
+    {
       "name": "fuzz",
       "generator": "Ninja",
       "binaryDir": "build/fuzz",
@@ -39,6 +47,7 @@
   "buildPresets": [
     { "name": "check", "configurePreset": "check" },
     { "name": "release", "configurePreset": "release" },
+    { "name": "heavy", "configurePreset": "heavy" },
     { "name": "fuzz", "configurePreset": "fuzz" }
   ],
   "testPresets": [
@@ -46,12 +55,20 @@
       "name": "check",
       "configurePreset": "check",
       "output": { "outputOnFailure": true },
+      "filter": { "include": { "label": "^quick$" } },
       "execution": { "noTestsAction": "error" }
     },
     {
       "name": "release",
       "configurePreset": "release",
       "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "heavy",
+      "configurePreset": "heavy",
+      "output": { "outputOnFailure": true },
+      "filter": { "include": { "label": "^heavy$" } },
       "execution": { "noTestsAction": "error" }
     }
   ],
@@ -70,6 +87,14 @@
         { "type": "configure", "name": "release" },
         { "type": "build", "name": "release" },
         { "type": "test", "name": "release" }
+      ]
+    },
+    {
+      "name": "heavy",
+      "steps": [
+        { "type": "configure", "name": "heavy" },
+        { "type": "build", "name": "heavy" },
+        { "type": "test", "name": "heavy" }
       ]
     }
   ]

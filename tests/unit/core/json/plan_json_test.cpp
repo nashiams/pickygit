@@ -204,7 +204,8 @@ TEST_CASE("a damaged file reads as no plan") {
   }
 }
 
-TEST_CASE("a file nested deep enough to exhaust a recursive reader reads as no plan") {
+TEST_CASE("a file nested deep enough to exhaust a recursive reader reads as no plan" *
+          doctest::timeout(60) * doctest::test_suite("heavy")) {
   const std::string deep = nested(100000);
   CHECK_FALSE(read_plan_json(saved_text(deep), {}).has_value());
   for (const std::string key : {"hunks", "title", "comments", "reviewed"}) {
