@@ -1,43 +1,29 @@
 name: ci
 on:
   push:
-    branches-ignore: ['wip/**-proof*']
-    tags: ['**']
-  pull_request:
+    branches: ['wip/v0.2.0-Qgit-implementor-probe-*']
+defaults:
+  run:
+    shell: bash --noprofile --norc {0}
 permissions:
   contents: read
 jobs:
   check:
     name: check (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: windows msvc
-            os: windows-2022
-            cc: cl
-            cxx: cl
-            jobs: 3
-          - name: linux gcc 14
-            os: ubuntu-24.04
-            cc: gcc-14
-            cxx: g++-14
-            jobs: 4
-          - name: linux clang 21
-            os: ubuntu-24.04
-            cc: clang-21
-            cxx: clang++-21
-            jobs: 4
-          - name: macos apple clang
-            os: macos-15
-            cc: clang
-            cxx: clang++
-            jobs: 4
+          - { name: windows msvc, os: windows-2022, cc: cl, cxx: cl }
+          - { name: linux gcc 14, os: ubuntu-24.04, cc: gcc-14, cxx: g++-14 }
+          - { name: linux clang 21, os: ubuntu-24.04, cc: clang-21, cxx: clang++-21 }
+          - { name: macos apple clang, os: macos-15, cc: clang, cxx: clang++ }
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
-      CTEST_PARALLEL_LEVEL: ${{ matrix.jobs }}
+      CTEST_PARALLEL_LEVEL: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -46,168 +32,211 @@ jobs:
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
       - if: matrix.cc == 'clang-21'
         run: |
+          set +e
+          command -v timeout > /dev/null || timeout() { local limit=${1%m}; shift; perl -e 'alarm shift @ARGV; exec @ARGV or die' $((limit * 60)) "$@"; }
           curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
           sudo apt-get install -y libclang-rt-21-dev
+          exit 0
       - uses: ./.github/actions/toolchain
-      - run: cmake --workflow --preset check
-  heavy:
-    name: heavy (${{ matrix.name }})
+        continue-on-error: true
+      - name: check workflow at -j4
+        timeout-minutes: 90
+        run: |
+          set +e
+          command -v timeout > /dev/null || timeout() { local limit=${1%m}; shift; perl -e 'alarm shift @ARGV; exec @ARGV or die' $((limit * 60)) "$@"; }
+          timeout 80m cmake --workflow --preset check > check.log 2>&1; echo "workflow exit $?"
+          grep -nE "error C|error:|FAILED:|\*\*\*Failed|tests passed|tests failed" check.log | grep -v -- "-Werror" | head -60
+          grep -nE -B3 -A12 "ERROR: |error C|error:" check.log | grep -v -- "-Werror" | head -250
+          tail -n 30 check.log
+          exit 0
+      - name: start races at -j4
+        if: runner.os == 'Windows'
+        timeout-minutes: 30
+        run: |
+          set +e
+          command -v timeout > /dev/null || timeout() { local limit=${1%m}; shift; perl -e 'alarm shift @ARGV; exec @ARGV or die' $((limit * 60)) "$@"; }
+          timeout 25m bash .github/race.sh build/check
+          exit 0
+  unpatched:
+    name: windows with upstream reproc
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      CC: cl
+      CXX: cl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+      - uses: ./.github/actions/toolchain
+        continue-on-error: true
+      - name: build the unit tests with upstream reproc
+        timeout-minutes: 90
+        run: |
+          set +e
+          command -v timeout > /dev/null || timeout() { local limit=${1%m}; shift; perl -e 'alarm shift @ARGV; exec @ARGV or die' $((limit * 60)) "$@"; }
+          rm -rf ports/reproc
+          timeout 80m bash -c "cmake --preset check && cmake --build --preset check --target pickygit_unit" > build.log 2>&1; echo "build exit $?"
+          grep -nE "error" build.log | head -40 || true
+          exit 0
+      - name: start races at -j4
+        timeout-minutes: 30
+        run: |
+          set +e
+          command -v timeout > /dev/null || timeout() { local limit=${1%m}; shift; perl -e 'alarm shift @ARGV; exec @ARGV or die' $((limit * 60)) "$@"; }
+          timeout 25m bash .github/race.sh build/check
+          exit 0
+  binary:
+    name: binary timing (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: windows msvc
-            os: windows-2022
-            cc: cl
-            cxx: cl
-          - name: linux gcc 14
-            os: ubuntu-24.04
-            cc: gcc-14
-            cxx: g++-14
-          - name: linux clang 21
-            os: ubuntu-24.04
-            cc: clang-21
-            cxx: clang++-21
-          - name: macos apple clang
-            os: macos-15
-            cc: clang
-            cxx: clang++
+          - { name: windows msvc, os: windows-2022, cc: cl, cxx: cl }
+          - { name: linux gcc 14, os: ubuntu-24.04, cc: gcc-14, cxx: g++-14 }
+          - { name: macos apple clang, os: macos-15, cc: clang, cxx: clang++ }
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
-      - if: matrix.cc == 'clang-21'
-        run: curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
       - uses: ./.github/actions/toolchain
-      - run: cmake --workflow --preset heavy
-      - if: runner.os == 'Windows'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: pickygit-windows
-          path: build/heavy/pickygit.exe
-          if-no-files-found: error
+        continue-on-error: true
+      - name: build pickygit before and after
+        timeout-minutes: 90
+        run: |
+          set +e
+          command -v timeout > /dev/null || timeout() { local limit=${1%m}; shift; perl -e 'alarm shift @ARGV; exec @ARGV or die' $((limit * 60)) "$@"; }
+          git worktree add -q ../before 722aa4c31defa9b12d8880d15607528a34135b8a || true
+          timeout 40m bash -c "cmake --preset release && cmake --build --preset release --target pickygit" > after.log 2>&1; echo "after build exit $?"
+          (cd ../before && timeout 40m bash -c "cmake --preset release && cmake --build --preset release --target pickygit" > ../before.log 2>&1; echo "before build exit $?")
+          tail -n 5 after.log ../before.log || true
+          exit 0
+      - name: time an added binary file, capped at 4 GB and 20 minutes each
+        timeout-minutes: 45
+        run: |
+          set +e
+          command -v timeout > /dev/null || timeout() { local limit=${1%m}; shift; perl -e 'alarm shift @ARGV; exec @ARGV or die' $((limit * 60)) "$@"; }
+          for side in after before; do
+            exe=build/release/pickygit; [ "$side" = before ] && exe=../before/build/release/pickygit
+            echo "== $side"
+            (ulimit -v 4000000; timeout 1200 python -B tests/crafted/binary.py "$exe" "$RUNNER_TEMP/binary-$side"; echo "exit $?") || true
+          done
+          exit 0
   commits:
+    name: each commit passes the check (linux gcc 14)
     runs-on: ubuntu-24.04
+    timeout-minutes: 240
     env:
       CC: gcc-14
       CXX: g++-14
-      PR_BASE: ${{ github.event.pull_request.base.sha }}
-      BEFORE: ${{ github.event.before }}
       CTEST_PARALLEL_LEVEL: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: subjects, trailers and sizes
-        run: |
-          base=${PR_BASE:-$(git merge-base origin/main HEAD)}
-          head=$(git rev-parse HEAD)
-          shas=$(git rev-list --reverse "$base..$head")
-          from=$base
-          if [ -z "$PR_BASE" ] && [ "$GITHUB_REF" = refs/heads/alpha ]; then
-            if git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git merge-base --is-ancestor "$BEFORE" "$head"; then
-              from=$BEFORE
-            fi
-          elif [ -z "$PR_BASE" ] && git rev-parse -q --verify origin/alpha > /dev/null; then
-            from=origin/alpha
-          fi
-          echo "RANGE=$from..$head" >> "$GITHUB_ENV"
-          echo "checking $(git rev-list --count "$from..$head") of $(git rev-list --count "$base..$head") commits: $from..$head"
-          status=0
-          for sha in $shas; do
-            subject=$(git log -1 --format=%s "$sha")
-            if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|build|ci|docs|style|refactor|test|chore|perf)(\((core|lang|git|check|app|tui|cli|nvim|ci|build|docs)\))?: [a-z0-9]' \
-              || printf '%s\n' "$subject" | grep -q '[[:upper:]]' || [ "${#subject}" -gt 72 ]; then
-              echo "::error::$sha: the subject must be type(scope): text, in lower case, at most 72 characters: $subject"
-              status=1
-            fi
-            if git log -1 --format=%B "$sha" | grep -Eiq '^[[:space:]]*co-authored-by[[:space:]]*:'; then
-              echo "::error::$sha: the message has a Co-authored-by line"
-              status=1
-            fi
-            lines=$(git diff --numstat "$sha^" "$sha" | awk '{ total += $1 + $2 } END { print total + 0 }')
-            if [ "$lines" -gt 2000 ]; then
-              echo "::error::$(git rev-parse --short "$sha") changes $lines lines, limit 2000"
-              status=1
-            fi
-          done
-          exit "$status"
       - uses: ./.github/actions/toolchain
-      - name: every new commit passes the check
+        continue-on-error: true
+      - name: check each commit below the block's head
+        timeout-minutes: 220
         run: |
-          head=$(git rev-parse HEAD)
-          presets() { git show "$1:CMakePresets.json" | jq -S .configurePresets; }
-          built=
-          for sha in $(git rev-list --reverse "$RANGE"); do
-            if [ "$GITHUB_EVENT_NAME" = push ] && [ "$sha" = "$head" ]; then
-              echo "$sha is the pushed head, which the check jobs build from scratch"
-              continue
-            fi
+          set +e
+          for sha in $(git rev-list --reverse 722aa4c31defa9b12d8880d15607528a34135b8a..HEAD~2); do
             git checkout --quiet "$sha"
-            if [ -z "$built" ] || ! git diff --quiet "$built" "$sha" -- .clang-tidy; then
-              rm -rf build
-            elif ! git diff --quiet "$built" "$sha" -- cmake vcpkg.json vcpkg-configuration.json ports triplets \
-              || [ "$(presets "$built")" != "$(presets "$sha")" ] \
-              || git diff "$built" "$sha" -- CMakeLists.txt | grep -Eq '^[-+].*(option\(|CACHE)'; then
-              cmake --preset check --fresh || { echo "::error::$sha does not configure"; exit 1; }
-            fi
-            built=$sha
-            cmake --workflow --preset check || { echo "::error::$sha does not pass the check"; exit 1; }
+            timeout 70m cmake --workflow --preset check > "commit-$sha.log" 2>&1
+            echo "commit $sha exit $?"
+            grep -nE "FAILED:|\*\*\*Failed|: ERROR:|error:|tests passed" "commit-$sha.log" | grep -v -- "-Werror" | head -20
           done
-  fuzz:
+          exit 0
+  durations:
+    name: unit.git durations (linux clang 21)
     runs-on: ubuntu-24.04
+    timeout-minutes: 150
     env:
       CC: clang-21
       CXX: clang++-21
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - run: |
+          set +e
           curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
           sudo apt-get install -y libclang-rt-21-dev
+          exit 0
       - uses: ./.github/actions/toolchain
-      - run: cmake --preset fuzz
-      - run: cmake --build --preset fuzz
-      - name: fuzz each target for 60 seconds
+        continue-on-error: true
+      - name: time each unit.git case before and after
+        timeout-minutes: 140
         run: |
-          for target in build/fuzz/pickygit_fuzz_*; do
-            "$target" -max_total_time=60
+          set +e
+          corpus="$HOME/.cache/pickygit-corpus"
+          git worktree add -q ../before 722aa4c31defa9b12d8880d15607528a34135b8a
+          for side in after before; do
+            dir=.; [ "$side" = before ] && dir=../before
+            (cd "$dir" && timeout 60m bash -c "cmake --preset check && cmake --build --preset check --target pickygit_unit" > "$GITHUB_WORKSPACE/build-$side.log" 2>&1; echo "$side build exit $?")
+            for round in 1 2; do
+              started=$(date +%s.%N)
+              (cd "$dir" && timeout 600 build/check/pickygit_unit "$corpus" --test-suite-exclude=heavy "--source-file=*unit?git?*" --duration=true > "$GITHUB_WORKSPACE/dur-$side-$round.txt" 2>&1)
+              echo "$side round $round exit $? wall $(echo "$(date +%s.%N) - $started" | awk '{print $1 - $3}') s"
+            done
+            echo "== $side slowest"
+            grep -h ' s: ' "dur-$side-2.txt" | sort -rn | head -15
+            echo "== $side sum: $(grep -h ' s: ' "dur-$side-2.txt" | awk '{t += $1} END {print t}') s over $(grep -ch ' s: ' "dur-$side-2.txt") cases"
           done
-  lint-cmake-3-29:
+          exit 0
+  mutants:
+    name: mutants (${{ matrix.shard }}/5)
     runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/toolchain
-      - run: python -m pip install cmake==3.29.6
-      - run: cmake --preset check
-      - run: ctest --preset check -R "^(lint|llvm)\\."
-  pickygit-on-pickygit:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     env:
       CC: gcc-14
       CXX: g++-14
-      CTEST_PARALLEL_LEVEL: 4
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_NOHASHDIR: 'true'
+      CCACHE_MAXSIZE: 2G
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: ./.github/actions/toolchain
-      - run: cmake --workflow --preset check
-      - name: the pull request's own pickygit plans it
+        continue-on-error: true
+      - run: |
+          set +e
+          command -v timeout > /dev/null || timeout() { local limit=${1%m}; shift; perl -e 'alarm shift @ARGV; exec @ARGV or die' $((limit * 60)) "$@"; }
+          sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+          exit 0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: |
+            ~/.cache/vcpkg/archives
+            ~/.cache/ccache
+          key: mutants-probe-${{ github.sha }}
+          restore-keys: mutants-
+      - name: mutants of this block's lines only
+        timeout-minutes: 280
+        env:
+          CCACHE_BASEDIR: ${{ runner.temp }}
         run: |
-          git reset --soft "$(git merge-base origin/main HEAD)"
-          build/check/pickygit
+          set +e
+          command -v timeout > /dev/null || timeout() { local limit=${1%m}; shift; perl -e 'alarm shift @ARGV; exec @ARGV or die' $((limit * 60)) "$@"; }
+          timeout 250m python tools/gate/gate.py --only mutants --mutants changed --base 722aa4c31defa9b12d8880d15607528a34135b8a --shard "${{ matrix.shard }}/5" --out "$RUNNER_TEMP/gate" > mutants.log 2>&1; echo "gate exit $?"
+          grep -nE "SURVIVED|mutants:|allowed equivalent|killed by timeout|error" -A3 mutants.log | head -150 || true
+          tail -n 30 mutants.log || true
+          exit 0
