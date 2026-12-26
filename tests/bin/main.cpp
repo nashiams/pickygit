@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "corpus.hpp"
 #include "fixture.hpp"
 #include "programs.hpp"
 
@@ -17,11 +18,11 @@ const Programs& programs(const std::vector<std::string>& given) {
   const auto at = [&given](std::size_t index) {
     return index < given.size() ? given[index] : std::string{};
   };
-  static const Programs saved{.pickygit = at(1),
-                              .assert_probe = at(2),
-                              .bug_probe = at(3),
-                              .unit = at(4),
-                              .missing_handle = at(5)};
+  static const Programs saved{.pickygit = at(2),
+                              .assert_probe = at(3),
+                              .bug_probe = at(4),
+                              .unit = at(5),
+                              .missing_handle = at(6)};
   return saved;
 }
 
@@ -65,7 +66,9 @@ std::vector<std::string> bug_probe_command(std::string_view out, std::string_vie
 
 int main(int argc, char* argv[]) {
   const std::span<char*> args(argv, static_cast<std::size_t>(argc));
-  static_cast<void>(pickygit::programs(std::vector<std::string>(args.begin(), args.end())));
+  const std::vector<std::string> given(args.begin(), args.end());
+  static_cast<void>(pickygit::corpus_folder(given));
+  static_cast<void>(pickygit::programs(given));
   doctest::Context context(argc, argv);
   return context.run();
 }

@@ -4,6 +4,7 @@
 #include <utility>
 #include <vector>
 
+#include "corpus.hpp"
 #include "fixture.hpp"
 #include "programs.hpp"
 
@@ -22,10 +23,8 @@ TEST_CASE("with no git on PATH, pickygit says so") {
   CHECK(pickygit_in(folder.path()) == Ran{2, "", "pickygit: git not found\n"});
 }
 
-TEST_CASE("a git older than 2.36 first on PATH is refused, where a script can stand in for git") {
-  if (!posix()) {
-    return;
-  }
+TEST_CASE("a git older than 2.36 first on PATH is refused, where a script can stand in for git" *
+          doctest::skip(!posix())) {
   const Folder repo = fixture("states/old_git");
   const std::string program = git_in(repo.path()).program;
   const PathVariable path({repo.path(), program.substr(0, program.find_last_of("/\\"))});
@@ -36,7 +35,7 @@ TEST_CASE("a git older than 2.36 first on PATH is refused, where a script can st
 TEST_CASE("it refuses outside a repo, in a bare one, and mid merge, rebase, pick or revert") {
   const Folder outside = temp_folder();
   CHECK(pickygit_in(outside.path()) == Ran{2, "", "pickygit: not inside a git repository\n"});
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_tip("cobra", 3);
   const Folder bare = temp_folder();
   CHECK(run_git(repo.path(), {"clone", "-q", "--bare", repo.path(), bare.path()}).status == 0);
   CHECK(pickygit_in(bare.path()) == Ran{2, "", "pickygit: the repository is bare\n"});
@@ -47,25 +46,22 @@ TEST_CASE("it refuses outside a repo, in a bare one, and mid merge, rebase, pick
       {"REVERT_HEAD", "a revert"}};
   for (const auto& [marker, what] : markers) {
     CAPTURE(marker);
-    const Folder busy = fixture("states/basic");
+    const Folder busy = real_tip("cobra", 3);
     write_file(busy.path() + "/.git/" + marker, "");
     CHECK(pickygit_in(busy.path()) == Ran{2, "", "pickygit: " + what + " is in progress\n"});
   }
 }
 
 TEST_CASE("unmerged files in the index are refused") {
-  const Folder repo = fixture("states/conflict");
+  const Folder repo = real_conflict();
   CHECK(run_git(repo.path(), {"merge", "--squash", "other"}).status != 0);
   CHECK(pickygit_in(repo.path()) == Ran{2, "", "pickygit: the index has unmerged files\n"});
 }
 
-TEST_CASE("a merge or rebase marker it can't read gives the path and the reason, on posix") {
-  if (!posix()) {
-    return;
-  }
+TEST_CASE("a merge or rebase marker it can't read gives the path and the reason") {
   for (const std::string marker : {"MERGE_HEAD", "rebase-merge"}) {
     CAPTURE(marker);
-    const Folder repo = fixture("states/basic");
+    const Folder repo = real_tip("cobra", 3);
     const std::string path = repo.path() + "/.git/" + marker;
     link_file(marker, path);
     CHECK(pickygit_in(repo.path()) ==
@@ -74,7 +70,7 @@ TEST_CASE("a merge or rebase marker it can't read gives the path and the reason,
 }
 
 TEST_CASE("a plan.json it can't write gives the path and the system's reason") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_change("cobra", 3);
   write_file(repo.path() + "/.git/pickygit/plan.json/keep", "x");
   const std::string prefix = "pickygit: cannot write .git/pickygit/plan.json: ";
   const Ran ran = pickygit_in(repo.path());
@@ -86,12 +82,12 @@ TEST_CASE("a plan.json it can't write gives the path and the system's reason") {
 }
 
 TEST_CASE("a pickygit folder or files.index it can't write gives the path and the reason") {
-  const Folder folder = fixture("states/basic");
+  const Folder folder = real_change("cobra", 3);
   const std::string pickygit = folder.path() + "/.git/pickygit";
   write_file(pickygit, "");
   CHECK(pickygit_in(folder.path()) ==
         Ran{2, "", "pickygit: cannot write .git/pickygit: " + directory_error(pickygit) + "\n"});
-  const Folder index = fixture("states/basic");
+  const Folder index = real_change("cobra", 3);
   const std::string files_index = index.path() + "/.git/pickygit/files.index";
   write_file(files_index + "/keep", "");
   CHECK(pickygit_in(index.path()) ==
@@ -101,7 +97,7 @@ TEST_CASE("a pickygit folder or files.index it can't write gives the path and th
 }
 
 TEST_CASE("extra arguments, --help or a later command print the usage and plan nothing") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_change("cobra", 3);
   const std::vector<std::vector<std::string>> calls{{"--version", "extra"}, {"--help"}, {"show"}};
   for (const std::vector<std::string>& args : calls) {
     CAPTURE(args);
@@ -110,11 +106,9 @@ TEST_CASE("extra arguments, --help or a later command print the usage and plan n
   CHECK(!path_exists(repo.path() + "/.git/pickygit"));
 }
 
-TEST_CASE("a changed path that isn't utf-8 is refused, where the file system can hold one") {
-  if (!holds_non_utf8_names()) {
-    return;
-  }
-  const Folder repo = fixture("states/basic");
+TEST_CASE("a changed path that isn't utf-8 is refused, where the file system can hold one" *
+          doctest::skip(!holds_non_utf8_names())) {
+  const Folder repo = real_change("cobra", 3);
   write_file(repo.path() + "/caf" + '\xFF' + "e.txt", "x\n");
   CHECK(pickygit_in(repo.path()) == Ran{2, "", "pickygit: path is not UTF-8: caf\\xFFe.txt\n"});
 }

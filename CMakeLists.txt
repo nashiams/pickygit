@@ -115,16 +115,17 @@ if(WIN32)
   set(missing_handle $<TARGET_FILE:pickygit_missing_handle>)
 endif()
 file(GLOB bin_sources CONFIGURE_DEPENDS tests/bin/*.cpp)
-add_executable(pickygit_bin ${bin_sources} tests/unit/fixture.cpp)
+add_executable(pickygit_bin ${bin_sources} tests/unit/fixture.cpp tests/unit/corpus.cpp)
 set_source_files_properties(tests/bin/main.cpp PROPERTIES
   COMPILE_DEFINITIONS APPROVALS_DOCTEST_EXISTING_MAIN)
 target_include_directories(pickygit_bin PRIVATE tests/unit)
 target_compile_definitions(pickygit_bin PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_bin PRIVATE pickygit_core pickygit_git reproc++ doctest::doctest
   nlohmann_json::nlohmann_json ApprovalTests::ApprovalTests)
-add_test(NAME bin COMMAND pickygit_bin $<TARGET_FILE:pickygit> $<TARGET_FILE:pickygit_assert_probe>
-  $<TARGET_FILE:pickygit_bug_probe> $<TARGET_FILE:pickygit_unit> ${missing_handle}
-  WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+add_test(NAME bin COMMAND pickygit_bin ${corpus} $<TARGET_FILE:pickygit>
+  $<TARGET_FILE:pickygit_assert_probe> $<TARGET_FILE:pickygit_bug_probe> $<TARGET_FILE:pickygit_unit>
+  ${missing_handle} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(bin PROPERTIES FIXTURES_REQUIRED corpus)
 
 foreach(fuzz_target IN ITEMS diff_parser plan_json)
   add_executable(pickygit_fuzz_${fuzz_target} fuzz/${fuzz_target}.cpp)

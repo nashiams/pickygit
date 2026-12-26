@@ -8,10 +8,8 @@
 #include "runs.hpp"
 
 namespace pickygit {
-TEST_CASE("every call that prints exits 1 with one line on stderr when stdout is full") {
-  if (!path_exists("/dev/full")) {
-    return;
-  }
+TEST_CASE("every call that prints exits 1 with one line on stderr when stdout is full" *
+          doctest::skip(!path_exists("/dev/full"))) {
   const Ran cannot_write{1, "", "pickygit: cannot write to stdout\n"};
   const std::vector<std::string> version{programs().pickygit, "--version"};
   const Ran printed = run_program(version);
