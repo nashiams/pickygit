@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -13,13 +14,13 @@
 
 namespace pickygit {
 namespace {
-using Cuts = std::vector<std::pair<std::string, std::uint32_t>>;
+using Cuts = std::vector<std::pair<std::string, std::size_t>>;
 
 Cuts cuts(const std::vector<ChangedFile>& files) {
   Cuts found;
   const std::vector<Slot> slots = slots_of(files);
   for (std::uint32_t slot = 0; slot < slots.size(); ++slot) {
-    found.emplace_back(id_of(files, slots, Piece{.slot = slot}), slots[slot].lines);
+    found.emplace_back(id_of(files, slots, Piece{.slot = slot}), slots[slot].signs.size());
   }
   return found;
 }
@@ -102,6 +103,9 @@ TEST_CASE("a file with two hunks after another file in the commit counts once") 
   const std::vector<ChangedFile> swapped{files[1], files[0]};
   CHECK(count(swapped, placed({0, 0, 0})) ==
         Counts{.total = {.files = 2, .lines = 6}, .commits = {{.files = 2, .lines = 6}}});
+  const Pieces pieces = pieces_of(placed({0, 0, 0}));
+  CHECK(files_in(slots_of(swapped), pieces.at(Spot{.held = Held::commit, .commit = 0})) ==
+        std::vector<std::uint32_t>{0, 1});
 }
 
 TEST_CASE("what is unplaced or left out counts in the total and in no commit") {

@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -12,7 +13,7 @@ namespace pickygit {
 struct Slot {
   std::uint32_t file{};
   std::optional<std::uint32_t> hunk{};
-  std::uint32_t lines{};
+  std::string signs{};
 };
 using Pieces = std::map<Spot, std::vector<Piece>>;
 std::vector<Slot> slots_of(std::span<const ChangedFile> files);
@@ -23,4 +24,19 @@ std::optional<Piece> piece_named(std::span<const Slot> slots,
                                  std::string_view id);
 Pieces pieces_of(const Plan& planned);
 std::vector<std::uint32_t> files_in(std::span<const Slot> slots, std::span<const Piece> pieces);
+struct CommitNumbers {
+  std::vector<std::uint32_t> first{};
+  std::vector<std::uint32_t> last{};
+  std::set<std::uint32_t> migrates{};
+};
+CommitNumbers commit_numbers(std::span<const ChangedFile> files, std::span<const Slot> slots,
+                             const Plan& planned, const Pieces& pieces);
+struct Holding {
+  std::uint32_t file{};
+  std::uint32_t added{};
+  std::uint32_t removed{};
+  bool creates{};
+  bool ends{};
+};
+std::vector<std::vector<Holding>> holdings(std::span<const ChangedFile> files, const Plan& planned);
 }

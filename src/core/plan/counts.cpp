@@ -6,27 +6,16 @@
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
-namespace {
-Count counted(std::span<const Slot> slots, std::span<const Piece> pieces) {
-  Count count{.files = files_in(slots, pieces).size(), .lines = {}};
-  for (const Piece& piece : pieces) {
-    count.lines += piece.lines.empty() ? slots[piece.slot].lines : piece.lines.size();
-  }
-  return count;
-}
-}
-
 Counts count(std::span<const ChangedFile> files, const Plan& planned) {
-  const std::vector<Slot> slots = slots_of(files);
   Counts counts;
   counts.total.files = files.size();
-  for (const Slot& slot : slots) {
-    counts.total.lines += slot.lines;
+  for (const Slot& slot : slots_of(files)) {
+    counts.total.lines += slot.signs.size();
   }
-  counts.commits.resize(planned.commits.size());
-  for (const auto& [spot, pieces] : pieces_of(planned)) {
-    if (spot.held == Held::commit) {
-      counts.commits[spot.commit] = counted(slots, pieces);
+  for (const std::vector<Holding>& held : holdings(files, planned)) {
+    Count& commit = counts.commits.emplace_back(Count{.files = held.size(), .lines = 0});
+    for (const Holding& holding : held) {
+      commit.lines += holding.added + holding.removed;
     }
   }
   for (const ChangedFile& file : files) {

@@ -18,10 +18,14 @@ namespace pickygit {
 using plan_detail::indexes;
 
 namespace {
-std::uint32_t changed_lines(const Hunk& hunk) {
-  return static_cast<std::uint32_t>(std::ranges::count_if(hunk.lines, [](const std::string& line) {
-    return line.starts_with('+') || line.starts_with('-');
-  }));
+std::string signs_of(const Hunk& hunk) {
+  std::string signs;
+  for (const std::string& line : hunk.lines) {
+    if (line.starts_with('+') || line.starts_with('-')) {
+      signs += line.front();
+    }
+  }
+  return signs;
 }
 
 std::vector<std::pair<std::uint32_t, std::uint32_t>> runs_of(std::span<const std::uint32_t> lines) {
@@ -33,6 +37,16 @@ std::vector<std::pair<std::uint32_t, std::uint32_t>> runs_of(std::span<const std
     runs.back().second = line;
   }
   return runs;
+}
+
+void tally(Holding& holding, const std::string& signs, const Piece& piece) {
+  const auto count = [&holding](char sign) { ++(sign == '-' ? holding.removed : holding.added); };
+  if (piece.lines.empty()) {
+    std::ranges::for_each(signs, count);
+  }
+  for (const std::uint32_t line : piece.lines) {
+    count(signs[line]);
+  }
 }
 }
 
@@ -47,11 +61,11 @@ std::vector<Slot> slots_of(std::span<const ChangedFile> files) {
                hunks.empty()) {
       Slot& whole = slots.emplace_back(Slot{.file = at});
       for (const Hunk& hunk : hunks) {
-        whole.lines += changed_lines(hunk);
+        whole.signs += signs_of(hunk);
       }
     } else {
       for (const std::uint32_t hunk : indexes(hunks.size())) {
-        slots.push_back(Slot{.file = at, .hunk = hunk, .lines = changed_lines(hunks[hunk])});
+        slots.push_back(Slot{.file = at, .hunk = hunk, .signs = signs_of(hunks[hunk])});
       }
     }
   }
@@ -95,7 +109,7 @@ std::optional<Piece> piece_named(std::span<const Slot> slots,
     const std::optional<std::uint32_t> first = diff_detail::to_number(range.substr(0, dash));
     const std::optional<std::uint32_t> last =
         dash == range.npos ? first : diff_detail::to_number(range.substr(dash + 1));
-    if (!slot.hunk || first < next || last < first || last > slot.lines) {
+    if (!slot.hunk || first < next || last < first || last > slot.signs.size()) {
       return std::nullopt;
     }
     for (const std::uint32_t line : std::views::iota(*first - 1, *last)) {
@@ -134,5 +148,49 @@ std::vector<std::uint32_t> files_in(std::span<const Slot> slots, std::span<const
     }
   }
   return files;
+}
+
+CommitNumbers commit_numbers(std::span<const ChangedFile> files, std::span<const Slot> slots,
+                             const Plan& planned, const Pieces& pieces) {
+  CommitNumbers numbers{.first = std::vector<std::uint32_t>(files.size()),
+                        .last = std::vector<std::uint32_t>(files.size()),
+                        .migrates = {}};
+  for (const std::uint32_t at : indexes(planned.commits.size())) {
+    const std::uint32_t number = at + 1;
+    for (const std::uint32_t file :
+         files_in(slots, pieces.at(Spot{.held = Held::commit, .commit = at}))) {
+      if (numbers.last[file] == 0) {
+        numbers.first[file] = number;
+      }
+      numbers.last[file] = number;
+      if (plan_detail::place_of(files[file]) == plan_detail::Place::last &&
+          !plan_detail::deleted(files[file].diff)) {
+        numbers.migrates.insert(number);
+      }
+    }
+  }
+  return numbers;
+}
+
+std::vector<std::vector<Holding>> holdings(std::span<const ChangedFile> files,
+                                           const Plan& planned) {
+  const std::vector<Slot> slots = slots_of(files);
+  const Pieces pieces = pieces_of(planned);
+  const CommitNumbers numbers = commit_numbers(files, slots, planned, pieces);
+  std::vector<std::vector<Holding>> held(planned.commits.size());
+  for (const std::uint32_t at : indexes(planned.commits.size())) {
+    for (const Piece& piece : pieces.at(Spot{.held = Held::commit, .commit = at})) {
+      const std::uint32_t file = slots[piece.slot].file;
+      if (held[at].empty() || held[at].back().file != file) {
+        held[at].push_back(Holding{.file = file,
+                                   .added = 0,
+                                   .removed = 0,
+                                   .creates = numbers.first[file] == at + 1,
+                                   .ends = numbers.last[file] == at + 1});
+      }
+      tally(held[at].back(), slots[piece.slot].signs, piece);
+    }
+  }
+  return held;
 }
 }

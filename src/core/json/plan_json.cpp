@@ -29,7 +29,7 @@ Reading reading_of(std::span<const ChangedFile> files) {
   for (const std::uint32_t slot : plan_detail::indexes(reading.slots.size())) {
     reading.slot_of.emplace(id_of(files, reading.slots, Piece{.slot = slot}), slot);
     std::vector<std::optional<Spot>> lines{std::nullopt};
-    lines.resize(std::max<std::size_t>(lines.size(), reading.slots[slot].lines));
+    lines.resize(std::max<std::size_t>(lines.size(), reading.slots[slot].signs.size()));
     reading.places.push_back(std::move(lines));
   }
   return reading;

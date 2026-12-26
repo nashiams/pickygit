@@ -108,7 +108,7 @@ TEST_CASE("a file moved out of git lfs is one piece with all its changed lines")
   const std::vector<Slot> slots = slots_of(planned.files);
   REQUIRE(slots.size() == 1);
   CHECK(id_of(planned.files, slots, Piece{.slot = 0}) == "logo.svg:0");
-  CHECK(slots[0].lines == 7);
+  CHECK(slots[0].signs == "---++++");
 }
 
 TEST_CASE("a file renamed between text and binary is a binary asset, either way") {

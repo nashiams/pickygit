@@ -15,7 +15,6 @@
 #include "core/plan/plan.hpp"
 
 namespace pickygit::plan_detail {
-namespace {
 std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile> files) {
   std::map<std::string, std::uint32_t> asset_folders;
   for (const std::uint32_t at : indexes(files.size())) {
@@ -33,6 +32,7 @@ std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile>
   return assets;
 }
 
+namespace {
 void join_asset_folders(std::span<const ChangedFile> files, std::span<std::uint32_t> group) {
   std::uint32_t at = 0;
   for (const std::optional<std::uint32_t>& asset : assets_of(files)) {
@@ -133,14 +133,10 @@ std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
 namespace pickygit {
 std::vector<bool> mechanical(std::span<const ChangedFile> files, const Plan& planned) {
   const std::vector<std::optional<std::uint32_t>> assets = plan_detail::assets_of(files);
-  const std::vector<Slot> slots = slots_of(files);
-  std::vector<bool> commits(planned.commits.size(), true);
-  for (const auto& [spot, pieces] : pieces_of(planned)) {
-    for (const std::uint32_t file : files_in(slots, pieces)) {
-      if (spot.held == Held::commit && !assets[file]) {
-        commits[spot.commit] = false;
-      }
-    }
+  std::vector<bool> commits;
+  for (const std::vector<Holding>& held : holdings(files, planned)) {
+    commits.push_back(std::ranges::all_of(
+        held, [&assets](const Holding& holding) { return assets[holding.file].has_value(); }));
   }
   return commits;
 }
