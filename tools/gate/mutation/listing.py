@@ -1,8 +1,9 @@
 import re
 from pathlib import Path
+from typing import NamedTuple
 
-from text import cpp_lex, kind_of, masked
-from tree import git, tracked_files
+from text import STRING, blank, cpp_lex, kind_of, masked
+from tree import git, read, tracked_files
 
 CPP_OPS = [(r"==", "!="), (r"!=", "=="), (r"<=", "<"), (r">=", ">"), (r" < ", " <= "), (r" > ", " >= "),
            (r"&&", "||"), (r"\|\|", "&&"), (r"\btrue\b", "false"), (r"\bfalse\b", "true"),
@@ -16,6 +17,12 @@ CMAKE_OPS = [(r"\bGREATER\b", "GREATER_EQUAL"), (r"\bGREATER_EQUAL\b", "GREATER"
 CMAKE_BLOCKS = (r"^(if|elseif|else|endif|foreach|endforeach|while|endwhile|function|endfunction|macro|"
                 r"endmacro|block|endblock|cmake_minimum_required|cmake_policy|include_guard)\b")
 LINT = "tools/lint.cmake"
+
+
+class Mutant(NamedTuple):
+    rel: str
+    no: int
+    new: str | None
 
 
 def operand_drops(code):
@@ -63,7 +70,8 @@ def cpp_line(rel, no, line, code, enums):
             found.append((rel, no, line[:m.start(1)] + "0" + line[m.end(1):]))
     cond = re.match(r"^(\s*(?:\} else )?if \()(.*)(\) \{)$", code)
     if cond and code.count("(") == code.count(")"):
-        found.append((rel, no, line[:cond.end(1)] + "!(" + line[cond.end(1):cond.start(3)] + ")" + line[cond.start(3):]))
+        negated = "!(" + line[cond.end(1):cond.start(3)] + ")"
+        found.append((rel, no, line[:cond.end(1)] + negated + line[cond.start(3):]))
     for token in re.finditer(r"[A-Za-z_]\w*|\.?\d(?:[eEpP][+-]|'\w|[\w.])*", code):
         m = re.fullmatch(r"(0[xX]([0-9A-Fa-f]+)|\d+)[uUlLzZ]*", token.group(0))
         if not m:
@@ -78,11 +86,12 @@ def cpp_line(rel, no, line, code, enums):
     for start, op, end, stop in operand_drops(code):
         found.append((rel, no, line[:start] + line[end:stop].lstrip() + line[stop:]))
         found.append((rel, no, line[:op].rstrip() + line[stop:]))
-    for m in re.finditer(r'"(?:[^"\\]|\\.)*"', line):
-        if code[m.start()] == '"' and not line[:m.start()].rstrip().endswith(("R", "extern")):
+    for m in re.finditer(r'"[^"]*"', code):
+        if not line[:m.start()].rstrip().endswith(("R", "extern")):
+            literal = line[m.start():m.end()]
             found.append((rel, no, line[:m.start() + 1] + "x" + line[m.start() + 1:]))
-            if " " not in m.group(0):
-                for piece in re.finditer(r"\\.|.", m.group(0)[1:-1]):
+            if " " not in literal:
+                for piece in re.finditer(r"\\.|.", literal[1:-1]):
                     at = m.start() + 1 + piece.start()
                     found.append((rel, no, line[:at] + line[at + len(piece.group(0)):]))
     for m in re.finditer(r"(?=\b(\w+)::(\w+)\b)", code):
@@ -106,7 +115,7 @@ def cpp_line(rel, no, line, code, enums):
 def cmake_line(rel, no, line):
     found = []
     s = line.strip()
-    unq = re.sub(r'"(?:[^"\\]|\\.)*"', lambda m: " " * len(m.group(0)), line)
+    unq = STRING.sub(blank, line)
     for pat, rep in CMAKE_OPS:
         for m in re.finditer(pat, unq):
             found.append((rel, no, line[:m.start()] + rep + line[m.end():]))
@@ -115,7 +124,7 @@ def cmake_line(rel, no, line):
         found.append((rel, no, line[:m.start()] + str(n + 1) + line[m.end():]))
         if n > 0:
             found.append((rel, no, line[:m.start()] + str(n - 1) + line[m.end():]))
-    for m in re.finditer(r'"(?:[^"\\]|\\.)*"', line):
+    for m in STRING.finditer(line):
         found.append((rel, no, line[:m.start() + 1] + "x" + line[m.start() + 1:]))
         for t in re.finditer(r"\\\\.|\\.|[\^$?*+]", m.group(0)[1:-1]):
             at = m.start() + 1 + t.start()
@@ -134,12 +143,12 @@ def every_mutant(root, tracked, windows):
     files += [r for r in [LINT] if (root / r).is_file() and not windows]
     enums = {}
     for rel in sources:
-        text = (root / rel).read_text(encoding="utf-8", errors="replace")
+        text = read(root / rel)
         for m in re.finditer(r"enum\s+class\s+(\w+)(?:\s*:\s*[\w:]+)?\s*\{([^}]*)\}", masked(text, cpp_lex(text)[0])):
             enums[m.group(1)] = [x.split("=")[0].strip() for x in m.group(2).split(",") if x.strip()]
     found = []
     for rel in files:
-        text = (root / rel).read_text(encoding="utf-8", errors="replace")
+        text = read(root / rel)
         lines = text.split("\n")
         if kind_of(Path(rel)) == "cpp":
             for no, (line, code) in enumerate(zip(lines, masked(text, cpp_lex(text)[0]).split("\n"))):
@@ -149,14 +158,12 @@ def every_mutant(root, tracked, windows):
             for no, line in enumerate(lines):
                 if line.strip() and not line.strip().startswith("#"):
                     found += cmake_line(rel, no, line)
-    return list(dict.fromkeys(found))
+    return [Mutant(*m) for m in dict.fromkeys(found)]
 
 
 def changed_lines(repo, base):
-    rc, out, _ = git(repo, "diff", "-U0", "--no-renames", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
-                     base, "HEAD", "--", "src", LINT)
-    if rc != 0:
-        raise RuntimeError(f"git diff against {base} failed")
+    out = git(repo, "diff", "-U0", "--no-renames", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
+              base, "HEAD", "--", "src", LINT)
     changed, rel, header = {}, None, False
     for line in out.split("\n"):
         if line.startswith("diff --git "):

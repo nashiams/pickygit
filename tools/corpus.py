@@ -41,9 +41,9 @@ def fetch_one(cache, name, url, commit):
     part = cache / f"{name}.{os.getpid()}.part"
     removed(part)
     git(cache, "init", "-q", "--bare", part.name)
-    fetched = [subprocess.run(["git", "-C", str(part), "fetch", "-q", "--no-tags", url, commit]).returncode == 0
-               for _ in range(TRIES)]
-    if not any(fetched) or git(part, "rev-parse", "FETCH_HEAD").strip() != commit:
+    fetch = ["git", "-C", str(part), "fetch", "-q", "--no-tags", url, commit]
+    fetched = any(subprocess.run(fetch).returncode == 0 for _ in range(TRIES))
+    if not fetched or git(part, "rev-parse", "FETCH_HEAD").strip() != commit:
         sys.exit(f"corpus: {url} did not give {commit}")
     git(part, "update-ref", "refs/heads/pinned", commit)
     removed(repo)

@@ -19,8 +19,6 @@ DEPS = {"nlohmann-json": "nlohmann_json", "cli11": "CLI11", "tree-sitter": "unof
         "tree-sitter-go": "unofficial-tree-sitter-go", "tree-sitter-python": "unofficial-tree-sitter-python",
         "tree-sitter-rust": "unofficial-tree-sitter-rust", "tree-sitter-typescript": "unofficial-tree-sitter-typescript",
         "doctest": "doctest"}
-BUDGETS = [("src/core", 3800), ("src/tui", 2000), ("src/git", 750), ("src/app", 600), ("src/lang", 750), ("src/cli", 300),
-           ("src/check", 250), ("nvim", 150)]
 OPTIONS = ("{'readability-function-size.LineThreshold': '61', 'cppcoreguidelines-macro-usage.AllowedRegexp': '^PICKYGIT_ASSERT$', "
            "'bugprone-unused-return-value.CheckedReturnTypes': '::std::expected'}")
 GUARDS = [".clang-tidy", ".clang-format", "cmake/", "CMakePresets.json", "vcpkg.json", "tools/lint.cmake", "tools/gate/", ".github/",
@@ -29,11 +27,6 @@ GUARDS = [".clang-tidy", ".clang-format", "cmake/", "CMakePresets.json", "vcpkg.
 
 def lines(form, count):
     return "".join(form.format(i) + "\n" for i in range(count))
-
-
-def filler(folder, total):
-    ext, form = (".lua", "local v{} = 1") if folder == "nvim" else (".cpp", "int f{}();")
-    return {f"{folder}/d{start // 800}/f{start // 400}{ext}": lines(form, min(400, total - start)) for start in range(0, total, 400)}
 
 
 TIDY = ("Checks: >\n" + ",\n".join("  " + c for c in CHECKS) + "\nWarningsAsErrors: '*'\nCheckOptions:\n"
@@ -81,10 +74,10 @@ CLEAN = {
                          'string(REPLACE "*" "[*]" p "${p}")\nstring(REPLACE "?" "[?]" p "${p}")\n'),
     "tools/m.txt": lines("m{}", 401), "tools/x.sh": "#!/bin/sh\necho \"#1\" '#2' a#b $#\n", "tools/x.py": "x = 1\n",
 }
-for folder, total in BUDGETS:
-    CLEAN.update(filler(folder, total))
 ROOT_LINES = sum(text.count("\n") for rel, text in CLEAN.items() if "/" not in rel)
 LOOSE = "loosens a warning or tidy"
+OUTSIDE = "C++ outside src/, tests/ and fuzz/, where no lint looks"
+POINTER = "pointer type, which rule 9 allows only in main's argv and the fuzz entry point"
 FLOORED = f"a cmake -P script must start with {FLOOR}, or older CMake runs it with OLD policies"
 PRESET_TIDY = "CMakePresets.json: check preset must set CMAKE_CXX_CLANG_TIDY with --config-file= the root .clang-tidy"
 NO_TESTS = "CMakePresets.json: test preset check lacks noTestsAction error"
@@ -99,9 +92,9 @@ ORDER = "release.yml: no step 'only system libraries' before 'package'"
 GLOB = "tools/lint.cmake does not escape * and ? in its glob pattern"
 FLOWS = ".github/workflows/ci.yml .github/workflows/nightly.yaml .github/workflows/release.yml"
 DEPTH = "CODEOWNERS: {} must match at any depth (no leading /)"
-FILE, FOLDER, BUDGET, TESTS, TIDY_, PRESET, VERSION, PIN, LAND, FLOW, OWNER, INDEX, CRLF = range(13)
+FILE, FOLDER, TESTS, TIDY_, PRESET, VERSION, PIN, LAND, FLOW, OWNER, INDEX, CRLF = range(12)
 ROWS = [
-    *[(FILE, [(f"fuzz/k{ext}", None, "int k();  // c\n")], [f"fuzz/k{ext}:1: comment"]) for ext in
+    *[(FILE, [(f"docs/k{ext}", None, "int k();\n")], [f"docs/k{ext}: {OUTSIDE}"]) for ext in
       (".cc", ".cxx", ".h", ".hpp", ".ipp", ".cpp", ".cpp.in")],
     (FILE, [("docs/CMakeLists.txt", None, "set(x 1) # c\n")], ["docs/CMakeLists.txt:1: comment"]),
     (FILE, [("cmake/k.cmake.in", None, "# c\n")], ["cmake/k.cmake.in:1: comment"]),
@@ -123,21 +116,23 @@ ROWS = [
      ["cmake/i.cmake: an include folder points into tests/fixtures"]),
     *[(FILE, [(f"{top}/f.cmake", None, "cmake_minimum_required(VERSION 3.28)\n")], [f"{top}/f.cmake: {FLOORED}"]) for top in ("tools", "tests")],
     (FILE, [("docs/VCPKG_Installed/x.txt", None, "x\n")], ["docs/VCPKG_Installed/x.txt: vcpkg_installed in a path hides the file from clang-tidy"]),
-    *[(FILE, [(f"{top}/l.cpp", None, lines("int l{}();", 401))], [f"{top}/l.cpp: 401 lines > 400"]) for top in ("src", "tests", "fuzz")],
+    *[(FILE, [(f"{top}/l.cpp", None, lines("int l{}();", 401))], [f"{top}/l.cpp: 401 lines > 400"]) for top in ("src", "fuzz")],
+    (FILE, [("tests/l.cpp", None, lines("int l{}();", 400) + "int last();")], ["tests/l.cpp: 401 lines > 400"]),
+    (FILE, [("fuzz/k", None, "int* k;\n")], [f"fuzz/k:1: {POINTER}: int* k;"]),
+    (FILE, [("docs/latin.txt", None, b"a\xff\n")], ["docs/latin.txt: not UTF-8: invalid start byte at byte 1"]),
     (FILE, [("docs/n.txt", None, "NOLIN" "T\n")], ["docs/n.txt: NOLIN" "T"]),
-    (FILE, [("src/b.cpp", "int f();\n", "int f();\n// c\n")], ["src/b.cpp:2: comment"]),
-    (FILE, [("src/notes", "int g();\n", "int g();  // note\n")], ["src/notes:1: comment"]),
+    (FILE, [("src/notes", "int g();\n", "int* \u4e2d;\n")], [f"src/notes:1: {POINTER}: int* \u4e2d;"]),
     (FILE, [(".clang-format", "false\n", "false\n# c\n")], [".clang-format:3: comment"]),
     (FILE, [(".clang-tidy", "expected'\n", "expected'\n# c\n")], [f".clang-tidy:{TIDY.count(chr(10)) + 1}: comment"]),
     (FILE, [(".gitignore", "build/\n", "build/\n# c\n")], [".gitignore:2: comment"]),
     (FILE, [(".gitattributes", "binary\n", "binary\n  # c\n")], [".gitattributes:2: comment"]),
     (FILE, [(".github/CODEOWNERS", "approved.* @o\n", "approved.* @o\n# c\n")], [".github/CODEOWNERS:11: comment"]),
     (FOLDER, [("docs/big/c.txt", "x", "x\ny")], ["docs/big: its files hold 1001 lines, limit 1000 per folder"]),
+    (FOLDER, [(f"src/wide/{n}.cpp", None, lines("int w{}();", 400)) for n in "abc"], []),
+    (FOLDER, [("src/check/plus.cpp", None, lines("int c{}();", 251))], []),
     (FOLDER, [("notes.txt", None, lines("n{}", 1000)), (".clang-format-ignore", None, "src/**\n")],
      [(FILE, ".clang-format-ignore: .clang-format-ignore would switch off the format rule"),
       f".: its files hold {ROOT_LINES + 1001} lines, limit 1000 per folder"], True),
-    *[(BUDGET, [(f"{folder}/plus.{'lua' if folder == 'nvim' else 'cpp'}", None, "x\n")], [f"{folder}: {limit + 1} lines > budget {limit}"])
-      for folder, limit in BUDGETS],
     (TESTS, [("tests/unit/p_test.cpp", None, 'TEST_CASE("names") {\n  CHECK(read("README.md") == "plan.txt");\n}\n')],
      ['tests/unit/p_test.cpp: test names a prose or source file: "README.md"',
       'tests/unit/p_test.cpp: test names a prose or source file: "plan.txt"']),
@@ -253,7 +248,7 @@ def plant(files, current):
     for rel, text in files.items():
         if text is not LINK and current.get(rel) != text:
             (REPO / rel).parent.mkdir(parents=True, exist_ok=True)
-            (REPO / rel).write_text(text, encoding="utf-8", newline="")
+            (REPO / rel).write_bytes(text if isinstance(text, bytes) else text.encode())
     git(REPO, "add", "-A")
     for rel in (rel for rel, text in files.items() if text is LINK):
         blob = subprocess.run(["git", "-C", str(REPO), "hash-object", "-w", "--stdin"], input="proofs.txt", capture_output=True,
@@ -272,7 +267,7 @@ for at, row in enumerate(ROWS):
         trees.append(home)
     home[1].update(rels)
     home[2].append((at, row))
-PATHED = dict(os.environ, PATH=actionlint(SCRATCH))
+PATHED = dict(os.environ, PATH=actionlint(SCRATCH), PYTHONIOENCODING="cp1252")
 errors, current = Errors(), {}
 for rows in [[]] + [t[2] for t in trees]:
     current = plant(planted(rows), current)

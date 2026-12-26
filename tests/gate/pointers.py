@@ -18,7 +18,14 @@ KEEP = ["int main(int argc, char* argv[]) {",
         'extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {',
         "  int area = width * height;",
         "  std::span<char*> args(argv, count);",
-        "  Plan& operator*() const;"]
+        "  Plan& operator*() const;",
+        "  flags &= mask;",
+        "  auto&& front = items.front();",
+        "  auto size = [&] { return items.size(); };",
+        "  bool both = left && right;",
+        "  const auto [written, error] = process.write(rest.data(), rest.size());",
+        "  for (auto& item : items) {",
+        "  for (std::size_t i = 0; i < items.size(); ++i) {"]
 FUNCTIONS = ["getenv", "strchr", "strrchr", "strstr", "strpbrk", "memchr", "fopen", "tmpfile", "setlocale", "strerror",
              "localtime", "gmtime", "asctime", "ctime"]
 CALLS = ["source.c_str()", "buffer.data()", "tree_sitter_python()", "tree_sitter_typescript()"] + [
@@ -28,7 +35,23 @@ HIDDEN_FORMS = [(f"  auto at{start}{call}{end};", f"  std::string at{start}{call
     ("  std::add_pointer_t<int> at = nullptr;", "  std::add_const_t<int> at = 0;"),
     ("  using At = std::add_pointer<int>::type;", "  using At = std::add_const<int>::type;"),
     ("  decltype(source.c_str()) at = source.c_str();", "  decltype(source.size()) at = source.size();"),
-    ("  decltype(buffer.data()) at{};", "  decltype(buffer.size()) at{};")]
+    ("  decltype(buffer.data()) at{};", "  decltype(buffer.size()) at{};"),
+    ("  auto at = &value;", "  auto at = value;"),
+    ("  auto at{&value};", "  auto at{value};"),
+    ("  auto at(&value);", "  auto at(value);"),
+    ("  at = &other;", "  at = other;"),
+    ("  auto at = std::addressof(value);", "  auto at = std::ref(value);"),
+    ("  auto at = std::to_address(it);", "  auto at = std::next(it);"),
+    ("  auto at = std::data(buffer);", "  auto at = std::size(buffer);"),
+    ("  using At = decltype(&value);", "  using At = decltype(value);"),
+    ("  auto [at, size] = std::pair(source.data(), 1);", "  auto [at, size] = std::pair(source.size(), 1);"),
+    ("  auto [at, size] = {source.data(), 1};", "  auto [at, size] = {source.size(), 1};"),
+    ("  auto at =\n      source.data();", "  auto at =\n      source.size();")]
+LOOPS = [("  while (!false) {", "  while (!done) {"), ("  while (!0) {", "  while (!n) {"),
+         ("  for (;true;) {", "  for (; i < n;) {"), ("  for (int i = 0;; ++i) {", "  for (int i = 0; i < n; ++i) {"),
+         ("  for (;\n       ;) {", "  for (;\n       i < n;) {")]
+CALL_FORMS = [("  auto at = ::new Plan;", "  auto at = Plan{};", "raw new"),
+              ("  (malloc)(4);", "  (make)(4);", "malloc/free")]
 LEXED = [('  auto s = "a\\"b"; int* p = make();', 'auto s = "    "; int* p = make();'),
          ("  int n = 1'000; int* p = make();", "int n = 1'000; int* p = make();"),
          ("  char q = '\"'; int* p = make();", "char q = ' '; int* p = make();"),
@@ -81,35 +104,15 @@ def pointer_forms(rng):
 
 
 def rule_forms(rng, rel):
-    name, src, here = rng.choice(NAMES), rel.startswith("src/"), rel.rsplit("/", 1)[0]
+    name, src = rng.choice(NAMES), rel.startswith("src/")
     return [
-        (f"  throw {name};", f"  return {name};", [], [f"throw: throw {name};"] if src else []),
-        ("  } catch (...) {", "  } catch (const Error& e) {", [], ["catch (...): } catch (...) {"] if src else []),
-        (f"  int {name} = 1;  // note", f"  int {name} = 1;", ["comment"], []),
-        (f"  int {name} = 1;  /* note */", f"  int {name} = 1;", ["comment"], []),
-        (f"  int {name} = 1; \\", f"  int {name} = 1;", [], ["line splice"]),
-        ('  _Pragma("once")', "  pragma_free();", [], ["_Pragma or __pragma"]),
-        ("  __pragma(warning)", "  pragma_free();", [], ["_Pragma or __pragma"]),
-        ("#if 1", "#pragma once", [], ["preprocessor directive #if 1"]),
-        ("%:if 1", "%:include <vector>", [], ["preprocessor directive #if 1"]),
-        ("#define LIMIT 3", "#include <vector>", [], ["preprocessor directive #define LIMIT"]),
-        ("#define PICKYGIT_ASSERT(c) check(c)", "#include <vector>", [],
-         [] if rel.endswith("base.hpp") else ["preprocessor directive #define PICKYGIT_ASSERT(c)"]),
-        ("#define CAT(a, b) a##b", "#include <cat>", [], ["preprocessor directive #define CAT(a,", "token pasting or __VA_ARGS__"]),
-        ("#define VA(...) __VA_ARGS__", "#include <va>", [], ["preprocessor directive #define VA(...)", "token pasting or __VA_ARGS__"]),
-        ('#include "../x.hpp"', '#include "x.hpp"', [], ["#include reaches outside the scanned folders: ../x.hpp"]),
-        ('#include "..\\x.hpp"', '#include "x\\y.hpp"', [], ["#include reaches outside the scanned folders: ../x.hpp"]),
-        ('#include "/x.hpp"', '#include "x/y.hpp"', [], ["#include reaches outside the scanned folders: /x.hpp"]),
-        ('#include "C:/x.hpp"', '#include "c/x.hpp"', [], ["#include reaches outside the scanned folders: C:/x.hpp"]),
-        ('#include "fixtures/x.hpp"', '#include "fixture/x.hpp"', [],
-         ["#include reaches outside the scanned folders: fixtures/x.hpp"] if here == "tests" else []),
-        ('#include "x.cmake"', '#include "x.ipp"', [], ["#include names a file that is not C++: x.cmake"]),
-        ("#include <x.json>", "#include <x.hpp>", [], ["#include names a file that is not C++: x.json"]),
+        (f"  throw {name};", f"  return {name};", [f"throw: throw {name};"] if src else []),
+        ("  } catch (...) {", "  } catch (const Error& e) {", ["catch (...): } catch (...) {"] if src else []),
     ]
 
 
 def forms(rng, rel):
-    found = [(wrong, right, [], [f"{what}: {shown(wrong)}" for what in whats]) for wrong, right, whats in pointer_forms(rng)]
+    found = [(wrong, right, [f"{what}: {shown(wrong)}" for what in whats]) for wrong, right, whats in pointer_forms(rng)]
     return found + rule_forms(rng, rel)
 
 
@@ -120,28 +123,30 @@ def shown(line):
 def case(seed):
     rng = random.Random(seed)
     rel = rng.choice(RELS)
-    bad, good, first, rest = [], [], [], []
+    bad, good, want = [], [], []
     for _ in range(rng.randint(1, 12)):
         if rng.random() < 0.3:
             line = rng.choice(KEEP)
             bad.append(line)
             good.append(line)
             continue
-        wrong, right, comments, findings = rng.choice(forms(rng, rel))
+        wrong, right, findings = rng.choice(forms(rng, rel))
         bad.append(wrong)
         good.append(right)
-        first += [f"{rel}:{len(bad)}: {what}" for what in comments]
-        rest += [f"{rel}:{len(bad)}: {what}" for what in findings]
-    if not first + rest:
-        wrong, right, _, findings = forms(rng, rel)[0]
+        want += [f"{rel}:{len(bad)}: {what}" for what in findings]
+    if not want:
+        wrong, right, findings = forms(rng, rel)[0]
         bad.append(wrong)
         good.append(right)
-        rest += [f"{rel}:{len(bad)}: {what}" for what in findings]
-    return rel, "\n".join(bad) + "\n", "\n".join(good) + "\n", first + rest
+        want += [f"{rel}:{len(bad)}: {what}" for what in findings]
+    return rel, "\n".join(bad) + "\n", "\n".join(good) + "\n", want
 
 
 def fixed():
-    found = [("src/core/plan/plan.cpp", bad, [f"{HIDDEN}: {bad.strip()}"], good) for bad, good in HIDDEN_FORMS]
+    plan = "src/core/plan/plan.cpp"
+    found = [(plan, bad, [f"{HIDDEN}: {bad.split(chr(10))[0].strip()}"], good) for bad, good in HIDDEN_FORMS]
+    found += [(plan, bad, [f"loop without a bound: {bad.split(chr(10))[0].strip()}"], good) for bad, good in LOOPS]
+    found += [(plan, bad, [f"{what}: {bad.strip()}"], good) for bad, good, what in CALL_FORMS]
     found += [("src/core/plan/plan.cpp", bad, [f"{POINTER}: {masked}"], bad.replace("int*", "int&")) for bad, masked in LEXED]
     found += [(rel, line, [f"{POINTER}: {line.strip()}"], None) for line in WIDE
               for rel in ("src/core/plan/plan.cpp", "src/streams_windows.cpp", "tests/unit/git/repo_test.cpp", "tests/bin/windows.cpp")]

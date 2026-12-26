@@ -4,7 +4,8 @@ from pathlib import Path
 
 from fixture import Errors, actionlint, commit, fresh
 
-sys.path.insert(0, sys.argv[1])
+sys.path[:0] = [sys.argv[1], str(Path(sys.argv[1]).parent)]
+import corpus
 from scans.config import workflows
 from scans.scan import scan_file, scan_index
 from text import kind_of
@@ -37,6 +38,7 @@ def tracked():
 
 
 errors = Errors()
+os.environ["GIT_CEILING_DIRECTORIES"] = str(SCRATCH.resolve())
 for rel in ("tools/gate/x.py", "tests/gate/x.py"):
     for text, want in (("\n".join(PYTHON) + "\n", [f"{rel}:{w}" for w in PYTHON_WANT]),
                        ("x = 1\nz = '# in a string'\ndef f():\n    return 'a' 'b'\n", [])):
@@ -71,6 +73,20 @@ if ODD:
 commit(REPO, {"proofs.txt": "p\tsrc/core/plain.cpp\treturn a + b;\treturn a - b;\n"})
 if scan_index(REPO) != [PROOFS]:
     errors.append(f"a tracked proofs.txt gives {scan_index(REPO)}, want {[PROOFS]}")
+for check in (scan_index, lambda repo: tracked_files(repo, repo)):
+    try:
+        errors.append(f"a git call that fails reads as {check(SCRATCH / 'flows')}, want an error")
+    except RuntimeError as e:
+        if not str(e).startswith("git ls-"):
+            errors.append(f"a git call that fails gives {e}")
+origin = commit(REPO, {"b.txt": "b\n"})
+(SCRATCH / "cache").mkdir()
+os.environ["GIT_TRACE"] = str((SCRATCH / "trace").resolve())
+corpus.fetch_one(SCRATCH / "cache", "one", str(REPO.resolve()), origin)
+del os.environ["GIT_TRACE"]
+fetches = sum("built-in: git fetch " in line for line in (SCRATCH / "trace").read_text(encoding="utf-8").split("\n"))
+if fetches != 1:
+    errors.append(f"a corpus fetch that succeeds at once ran git fetch {fetches} times")
 commit(REPO, {".gitattributes": "src/core/plain.cpp export-ignore\n"})
 if tracked() != MISSING:
     errors.append(f"an export-ignore file gives {tracked()}, want {MISSING}")

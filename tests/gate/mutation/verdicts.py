@@ -7,6 +7,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fixture import Errors, commit, fresh
 
+sys.path.insert(0, sys.argv[1])
+from mutation.runner import verdict
+
 GATE = Path(sys.argv[1]) / "gate.py"
 SCRATCH = Path(sys.argv[2])
 REPO = fresh(SCRATCH)
@@ -25,8 +28,9 @@ def result(line, outcome="killed by tests", row=False, new=NEW):
     return {"file": "src/a.cpp", "line": line, "old": OLD, "new": new, "outcome": outcome, "row": row, "limit": 60, "clean": 1.0}
 
 
-def part(index, count, *results, windows=False):
-    return {"shard": [index, count], "windows": windows, "what": f"{'windows' if windows else 'linux'} {index}/{count}",
+def part(index, count, *results, windows=False, full=False):
+    return {"shard": [index, count], "windows": windows, "full": full,
+            "what": f"{'windows' if windows else 'linux'} {index}/{count}",
             "results": list(results) or [result(index)]}
 
 
@@ -60,6 +64,20 @@ JOINS = [
      [EQUIVALENT, EQUIVALENT], 0, [], f"2 SURVIVED, 1 {KILLED}",
      ["allowed equivalent: src/a.cpp:3: return 1; -> return 0;", "allowed equivalent: src/a.cpp:9: return 1; -> return 0;"]),
 ]
+UNUSED = f"src/a.cpp\t{OLD.strip()}\t(line deleted)\t@dead"
+NAMED = "@dead\tequivalent: nothing reads it"
+STALE = "stale allow row, it excuses no surviving mutant: src/a.cpp | return 1; -> (line deleted)"
+FULL = [part(1, 1, result(3, "SURVIVED"), full=True), part(1, 1, windows=True, full=True)]
+EXCUSED = "allowed equivalent: src/a.cpp:3: return 1; -> return 0;"
+JOINS += [
+    ("a full run with a row that excuses nothing", FULL, [EQUIVALENT, NAMED, UNUSED], 1, [], f"1 SURVIVED, 1 {KILLED}",
+     [EXCUSED, STALE]),
+    ("a changed-lines run with the same row", [part(1, 1, result(3, "SURVIVED")), WIN], [EQUIVALENT, NAMED, UNUSED], 0, [],
+     f"1 SURVIVED, 1 {KILLED}", [EXCUSED]),
+    ("a full run whose rows all excuse one", [part(1, 1, result(3, "SURVIVED", new=None), full=True),
+                                              part(1, 1, windows=True, full=True)], [NAMED, UNUSED], 0, [],
+     f"1 SURVIVED, 1 {KILLED}", ["allowed equivalent: src/a.cpp:3: return 1; -> (line deleted)"]),
+]
 PROOFS = [
     ("an empty file", "", ["proofs.txt holds no program, so it proves nothing"]),
     ("blank lines only", "\n  \n\t\n", ["proofs.txt holds no program, so it proves nothing"]),
@@ -82,8 +100,9 @@ PROOFS = [
 WINDOWS = "src/x_windows.cpp\treturn a < 4;\treturn a <= 4;\tequivalent: nothing reads it"
 LINT_ROW = "tools/lint.cmake\tmessage(STATUS wrong)\tmessage(STATUS \"wrong\")\twindows: only Windows can tell it apart"
 LISTED = [f"src/x_windows.cpp:{no}:   return a {new};" for no in (2, 5) for new in ("<= 4", "< 5", "< 3")]
-WINDOWS_LISTS = [("no row", [], LISTED), ("one row for two mutants", [WINDOWS], LISTED),
-                 ("two rows for two mutants", [WINDOWS, WINDOWS, LINT_ROW], LISTED[1:3] + LISTED[4:] + ['tools/lint.cmake:1: message(STATUS "wrong")'])]
+WINDOWS_LISTS = [("no row", [], LISTED),
+                 ("rows on the Windows files are run, so a full run can see that they still excuse",
+                  [WINDOWS, WINDOWS, LINT_ROW], LISTED + ['tools/lint.cmake:1: message(STATUS "wrong")'])]
 
 
 def gate(*args):
@@ -104,6 +123,10 @@ def gate(*args):
 commit(REPO, {"src/a.cpp": "int f() {\n  return 1;\n}\nint g() {\n  return 1;\n}\nint h() {\n  return 2;\n}\n",
               "tools/x.py": "a = 1\nb = 2\nc = 3\nd = 4\ndef f():\n    return 5\n"})
 errors = Errors()
+for log, want in (("row 3: pickygit ran over 60 s\n", "killed by timeout"), ("row 3: pickygit failed\n", "killed by tests")):
+    got = verdict(8, log, "")[0]
+    if got != want:
+        errors.append(f"a failing test that printed {log!r} counts as {got}, want {want}")
 for name, parts, allow, code, errs, counts, tail in JOINS:
     shutil.rmtree(SCRATCH / "join", ignore_errors=True)
     for i, p in enumerate(parts):
@@ -121,6 +144,11 @@ for name, text, want in PROOFS:
     got = gate("--proofs", str(SCRATCH / "proofs.txt"))
     if got[0] != 1 or got[1] != want:
         errors.append(f"proofs, {name}: exit {got[0]}, want 1\ngot  {got[1]}\nwant {want}\n{got[2]}")
+(SCRATCH / "allow.txt").write_text(f"{UNUSED}\n", encoding="utf-8")
+got = gate("--join", str(SCRATCH / "join"), "--allow", str(SCRATCH / "allow.txt"))
+want = ["gate error: ValueError: allow.txt: no line defines the reason @dead"]
+if got[0] != 1 or got[1] != want:
+    errors.append(f"a row with a reason no line defines: exit {got[0]}, want 1\ngot  {got[1]}\nwant {want}\n{got[2]}")
 got = gate("--only", "scan,mutants", "--base", "HEAD")
 if got[0] != 1 or "\nFAIL scan (" not in "\n" + got[2] or "\nPASS mutants (" not in got[2]:
     errors.append(f"a failed scan beside a passed mutants section: exit {got[0]}, want 1\n{got[2]}")
