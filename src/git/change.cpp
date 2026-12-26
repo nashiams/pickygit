@@ -77,6 +77,14 @@ std::vector<std::string> paired(const Uncommitted& change, std::vector<std::stri
   args.insert(args.end(), {"--ignore-submodules=none", "-M", "-l1000", change.base, change.tree});
   return args;
 }
+
+std::vector<std::string> pinned(const Uncommitted& change, int context) {
+  return paired(change, {"-c", "core.quotePath=false", "-c", "diff.suppressBlankEmpty=false",
+                         "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--binary",
+                         "--full-index", "--src-prefix=a/", "--dst-prefix=b/", "--submodule=short",
+                         "--histogram", "--indent-heuristic", "-U" + std::to_string(context),
+                         "--inter-hunk-context=0", "-O/dev/null"});
+}
 }
 
 Result<Uncommitted> read_change(const Repo& repo) {
@@ -94,11 +102,7 @@ Result<Uncommitted> read_change(const Repo& repo) {
       })
       .and_then([&](const std::string& base) {
         change.base = line(base);
-        return repo.git.run(paired(
-            change, {"-c", "core.quotePath=false", "-c", "diff.suppressBlankEmpty=false", "diff",
-                     "--no-color", "--no-ext-diff", "--no-textconv", "--binary", "--full-index",
-                     "--src-prefix=a/", "--dst-prefix=b/", "--submodule=short", "--histogram",
-                     "--indent-heuristic", "-U3", "--inter-hunk-context=0", "-O/dev/null"}));
+        return repo.git.run(pinned(change, plan_context));
       })
       .and_then([&](std::string diff) {
         change.diff = std::move(diff);
@@ -159,5 +163,10 @@ Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& ch
         }
         return texts;
       });
+}
+
+Result<std::string> diff_trees(const Repo& repo, const std::string& from, const std::string& to,
+                               int context) {
+  return repo.git.run(pinned(Uncommitted{.base = from, .tree = to}, context));
 }
 }
