@@ -48,7 +48,7 @@ def cmake(root, args):
 
 
 def ctest(root, args):
-    if args != ["--test-dir", "build/check", "--output-on-failure", "--timeout", "120"]:
+    if args != ["--test-dir", "build/check", "--output-on-failure", "--timeout", "120", "-L", "^quick$"]:
         return 2, f"ctest: unexpected {args}", ""
     texts = sources(root).values()
     found = [line + "\n" for line, needle in setup()["unit"].values() if any(whole(needle, t) for t in texts)]

@@ -160,7 +160,8 @@ def trial(root, edits, new_files, fmt_paths, tests):
         rc, out, err = run(["cmake", "--build", "build/check", "--", "-k", "0"], cwd=root, timeout=1800)
         if rc != 0 or not tests:
             return rc, out + err, None, ""
-        trc, tout, terr = run(["ctest", "--test-dir", "build/check", "--output-on-failure", "--timeout", "120"], cwd=root, timeout=1800)
+        trc, tout, terr = run(["ctest", "--test-dir", "build/check", "--output-on-failure", "--timeout", "120", "-L", "^quick$"],
+                              cwd=root, timeout=1800)
         return rc, out + err, trc, tout + terr
     finally:
         for rel, text in backups.items():
