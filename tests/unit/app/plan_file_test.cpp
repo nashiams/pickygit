@@ -39,6 +39,13 @@ TEST_CASE("the plan is kept in plan.json, with no temp file left and git status 
   const Folder repo = real_change("flask", 1);
   const std::string status = run_git(repo.path(), {"status", "--porcelain"}).out;
   const Planned planned = planned_in(repo.path());
+  const std::string bytes = file_text(repo.path() + "/.git/pickygit/plan.json");
+  CHECK(bytes == write_plan_json(
+                     planned.files,
+                     SavedPlan{.base = planned.base, .tree = planned.tree, .plan = planned.plan}));
+  CHECK(bytes.ends_with('\n'));
+  CHECK(bytes.find('\n') == bytes.size() - 1);
+  CHECK(bytes.find('\r') == std::string::npos);
   CHECK(saved_in(repo.path(), planned) ==
         SavedPlan{.base = planned.base, .tree = planned.tree, .plan = planned.plan});
   CHECK(names_in(repo.path() + "/.git/pickygit") ==

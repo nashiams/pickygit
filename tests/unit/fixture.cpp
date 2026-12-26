@@ -70,23 +70,6 @@ void send(reproc::process& process, std::string_view input) {
 }
 }
 
-std::string through_file(std::string_view text) {
-  const std::filesystem::path path =
-      std::filesystem::temp_directory_path() /
-      ("pickygit-" + std::to_string(std::random_device{}()) + ".json");
-  {
-    std::ofstream out(path);
-    out << text;
-  }
-  std::string bytes{};
-  {
-    std::ifstream in(path, std::ios::binary);
-    bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-  }
-  static_cast<void>(std::filesystem::remove(path));
-  return bytes;
-}
-
 bool posix() { return std::filesystem::path::preferred_separator == '/'; }
 
 void link_file(const std::string& target, const std::string& path) {
@@ -254,9 +237,16 @@ bool path_exists(const std::string& path) {
 }
 
 bool holds_non_utf8_names() {
-  const Folder folder = temp_folder();
-  const std::string name = folder.path() + "/caf" + '\xFF' + "e";
-  return posix() && std::ofstream(native(name)).good();
+  if (!posix()) {
+    return false;
+  }
+  std::error_code error{};
+  const std::filesystem::path name =
+      std::filesystem::temp_directory_path(error) /
+      native("pickygit-" + std::to_string(std::random_device{}()) + "-caf" + '\xFF' + "e");
+  const bool held = std::ofstream(name).good();
+  static_cast<void>(std::filesystem::remove(name, error));
+  return held;
 }
 
 std::vector<std::string> path_without_git() {

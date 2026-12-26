@@ -43,7 +43,6 @@ struct Ran {
 };
 std::ostream& operator<<(std::ostream& stream, const Ran& ran);
 
-std::string through_file(std::string_view text);
 bool posix();
 void link_file(const std::string& target, const std::string& path);
 std::string stat_error(const std::string& path);
