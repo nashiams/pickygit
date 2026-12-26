@@ -112,8 +112,8 @@ TEST_CASE("each unplaced piece is a problem, by its id") {
   const std::vector<ChangedFile> files{Change("a.cpp").hunk(3, 3, {"+a", "+b", "+c"}).hunk(9, 9),
                                        Change("b.cpp").uses({"a.cpp"}), Change("c.cpp")};
   Plan planned = placed({0, 0, 0, 0});
-  planned.parts[0] = {in(0), unplaced, unplaced};
-  planned.spots[2] = unplaced;
+  planned.spots[0] = {in(0), unplaced, unplaced};
+  planned.spots[2] = {unplaced};
   CHECK(problems(files, planned) == Problems{.unplaced = {"a.cpp:3/2-3", "b.cpp:0"}});
 }
 
@@ -123,18 +123,17 @@ TEST_CASE("a commit that imports a new or renamed file left out is a problem") {
       Change("b.cpp").uses({"new.cpp"}), Change("new.cpp").old_mode("").hunk(0, 1, {"+a", "+b"}),
       Change("moved.cpp").from("old.cpp").hunk(5, 5), Change("edited.cpp")};
   Plan planned = placed({0, 1, 1, 1, 1});
-  planned.spots[4] = left_out;
+  planned.spots[4] = {left_out};
   CHECK(problems(files, planned) == Problems{.order = {{.n = 1, .needs = 2}}});
   planned = placed({0, 1, 0, 0, 0});
-  planned.spots[2] = left_out;
+  planned.spots[2] = {left_out};
   CHECK(problems(files, planned) ==
         Problems{.left_out = {{.n = 1, .hunk = "new.cpp:0"}, {.n = 2, .hunk = "new.cpp:0"}}});
-  planned.spots[3] = left_out;
+  planned.spots[3] = {left_out};
   CHECK(problems(files, planned) ==
         Problems{.left_out = {{.n = 1, .hunk = "moved.cpp:5"}, {.n = 2, .hunk = "new.cpp:0"}}});
-  planned.spots[2] = in(0);
-  planned.parts[2] = {in(0), left_out};
-  planned.spots[3] = in(0);
+  planned.spots[2] = {in(0), left_out};
+  planned.spots[3] = {in(0)};
   CHECK(problems(files, planned) == Problems{});
 }
 
@@ -142,16 +141,24 @@ TEST_CASE("a commit with a migration still needs a new file that is left out") {
   const std::vector<ChangedFile> files{Change("db/migrations/1.py").uses({"lib.py"}),
                                        Change("lib.py").old_mode("")};
   Plan planned = placed({0, 0});
-  planned.spots[1] = left_out;
+  planned.spots[1] = {left_out};
   CHECK(problems(files, planned) == Problems{.left_out = {{.n = 1, .hunk = "lib.py:0"}}});
 }
 
 TEST_CASE("a file that isn't in any commit needs nothing") {
   const std::vector<ChangedFile> files{Change("a.cpp").uses({"b.cpp"}), Change("b.cpp")};
   Plan planned = placed({0, 0});
-  planned.spots[0] = left_out;
+  planned.spots[0] = {left_out};
   CHECK(problems(files, planned) == Problems{});
-  planned.spots[0] = unplaced;
+  planned.spots[0] = {unplaced};
+  CHECK(problems(files, planned) == Problems{.unplaced = {"a.cpp:0"}});
+}
+
+TEST_CASE("a commit that holds nothing gives no problem of its own") {
+  const std::vector<ChangedFile> files{Change("a.cpp").uses({"b.cpp"}), Change("b.cpp")};
+  CHECK(problems(files, placed({2, 0})) == Problems{});
+  Plan planned = placed({1, 0});
+  planned.spots[0] = {unplaced};
   CHECK(problems(files, planned) == Problems{.unplaced = {"a.cpp:0"}});
 }
 }

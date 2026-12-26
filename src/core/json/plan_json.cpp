@@ -1,17 +1,23 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <nlohmann/json.hpp>
 #include <numeric>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
+#include "core/edit/edit.hpp"
+#include "core/json/log_json.hpp"
 #include "core/json/plan_json.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
@@ -84,10 +90,10 @@ bool settle(Plan& planned, std::span<const std::vector<std::optional<Spot>>> pla
       }
       lines.push_back(*spot);
     }
-    planned.spots.push_back(lines.front());
-    if (std::ranges::adjacent_find(lines, std::ranges::not_equal_to{}) != lines.end()) {
-      planned.parts.emplace(slot, std::move(lines));
+    if (std::ranges::adjacent_find(lines, std::ranges::not_equal_to{}) == lines.end()) {
+      lines.resize(1);
     }
+    planned.spots.push_back(std::move(lines));
   }
   return true;
 }
@@ -134,8 +140,7 @@ std::optional<Commit> read_commit(const Reading& reading, const nlohmann::json& 
 }
 
 nlohmann::ordered_json write_commit(std::span<const ChangedFile> files, std::span<const Slot> slots,
-                                    const Commit& commit, const nlohmann::ordered_json& hunks) {
-  nlohmann::ordered_json json = {{"hunks", hunks}};
+                                    const Commit& commit, nlohmann::ordered_json json) {
   if (!commit.title.empty()) {
     json["title"] = commit.title;
   }
@@ -157,6 +162,128 @@ nlohmann::ordered_json write_commit(std::span<const ChangedFile> files, std::spa
   }
   return json;
 }
+
+using Json = nlohmann::ordered_json;
+constexpr std::array<std::string_view, 3> moves{"move", "unplace", "leave_out"};
+
+struct Words {
+  std::span<const ChangedFile> files;
+  std::vector<Slot> slots;
+
+  [[nodiscard]] Json said(std::string_view kind, std::uint32_t commit) const {
+    return {{"edit", std::string(kind)}, {"n", commit + 1}};
+  }
+  [[nodiscard]] Json said(std::string_view kind, std::uint32_t commit,
+                          const std::vector<Piece>& pieces) const {
+    Json json = said(kind, commit);
+    for (const Piece& piece : pieces) {
+      json["hunks"].push_back(id_of(files, slots, piece));
+    }
+    return json;
+  }
+  Json operator()(const Move& move) const {
+    Json json = said(moves[static_cast<std::size_t>(move.to.held)], move.to.commit, move.pieces);
+    if (move.to.held != Held::commit) {
+      json.erase("n");
+    }
+    return json;
+  }
+  Json operator()(const MoveToNew& move) const {
+    return said("move_to_new", move.below, move.pieces);
+  }
+  Json operator()(const Squash& squash) const {
+    return said(squash.keep_lower ? "fixup" : "squash", squash.commit);
+  }
+  Json operator()(const Swap& swap) const { return said("swap", swap.lower); }
+  Json operator()(const Reword& reword) const {
+    return write_commit(files, slots, Commit{.title = reword.title, .body = reword.body},
+                        said("reword", reword.commit));
+  }
+  Json operator()(const SetNote& note) const {
+    return write_commit(files, slots, Commit{.note = note.note}, said("note", note.commit));
+  }
+  Json operator()(const AddComment& add) const {
+    return write_commit(files, slots, Commit{.comments = {add.comment}},
+                        said("comment", add.commit));
+  }
+  Json operator()(const MarkReviewed& mark) const {
+    return write_commit(files, slots, Commit{.reviewed = mark.reviewed},
+                        said("review", mark.commit));
+  }
+  Json operator()(const Edit& edit) const { return std::visit(*this, edit); }
+  Json operator()(Undo) const { return {{"edit", "undo"}}; }
+  Json operator()(Redo) const { return {{"edit", "redo"}}; }
+};
+
+std::optional<std::vector<Piece>> pieces_named(const Reading& reading, const nlohmann::json& ids) {
+  if (!ids.is_array()) {
+    return std::nullopt;
+  }
+  std::vector<Piece> pieces;
+  for (const nlohmann::json& id : ids) {
+    std::optional<Piece> piece =
+        id.is_string() ? piece_named(reading.slots, reading.slot_of, id.get<std::string>())
+                       : std::nullopt;
+    if (!piece) {
+      return std::nullopt;
+    }
+    pieces.push_back(*std::move(piece));
+  }
+  return pieces;
+}
+
+std::optional<Step> step_of(const Reading& reading, const nlohmann::json& line) {
+  const nlohmann::json& kind = field(line, "edit");
+  const nlohmann::json& n = field(line, "n");
+  const std::uint32_t commit = (n.is_number_unsigned() ? n.get<std::uint32_t>() : 0U) - 1U;
+  const std::optional<Commit> read = read_commit(reading, line);
+  const Commit fields = read.value_or(Commit{});
+  const std::optional<std::vector<Piece>> pieces = pieces_named(reading, field(line, "hunks"));
+  if (!read) {
+    return std::nullopt;
+  }
+  const auto held =
+      std::ranges::find(moves, kind.is_string() ? kind.get<std::string>() : std::string{});
+  if (held != moves.end() || kind == "move_to_new") {
+    if (!pieces) {
+      return std::nullopt;
+    }
+    if (held == moves.end()) {
+      return Edit{MoveToNew{.pieces = *pieces, .below = commit}};
+    }
+    const auto to = static_cast<Held>(std::distance(moves.begin(), held));
+    return Edit{
+        Move{.pieces = *pieces, .to = Spot{.held = to, .commit = to == Held::commit ? commit : 0}}};
+  }
+  if (kind == "squash" || kind == "fixup") {
+    return Edit{Squash{.commit = commit, .keep_lower = kind == "fixup"}};
+  }
+  if (kind == "swap") {
+    return Edit{Swap{.lower = commit}};
+  }
+  if (kind == "reword") {
+    return Edit{Reword{.commit = commit, .title = fields.title, .body = fields.body}};
+  }
+  if (kind == "note") {
+    return Edit{SetNote{.commit = commit, .note = fields.note}};
+  }
+  if (kind == "comment") {
+    if (fields.comments.size() != 1) {
+      return std::nullopt;
+    }
+    return Edit{AddComment{.commit = commit, .comment = fields.comments[0]}};
+  }
+  if (kind == "review") {
+    return Edit{MarkReviewed{.commit = commit, .reviewed = fields.reviewed}};
+  }
+  if (kind == "undo") {
+    return Undo{};
+  }
+  if (kind == "redo") {
+    return Redo{};
+  }
+  return std::nullopt;
+}
 }
 
 std::string write_plan_json(std::span<const ChangedFile> files, const SavedPlan& saved) {
@@ -174,7 +301,7 @@ std::string write_plan_json(std::span<const ChangedFile> files, const SavedPlan&
   nlohmann::ordered_json commits = nlohmann::ordered_json::array();
   for (const std::uint32_t at : plan_detail::indexes(saved.plan.commits.size())) {
     commits.push_back(write_commit(files, slots, saved.plan.commits[at],
-                                   ids_in(Spot{.held = Held::commit, .commit = at})));
+                                   {{"hunks", ids_in(Spot{.held = Held::commit, .commit = at})}}));
   }
   const nlohmann::ordered_json json = {{"schema", 2},
                                        {"base", saved.base},
@@ -217,5 +344,47 @@ std::optional<SavedPlan> read_plan_json(std::string_view text, std::span<const C
     return std::nullopt;
   }
   return saved;
+}
+
+std::string log_line(std::span<const ChangedFile> files, std::uint64_t version, const Step& step) {
+  Json line = {{"who", "user"}, {"before", version}, {"after", version + 1}};
+  line.update(std::visit(Words{.files = files, .slots = slots_of(files)}, step));
+  return line.dump() + "\n";
+}
+
+std::optional<Log> read_log(std::string_view text, std::span<const ChangedFile> files) {
+  const std::size_t first = text.find('\n');
+  const std::optional<SavedPlan> start =
+      first == text.npos ? std::nullopt : read_plan_json(text.substr(0, first), files);
+  if (!start) {
+    return std::nullopt;
+  }
+  const Reading reading = reading_of(files);
+  Log log{.history = History{.now = *start, .start = start->plan, .done = {}, .undone = {}},
+          .good = first + 1};
+  for (const auto part : std::views::split(text.substr(log.good), '\n')) {
+    const std::string_view line(part.begin(), part.end());
+    const std::optional<Step> step =
+        log.good + line.size() < text.size()
+            ? step_of(reading, nlohmann::json::parse(line, nullptr, false))
+            : std::nullopt;
+    if (!step || !record(log.history, *step)) {
+      break;
+    }
+    log.good += line.size() + 1;
+  }
+  log.history.now.plan = replayed(reading.slots, log.history.start, log.history.done);
+  return log;
+}
+
+std::optional<std::array<std::string, 2>> log_start(std::string_view text) {
+  const nlohmann::json json =
+      nlohmann::json::parse(text.substr(0, text.find('\n')), nullptr, false);
+  const nlohmann::json& base = field(json, "base");
+  const nlohmann::json& tree = field(json, "tree");
+  if (!base.is_string() || !tree.is_string()) {
+    return std::nullopt;
+  }
+  return std::array{base.get<std::string>(), tree.get<std::string>()};
 }
 }

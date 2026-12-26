@@ -121,7 +121,7 @@ inline Plan placed(const std::vector<std::uint32_t>& commit_of_slot) {
   Plan planned;
   for (const std::uint32_t commit : commit_of_slot) {
     planned.commits.resize(std::max(planned.commits.size(), std::size_t{commit} + 1));
-    planned.spots.push_back(Spot{.held = Held::commit, .commit = commit});
+    planned.spots.push_back({Spot{.held = Held::commit, .commit = commit}});
   }
   return planned;
 }

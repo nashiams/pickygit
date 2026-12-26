@@ -36,8 +36,8 @@ Plan cut_plan() {
   const Spot second{.held = Held::commit, .commit = 1};
   const Spot unplaced{.held = Held::unplaced};
   Plan planned = placed({1, 0, 1, 1, 0});
-  planned.parts[0] = {second, first, second, second, second, unplaced};
-  planned.spots[1] = Spot{.held = Held::left_out};
+  planned.spots[0] = {second, first, second, second, second, unplaced};
+  planned.spots[1] = {Spot{.held = Held::left_out}};
   planned.commits[0] = Commit{.title = "feat: \"x\"",
                               .body = "why\nand how",
                               .note = "ask \xC3\xA9",
@@ -119,13 +119,13 @@ TEST_CASE("a cut hunk is read back when the hunk before it is longer or shorter"
   const ChangedFile two = Change("two.cpp").hunk(1, 1, {"+a", "+b"});
   const ChangedFile three = Change("three.cpp").hunk(1, 1, {"+a", "+b", "+c"});
   SavedPlan saved{.base = sha1, .tree = sha256, .plan = placed({1, 0})};
-  const Spot first = saved.plan.spots[1];
-  const Spot second = saved.plan.spots[0];
+  const Spot first = saved.plan.spots[1][0];
+  const Spot second = saved.plan.spots[0][0];
   const std::vector<ChangedFile> longer{three, two};
-  saved.plan.parts[1] = {first, second};
+  saved.plan.spots[1] = {first, second};
   CHECK(read_plan_json(write_plan_json(longer, saved), longer) == saved);
   const std::vector<ChangedFile> shorter{two, three};
-  saved.plan.parts[1] = {first, second, second};
+  saved.plan.spots[1] = {first, second, second};
   CHECK(read_plan_json(write_plan_json(shorter, saved), shorter) == saved);
 }
 

@@ -102,7 +102,9 @@ add_test(NAME unit COMMAND pickygit_unit ${corpus} --test-suite-exclude=heavy
   "--source-file-exclude=${unit_folders}" WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 set_tests_properties(unit PROPERTIES FIXTURES_REQUIRED corpus)
 if(PICKYGIT_HEAVY)
-  add_test(NAME heavy.unit COMMAND pickygit_unit --test-suite=heavy WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+  add_test(NAME heavy.unit COMMAND pickygit_unit ${corpus} --test-suite=heavy
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+  set_tests_properties(heavy.unit PROPERTIES FIXTURES_REQUIRED corpus)
 endif()
 
 foreach(probe IN ITEMS assert bug)

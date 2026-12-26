@@ -30,7 +30,7 @@ const std::vector<ChangedFile> files{
 
 Plan split() {
   Plan planned = placed({0, 0, 0, 1});
-  planned.parts[1] = {Spot{.held = Held::commit, .commit = 0},
+  planned.spots[1] = {Spot{.held = Held::commit, .commit = 0},
                       Spot{.held = Held::commit, .commit = 1}, Spot{.held = Held::unplaced}};
   return planned;
 }
@@ -60,9 +60,9 @@ TEST_CASE("a file with no hunk, a binary, a link and a file that was a link stay
 
 TEST_CASE("pieces are listed commit by commit, then the unplaced ones, then those left out") {
   Plan planned = placed({1, 1, 1, 0});
-  planned.parts[1] = {Spot{.held = Held::commit, .commit = 1},
+  planned.spots[1] = {Spot{.held = Held::commit, .commit = 1},
                       Spot{.held = Held::commit, .commit = 1}, Spot{.held = Held::left_out}};
-  planned.spots[2] = Spot{.held = Held::unplaced};
+  planned.spots[2] = {Spot{.held = Held::unplaced}};
   std::vector<std::vector<Piece>> listed;
   for (const auto& [spot, pieces] : pieces_of(planned)) {
     listed.push_back(pieces);
@@ -107,8 +107,8 @@ TEST_CASE("a file with two hunks after another file in the commit counts once") 
 
 TEST_CASE("what is unplaced or left out counts in the total and in no commit") {
   Plan planned = placed({0, 0, 0, 0});
-  planned.spots[0] = Spot{.held = Held::unplaced};
-  planned.spots[3] = Spot{.held = Held::left_out};
+  planned.spots[0] = {Spot{.held = Held::unplaced}};
+  planned.spots[3] = {Spot{.held = Held::left_out}};
   CHECK(count(files, planned) ==
         Counts{.total = {.files = 3, .lines = 7}, .commits = {{.files = 2, .lines = 4}}});
 }
@@ -120,9 +120,9 @@ TEST_CASE("a commit is mechanical when all it holds are assets or config beside 
   Plan planned = placed({0, 1, 2, 3, 1});
   CHECK(mechanical(mixed, planned) == std::vector<bool>{true, false, false, false});
   planned = placed({0, 1, 0, 0, 0});
-  planned.spots[2] = Spot{.held = Held::unplaced};
-  planned.spots[3] = Spot{.held = Held::left_out};
-  planned.spots[4] = Spot{.held = Held::left_out};
+  planned.spots[2] = {Spot{.held = Held::unplaced}};
+  planned.spots[3] = {Spot{.held = Held::left_out}};
+  planned.spots[4] = {Spot{.held = Held::left_out}};
   CHECK(mechanical(mixed, planned) == std::vector<bool>{true, true});
 }
 }

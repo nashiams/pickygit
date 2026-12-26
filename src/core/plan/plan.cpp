@@ -73,7 +73,7 @@ Plan plan(std::span<const ChangedFile> files) {
   for (const Slot& slot : slots_of(files)) {
     const std::uint32_t commit = commit_of[slot.file];
     result.commits.resize(std::max(result.commits.size(), std::size_t{commit} + 1));
-    result.spots.push_back(Spot{.held = Held::commit, .commit = commit});
+    result.spots.push_back({Spot{.held = Held::commit, .commit = commit}});
   }
   return result;
 }

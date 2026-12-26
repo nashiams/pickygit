@@ -2,7 +2,6 @@
 #include <compare>
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -49,8 +48,7 @@ struct Spot {
 };
 struct Plan {
   std::vector<Commit> commits{};
-  std::vector<Spot> spots{};
-  std::map<std::uint32_t, std::vector<Spot>> parts{};
+  std::vector<std::vector<Spot>> spots{};
   bool operator==(const Plan&) const = default;
 };
 Plan plan(std::span<const ChangedFile> files);

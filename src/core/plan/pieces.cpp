@@ -108,16 +108,17 @@ std::optional<Piece> piece_named(std::span<const Slot> slots,
 
 Pieces pieces_of(const Plan& planned) {
   Pieces pieces;
+  for (const std::uint32_t commit : indexes(planned.commits.size())) {
+    pieces[Spot{.held = Held::commit, .commit = commit}];
+  }
   for (const std::uint32_t slot : indexes(planned.spots.size())) {
-    const auto cut = planned.parts.find(slot);
-    if (cut == planned.parts.end()) {
-      pieces[planned.spots[slot]].push_back(Piece{.slot = slot});
-    } else {
-      for (const std::uint32_t line : indexes(cut->second.size())) {
-        std::vector<Piece>& held = pieces[cut->second[line]];
-        if (held.empty() || held.back().slot != slot) {
-          held.push_back(Piece{.slot = slot});
-        }
+    const std::vector<Spot>& lines = planned.spots[slot];
+    for (const std::uint32_t line : indexes(lines.size())) {
+      std::vector<Piece>& held = pieces[lines[line]];
+      if (held.empty() || held.back().slot != slot) {
+        held.push_back(Piece{.slot = slot});
+      }
+      if (lines.size() > 1) {
         held.back().lines.push_back(line);
       }
     }
