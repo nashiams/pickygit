@@ -1,1 +1,1 @@
-{"schema":2,"base":"a1e4e0f85c4c6cf801fc468dbcd4863a696c7b37","version":1,"commits":[{"hunks":["ignore/src/types.rs:89","ignore/src/types.rs:132","ignore/src/types.rs:149"]}],"unplaced":[],"left_out":[]}
+{"schema":2,"base":"42a4be1cb373deb0683b638ac0de120c2963af14","version":1,"commits":[{"hunks":[".cargo/config.toml:1"]},{"hunks":["crates/ignore/src/walk.rs:2164","crates/ignore/src/walk.rs:3017"]}],"unplaced":[],"left_out":[]}

@@ -108,14 +108,13 @@ def main():
         return
     pickygit, name, work = Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    small, errors = best(pickygit, work, name, divmod(SIZE, GROWTH * GROWTH)[0], TRIES)
-    grown, more = best(pickygit, work, name, divmod(SIZE, GROWTH)[0], TRIES)
-    ratio = grown / small
-    largest, most = best(pickygit, work, name, SIZE, 1)
-    print(f"{name}: {small:.2f} s, then {grown:.2f} s for {GROWTH} times the input, {ratio:.1f} times as long; "
-          f"{largest:.2f} s at {SIZE} bytes", flush=True)
-    errors += more + most + ([f"{GROWTH} times the input took {ratio:.1f} times as long; n log n allows {2 * GROWTH}"]
-                             if ratio > 2 * GROWTH else [])
+    small, errors = best(pickygit, work, name, divmod(SIZE, GROWTH)[0], TRIES)
+    largest, more = best(pickygit, work, name, SIZE, 1)
+    ratio = largest / small
+    print(f"{name}: {small:.2f} s, then {largest:.2f} s at {SIZE} bytes, {GROWTH} times the input, "
+          f"{ratio:.1f} times as long", flush=True)
+    errors += more + ([f"{GROWTH} times the input took {ratio:.1f} times as long; n log n allows {2 * GROWTH}"]
+                      if ratio > 2 * GROWTH else [])
     if errors:
         sys.exit("\n".join(errors))
 

@@ -47,7 +47,7 @@ TEST_CASE("the plan is kept in plan.json, with no temp file left and git status 
 }
 
 TEST_CASE("a saved plan for the same base and tree is returned as saved") {
-  const Folder repo = real_change("cobra", "d671d98363..5da98880f3");
+  const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
   const Planned planned = planned_in(repo.path());
   const SavedPlan saved = reversed(planned);
   REQUIRE(saved.plan != planned.plan);
@@ -64,11 +64,11 @@ TEST_CASE("a saved plan for the same base and tree is returned as saved") {
 }
 
 TEST_CASE("a change to a working file plans again and replaces the saved plan") {
-  const Folder repo = real_change("cobra", "d671d98363..5da98880f3");
+  const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
   const Planned planned = planned_in(repo.path());
   save(repo.path(), planned, reversed(planned));
-  constexpr std::string_view call = "\t_, err := fmt.Fprintf(w, format, name)";
-  const std::string path = repo.path() + "/bash_completions.go";
+  constexpr std::string_view call = R"go(fmt.Fprintf(buf, "::\n\n  %s\n\n", cmd.UseLine()))go";
+  const std::string path = repo.path() + "/doc/rest_docs.go";
   std::string text = file_text(path);
   REQUIRE(text.find(call) != std::string::npos);
   write_file(path, text.insert(text.find(call) + call.size() - 1, ", 0"));

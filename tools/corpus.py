@@ -7,6 +7,7 @@ from pathlib import Path
 
 CORPUS = Path(__file__).resolve().parent.parent / "tests" / "corpus"
 NEWEST = 3
+WINDOW = 300
 MOST_COMMITS = 20
 MOST_BYTES = 10_000_000
 TRIES = 3
@@ -73,6 +74,25 @@ def pulls(repo, commit):
     return found
 
 
+def squashes(repo, commit):
+    lines = git(repo, "rev-list", "--first-parent", "--parents", f"--max-count={WINDOW}", commit).splitlines()
+    return 2 * sum(len(line.split()) > 2 for line in lines) < len(lines)
+
+
+def runs(repo, commit):
+    found = []
+    run = []
+    for line in git(repo, "log", "--first-parent", "--format=%H %P%x09%ae", commit).splitlines() + ["\t"]:
+        shas, email = line.split("\t")
+        sha, *parents = shas.split() or [""]
+        if run and (len(parents) != 1 or email != run[-1][2]):
+            if 2 <= len(run) <= MOST_COMMITS:
+                found.append((run[-1][1], run[0][0], [step[0] for step in run[::-1]]))
+            run = []
+        run += [(sha, parents[0], email)] if len(parents) == 1 else []
+    return found
+
+
 def releases(repo, commit):
     line = git(repo, "rev-list", "--first-parent", commit).split()
     at = {sha: n for n, sha in enumerate(line)}
@@ -122,7 +142,7 @@ def pick(cache):
     for name, github, commit in rows("repos.tsv"):
         repo = cache / f"{name}.git"
         git(repo, "fetch", "-q", "--tags", GITHUB + github)
-        found = pulls(repo, commit)
+        found = runs(repo, commit) if squashes(repo, commit) else pulls(repo, commit)
         newest = first(found, NEWEST, repo)
         others = [change for change in found + releases(repo, commit) if change not in newest]
         sizes = {change[:2]: size(repo, change[0], change[1]) for change in others}
