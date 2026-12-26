@@ -27,11 +27,10 @@ std::optional<Plan> saved_plan(const Repo& repo, const Planned& planned) {
   const std::ifstream in(git_path(repo, "pickygit/plan.json"), std::ios::binary);
   std::ostringstream text;
   text << in.rdbuf();
-  const SavedPlan saved = read_plan_json(text.str(), planned.files).value_or(SavedPlan{});
-  if (saved.base != planned.base || saved.tree != planned.tree) {
-    return std::nullopt;
-  }
-  return saved.plan;
+  return read_plan_json(text.str(), planned.files).and_then([&planned](const SavedPlan& saved) {
+    return saved.base == planned.base && saved.tree == planned.tree ? std::optional(saved.plan)
+                                                                    : std::nullopt;
+  });
 }
 
 Result<void> save_plan(const Repo& repo, const Planned& planned) {
