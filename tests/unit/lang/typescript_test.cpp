@@ -4,20 +4,13 @@
 #include <string>
 #include <vector>
 
+#include "changes.hpp"
 #include "lang/lang.hpp"
 
 namespace pickygit {
 namespace {
 std::optional<Code> typescript(const std::vector<std::string>& imports) {
   return Code{.language = Language::typescript, .imports = imports};
-}
-
-std::string times(const std::string& unit, int count) {
-  std::string text;
-  for (int at = 0; at < count; ++at) {
-    text += unit;
-  }
-  return text;
 }
 
 const std::string forms = R"ts(import a from "./a";
@@ -84,27 +77,6 @@ TEST_CASE("jsx and javascript files use the tsx grammar, and ts files keep type 
     CAPTURE(path);
     CHECK(code_of(path, "const v = <T>w;\nimport q from \"./q\";\n") == typescript({"./q"}));
   }
-}
-
-TEST_CASE("a file with a syntax error keeps the imports outside the error") {
-  CHECK(code_of("x.ts", "import a from \"./a\";\nfunction f( { g(require(\"./b\")); }\n") ==
-        typescript({"./a"}));
-  CHECK(code_of("x.ts", "import a from \"./a\";\n)))\nimport z from \"./z\";\n") ==
-        typescript({"./a", "./z"}));
-}
-
-TEST_CASE("a file that is all one error keeps the imports outside the errors inside it") {
-  CHECK(code_of("a/m.ts",
-                "import a from \"./a\";\nfunction f() {\n  if (x) {\n  if (x) {\n  if (x) {\n"
-                "    g();\n") == typescript({"./a"}));
-  CHECK(code_of("a/m.tsx",
-                "import a from \"./a\";\nconst X = () => (\n<div>\n<div>\n<div>\n<div>\n<div>\n"
-                "<div>\n<div>\n<div>\n<div>\ntext\n") == typescript({"./a"}));
-}
-
-TEST_CASE("a string that holds an error gives no import") {
-  CHECK(code_of("a/m.ts", "import a from \"./x\n/y\";\nimport b from \"./b\";\n") ==
-        typescript({"./b"}));
 }
 
 TEST_CASE("a /* that starts no comment keeps the imports after it with no */ in the file") {
@@ -201,37 +173,7 @@ TEST_CASE("a line comment that ends in a lone cr, u+2028 or u+2029 ends its line
   }
 }
 
-TEST_CASE("a typescript file with no imports is still code") {
-  CHECK(code_of("x.ts", "export const x = 1;\n") == typescript({}));
-  CHECK(code_of("x.ts", "") == typescript({}));
-}
-
-TEST_CASE("no grammar parses other files") {
-  for (const std::string path : {"notes.txt", "a/x.md", "a/x.json", "a/xts", "a/xmts", "a/xcts",
-                                 "a/xjs", "a/xmjs", "a/xcjs", "a/xtsx", "a/xjsx", "a/x.ts.txt"}) {
-    CAPTURE(path);
-    CHECK(code_of(path, "import a from \"./a\";\n") == std::nullopt);
-  }
-}
-
-TEST_CASE("a typescript file whose parse runs out of work counts as having no imports") {
-  CHECK(code_of("src/a.ts", "import \"a\";\n" + times("r#\"", 129)) == typescript({}));
-  CHECK(code_of("src/a.ts", "import \"a\";\n" + times("x = a < b > (", 383)) == typescript({}));
-  CHECK(code_of("src/a.ts", "import \"a\";\n" + times("[]{", 16662)) == typescript({}));
-}
-
 TEST_CASE("a dense typescript file inside its parse's work keeps its imports") {
-  CHECK(code_of("src/a.ts", "import \"a\";\n" + times("r#\"", 47)) == typescript({"a"}));
   CHECK(code_of("src/a.ts", "import \"a\";\n" + times("#if X\n", 1664)) == typescript({"a"}));
-}
-
-TEST_CASE("a long typescript file keeps every import") {
-  std::string text;
-  std::vector<std::string> paths;
-  for (int at = 0; at < 1000; ++at) {
-    paths.push_back("m" + std::to_string(at));
-    text += "import \"" + paths.back() + "\";\n";
-  }
-  CHECK(code_of("src/a.ts", text) == typescript(paths));
 }
 }

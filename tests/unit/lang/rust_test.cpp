@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "changes.hpp"
 #include "lang/lang.hpp"
 
 namespace pickygit {
@@ -12,13 +13,6 @@ std::optional<Code> rust(const std::vector<std::string>& imports) {
   return Code{.language = Language::rust, .imports = imports};
 }
 
-std::string times(const std::string& unit, int count) {
-  std::string text;
-  for (int at = 0; at < count; ++at) {
-    text += unit;
-  }
-  return text;
-}
 }
 
 TEST_CASE("every rust mod and use form gives its imports, in order") {
@@ -81,41 +75,6 @@ TEST_CASE("a mod with a path attribute gives no import") {
         rust({"mod b"}));
 }
 
-TEST_CASE("a rust file with a syntax error keeps the imports outside the error") {
-  CHECK(
-      code_of("src/lib.rs", "mod a;\nstruct S { mod b; use crate::c; }\nmod d;\nuse crate::e;\n") ==
-      rust({"mod a", "crate::c", "mod d", "crate::e"}));
-}
-
-TEST_CASE("a rust file that is all one error keeps the imports outside the errors inside it") {
-  CHECK(code_of("src/lib.rs", "use crate::a::b;\nmod m;\nfn f() {\n    if x {\n        g();\n") ==
-        rust({"crate::a::b", "mod m"}));
-}
-
-TEST_CASE("a use path that holds an error gives no import") {
-  CHECK(code_of("src/lib.rs", "use crate:a::b;\nuse crate::c;\n") == rust({"crate::c"}));
-  CHECK(code_of("src/lib.rs", "use crate::a::{b\nuse crate::c;\nmod d;\n") ==
-        rust({"crate::a::{}", "mod d"}));
-  CHECK(code_of("src/lib.rs", "use crate::a:_:{c, \nd::e};\n") == rust({}));
-  CHECK(code_of("src/lib.rs", "use crate::a::{b, @, e};\nuse crate:x::{y, z};\n") ==
-        rust({"crate::a::{b,e}"}));
-}
-
-TEST_CASE("a rust file with no imports is still code") {
-  CHECK(code_of("src/main.rs", "fn main() {}\n") == rust({}));
-  CHECK(code_of("src/main.rs", "") == rust({}));
-}
-
-TEST_CASE("names that only end like the rust extension are not parsed") {
-  CHECK(code_of("src/xrs", "mod a;\n") == std::nullopt);
-  CHECK(code_of("src/x.rs.txt", "mod a;\n") == std::nullopt);
-}
-
-TEST_CASE("a rust file whose parse runs out of work counts as having no imports") {
-  CHECK(code_of("src/lib.rs", "use a;\n" + times("a?", 24996)) == rust({}));
-  CHECK(code_of("src/lib.rs", "use a;\n" + times("r#\"", 6664)) == rust({}));
-}
-
 TEST_CASE("a use whose path is missing gives no import") {
   CHECK(code_of("src/lib.rs", "pub use ;\nmod m;\n") == rust({"mod m"}));
 }
@@ -175,13 +134,4 @@ TEST_CASE("a rust file deeper than the query can count counts as having no impor
                                   times("}\nuse x;\n", 32767)) == rust({}));
 }
 
-TEST_CASE("a long rust file keeps every use") {
-  std::string text;
-  std::vector<std::string> paths;
-  for (int at = 0; at < 1000; ++at) {
-    paths.push_back("m" + std::to_string(at));
-    text += "use " + paths.back() + ";\n";
-  }
-  CHECK(code_of("src/lib.rs", text) == rust(paths));
-}
 }

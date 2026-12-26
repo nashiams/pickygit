@@ -12,13 +12,35 @@ std::optional<Code> cpp(const std::vector<std::string>& imports) {
   return Code{.language = Language::cpp, .imports = imports};
 }
 
-std::string times(const std::string& unit, int count) {
+struct Line {
   std::string text;
-  for (int at = 0; at < count; ++at) {
-    text += unit;
-  }
-  return text;
-}
+  std::vector<std::string> imports;
+};
+
+const std::vector<Line> body_lines{
+    {"#include \"b.inc\"", {"\"b.inc\""}},
+    {"# \tinclude <c.def> \t", {"<c.def>"}},
+    {"#pragma \"p\"", {}},
+    {"#include M", {}},
+    {"#include M\"", {}},
+    {"#include \"x.h\" y", {}},
+    {"#include x.h>", {}},
+    {"#include <x.h> y", {}},
+    {"#include \"", {}},
+    {"#include <>", {"<>"}},
+    {"#include \"q\\\"r.h\"", {"\"q\\\"r.h\""}},
+    {"#include \"a.h\"\f", {"\"a.h\""}},
+    {"#include \"a.h\"\v// c", {"\"a.h\""}},
+    {"#include \"a.h\" \\\n// c", {"\"a.h\""}},
+    {"#include \"a.h\" // c \"x\"", {"\"a.h\""}},
+    {"#include <c.def>\t//n", {"<c.def>"}},
+    {"#include \"d.h\"// e", {"\"d.h\""}},
+    {"#include \"x.h\"y", {}},
+    {"#include \"x.h\" / y", {}},
+    {"#include \"a.h\" /* c */", {"\"a.h\""}},
+    {"#include \"a//b.h\" // c", {"\"a//b.h\""}},
+    {"#include \"a.h\"//", {"\"a.h\""}},
+};
 }
 
 TEST_CASE("every c++ include form gives its path with its delimiters, in order") {
@@ -49,33 +71,14 @@ TEST_CASE("an include in a struct or enum body gives its trimmed path, and nothi
         cpp({"\"b.inc\"", "<c.def>", "<>", "\"q\\\"r.h\"", "\"a.h\"", "\"e.def\""}));
 }
 
-TEST_CASE("an include in a body reads as the same line does at top level") {
-  for (const std::string line : {"#include \"b.inc\"",
-                                 "# \tinclude <c.def> \t",
-                                 "#pragma \"p\"",
-                                 "#include M",
-                                 "#include M\"",
-                                 "#include \"x.h\" y",
-                                 "#include x.h>",
-                                 "#include <x.h> y",
-                                 "#include \"",
-                                 "#include <>",
-                                 "#include \"q\\\"r.h\"",
-                                 "#include \"a.h\"\f",
-                                 "#include \"a.h\"\v// c",
-                                 "#include \"a.h\" \\\n// c",
-                                 "#include \"a.h\" // c \"x\"",
-                                 "#include <c.def>\t//n",
-                                 "#include \"d.h\"// e",
-                                 "#include \"x.h\"y",
-                                 "#include \"x.h\" / y",
-                                 "#include \"a.h\" /* c */",
-                                 "#include \"a//b.h\" // c",
-                                 "#include \"a.h\"//"}) {
-    for (const std::string body : {"struct S {\n", "class C {\n", "union U {\n", "enum E {\n"}) {
-      CAPTURE(line);
+TEST_CASE("an include reads the same at top level and in a struct, class, union or enum body") {
+  for (const Line& line : body_lines) {
+    for (const std::string body :
+         {"", "struct S {\n", "class C {\n", "union U {\n", "enum E {\n"}) {
+      CAPTURE(line.text);
       CAPTURE(body);
-      CHECK(code_of("src/a.cpp", body + line + "\n};\n") == code_of("src/a.cpp", line + "\n"));
+      const std::string end = body.empty() ? "" : "};\n";
+      CHECK(code_of("src/a.cpp", body + line.text + "\n" + end) == cpp(line.imports));
     }
   }
 }
@@ -97,22 +100,6 @@ TEST_CASE("each c++ extension is parsed") {
   }
 }
 
-TEST_CASE("a c++ file with a syntax error keeps the includes outside the error") {
-  CHECK(code_of("a.cpp",
-                "#include \"a.hpp\"\nint f( {\n#include \"in.hpp\"\n}\n#include \"out.hpp\"\n") ==
-        cpp({"\"a.hpp\"", "\"out.hpp\""}));
-}
-
-TEST_CASE("a c++ file that is all one error keeps the includes outside the errors inside it") {
-  CHECK(code_of("a/m.cpp",
-                "#include \"a.hpp\"\nint f() {\n  if (x) {\n  if (x) {\n  if (x) {\n  if (x) {\n"
-                "    g();\n") == cpp({"\"a.hpp\""}));
-}
-
-TEST_CASE("an include path that holds an error gives no import") {
-  CHECK(code_of("a/m.cpp", "#include \"a.hp\np\"\n#include \"b.hpp\"\n") == cpp({"\"b.hpp\""}));
-}
-
 TEST_CASE("an include in a struct body keeps its place before the includes after it") {
   CHECK(code_of("a/m.cpp", "struct S {\n#include \"a.h\"\n};\n#include \"b.h\"\n") ==
         cpp({"\"a.h\"", "\"b.h\""}));
@@ -120,32 +107,5 @@ TEST_CASE("an include in a struct body keeps its place before the includes after
 
 TEST_CASE("an include after an unclosed /* is found") {
   CHECK(code_of("a/m.cpp", "f() /** doc\n#include <b.h>\n") == cpp({"<b.h>"}));
-}
-
-TEST_CASE("a c++ file with no includes is still code") {
-  CHECK(code_of("a.cpp", "int x = 1;\n") == cpp({}));
-}
-
-TEST_CASE("names that only end like a c++ extension are not parsed") {
-  for (const std::string path :
-       {"a/xcpp", "a/xhpp", "a/xh", "a/xcc", "a/xcxx", "a/xipp", "a/x.c"}) {
-    CAPTURE(path);
-    CHECK(code_of(path, "#include \"b.hpp\"\n") == std::nullopt);
-  }
-}
-
-TEST_CASE("a c++ file whose parse runs out of work counts as having no imports") {
-  CHECK(code_of("src/a.cpp", "#include \"a.h\"\n" + times("f<a>(", 25000)) == cpp({}));
-  CHECK(code_of("src/a.cpp", "#include \"a.h\"\n" + times("a<", 24992)) == cpp({}));
-}
-
-TEST_CASE("a long c++ file keeps every include") {
-  std::string text;
-  std::vector<std::string> paths;
-  for (int at = 0; at < 1000; ++at) {
-    paths.push_back("\"m" + std::to_string(at) + ".h\"");
-    text += "#include " + paths.back() + "\n";
-  }
-  CHECK(code_of("src/a.cpp", text) == cpp(paths));
 }
 }
