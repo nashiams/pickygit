@@ -16,6 +16,7 @@ struct Run {
 
 inline std::vector<Run> runs() {
   std::vector<Run> table{
+      {.name = "mixed", .fixture = "rules/mixed"},
       {.name = "clean", .fixture = "states/clean"},
       {.name = "unborn", .fixture = "states/unborn"},
       {.name = "detached", .fixture = "states/basic", .git = {{"checkout", "-q", "--detach"}}},
