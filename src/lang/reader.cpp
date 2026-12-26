@@ -154,8 +154,8 @@ std::optional<std::vector<Match>> matches_of(const Reader& reader, TSNode root,
   ts_query_cursor_exec(cursor.get(), reader.query.get(), root);
   std::vector<Match> matches;
   TSQueryMatch next{};
-  const std::size_t bound = ts_node_descendant_count(root) * reader.patterns.size();
-  for ([[maybe_unused]] const std::size_t step : std::views::iota(std::size_t{}, bound)) {
+  const std::size_t most_asks = ts_node_descendant_count(root) * reader.patterns.size();
+  for ([[maybe_unused]] const std::size_t step : std::views::iota(std::size_t{}, most_asks)) {
     if (!ts_query_cursor_next_match(cursor.get(), &next)) {
       return ts_query_cursor_did_exceed_work_limit(cursor.get())
                  ? std::nullopt
@@ -177,7 +177,7 @@ std::optional<std::vector<Match>> matches_of(const Reader& reader, TSNode root,
       matches.push_back(std::move(match));
     }
   }
-  return matches;
+  return std::nullopt;
 }
 
 Marks marks_of(std::span<const Match> matches) {
