@@ -10,6 +10,8 @@ import corpus
 
 SIZE = 9_900_000
 SECONDS = 60
+GROWTH = 4
+TRIES = 3
 NAMED = dict(os.environ, GIT_AUTHOR_NAME="a", GIT_AUTHOR_EMAIL="a@a", GIT_COMMITTER_NAME="a", GIT_COMMITTER_EMAIL="a@a")
 PY = "import a\n"
 RS = "use a;\n"
@@ -46,9 +48,9 @@ SHAPES = {
 }
 
 
-def text_of(parts):
+def text_of(parts, size):
     fixed = sum(len(part) for part in parts if isinstance(part, str))
-    count = divmod(SIZE - fixed, sum(len(part[0]) for part in parts if isinstance(part, tuple)))[0]
+    count = divmod(size - fixed, sum(len(part[0]) for part in parts if isinstance(part, tuple)))[0]
     return "".join(part if isinstance(part, str) else part[0] * count for part in parts)
 
 
@@ -56,13 +58,13 @@ def git(folder, *args):
     subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True, env=NAMED)
 
 
-def planned(pickygit, work, name):
+def prepared(work, name, size):
     path, parts = SHAPES[name]
-    repo = work / name
+    repo = work / f"{name}-{size}"
     corpus.removed(repo)
     (repo / path).parent.mkdir(parents=True)
     git(repo, "init", "-q")
-    text = text_of(parts)
+    text = text_of(parts, size)
     (repo / "README").write_bytes(b"a\n")
     if not name.endswith("-added"):
         (repo / path).write_bytes(text.encode())
@@ -71,17 +73,33 @@ def planned(pickygit, work, name):
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "a")
     (repo / path).write_bytes(text.encode())
+    return repo
+
+
+def timed(pickygit, repo):
+    corpus.removed(repo / ".git" / "pickygit")
     started = time.monotonic()
     try:
         ran = subprocess.run([pickygit], cwd=repo, stdin=subprocess.DEVNULL, capture_output=True, timeout=SECONDS)
     except subprocess.TimeoutExpired:
-        return name, SECONDS, [f"ran over {SECONDS} s"]
+        return SECONDS, [f"ran over {SECONDS} s"]
     seconds = time.monotonic() - started
     errors = [f"exited {ran.returncode}"] if ran.returncode else []
     errors += [f"wrote to stderr: {ran.stderr[:300]!r}"] if ran.stderr else []
     errors += [] if errors or len(json.loads(ran.stdout)["commits"]) == 1 else ["planned other than one commit"]
+    return seconds, errors
+
+
+def best(pickygit, work, name, size):
+    repo = prepared(work, name, size)
+    times = []
+    for _ in range(TRIES):
+        seconds, errors = timed(pickygit, repo)
+        times.append(seconds)
+        if errors:
+            return seconds, [f"{size} bytes: {error}" for error in errors]
     corpus.removed(repo)
-    return name, seconds, errors
+    return min(times), []
 
 
 def main():
@@ -90,8 +108,12 @@ def main():
         return
     pickygit, name, work = Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    _, seconds, errors = planned(pickygit, work, name)
-    print(f"{name}: {seconds:.2f} s", flush=True)
+    small, errors = best(pickygit, work, name, divmod(SIZE, GROWTH)[0])
+    big, more = best(pickygit, work, name, SIZE)
+    ratio = big / small
+    print(f"{name}: {small:.2f} s, then {big:.2f} s for {GROWTH} times the input, {ratio:.1f} times as long", flush=True)
+    errors += more + ([f"{GROWTH} times the input took {ratio:.1f} times as long; n log n allows {2 * GROWTH}"]
+                      if ratio > 2 * GROWTH else [])
     if errors:
         sys.exit("\n".join(errors))
 
