@@ -14,7 +14,6 @@
 #include "core/plan/plan.hpp"
 
 namespace pickygit::plan_detail {
-namespace {
 std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile> files) {
   std::map<std::string, std::uint32_t> asset_folders;
   for (const std::uint32_t at : indexes(files.size())) {
@@ -32,6 +31,7 @@ std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile>
   return assets;
 }
 
+namespace {
 void join_asset_folders(std::span<const ChangedFile> files, std::span<std::uint32_t> group) {
   std::uint32_t at = 0;
   for (const std::optional<std::uint32_t>& asset : assets_of(files)) {

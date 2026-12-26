@@ -83,6 +83,7 @@ void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t othe
 void flatten(std::span<std::uint32_t> group);
 std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files, std::size_t nodes);
 bool is_test(const ChangedFile& file);
+std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile> files);
 struct Joins {
   std::vector<std::uint32_t> into{};
   Graph hubs{};

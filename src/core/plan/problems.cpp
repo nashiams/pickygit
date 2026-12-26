@@ -2,7 +2,6 @@
 #include <cstdint>
 #include <map>
 #include <ranges>
-#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -18,34 +17,6 @@ using plan_detail::Graph;
 using plan_detail::indexes;
 
 namespace {
-struct Numbers {
-  std::vector<std::uint32_t> first;
-  std::vector<std::uint32_t> last;
-  std::set<std::uint32_t> migrates;
-};
-
-Numbers numbers_of(std::span<const ChangedFile> files, std::span<const Slot> slots,
-                   const Plan& planned, const Pieces& pieces) {
-  Numbers numbers{.first = std::vector<std::uint32_t>(files.size()),
-                  .last = std::vector<std::uint32_t>(files.size()),
-                  .migrates = {}};
-  for (const std::uint32_t at : indexes(planned.commits.size())) {
-    const std::uint32_t number = at + 1;
-    for (const std::uint32_t file :
-         files_in(slots, pieces.at(Spot{.held = Held::commit, .commit = at}))) {
-      if (numbers.last[file] == 0) {
-        numbers.first[file] = number;
-      }
-      numbers.last[file] = number;
-      if (plan_detail::place_of(files[file]) == plan_detail::Place::last &&
-          !plan_detail::deleted(files[file].diff)) {
-        numbers.migrates.insert(number);
-      }
-    }
-  }
-  return numbers;
-}
-
 std::vector<std::uint32_t> highest(const Graph& next, std::span<const std::uint32_t> of_files) {
   std::vector<std::uint32_t> value(next.size());
   std::ranges::copy(of_files, value.begin());
@@ -69,7 +40,7 @@ bool brings_path(const FileDiff& diff) {
 Problems problems(std::span<const ChangedFile> files, const Plan& planned) {
   const std::vector<Slot> slots = slots_of(files);
   Pieces pieces = pieces_of(planned);
-  const Numbers numbers = numbers_of(files, slots, planned, pieces);
+  const CommitNumbers numbers = commit_numbers(files, slots, planned, pieces);
   Problems found;
   for (const Piece& piece : pieces[Spot{.held = Held::unplaced}]) {
     found.unplaced.push_back(id_of(files, slots, piece));
