@@ -24,4 +24,5 @@ struct FileText {
 Result<Uncommitted> read_change(const Repo& repo);
 Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& change,
                                          std::span<const FileDiff> files);
+Result<std::vector<std::string>> read_sample(const Repo& repo, const Uncommitted& change);
 }

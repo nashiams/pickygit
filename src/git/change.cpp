@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <expected>
@@ -14,6 +15,7 @@
 
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
+#include "core/group/group.hpp"
 #include "git/change.hpp"
 #include "git/git.hpp"
 #include "git/repo.hpp"
@@ -158,6 +160,34 @@ Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& ch
           }
         }
         return texts;
+      });
+}
+
+Result<std::vector<std::string>> read_sample(const Repo& repo, const Uncommitted& change) {
+  const Result<std::string> tree = repo.git.run({"ls-tree", "-r", "-z", change.base});
+  if (!tree) {
+    return std::unexpected(tree.error());
+  }
+  std::vector<std::string> blobs;
+  for (const auto entry : std::views::split(*tree, '\0')) {
+    const std::string_view head(entry.begin(), std::ranges::find(entry, '\t'));
+    const std::size_t type = head.find(' ') + 1;
+    const std::size_t id = head.find(' ', type) + 1;
+    if (head.substr(type, id - type) == "blob ") {
+      blobs.push_back(std::string(head.substr(id)) + "\n");
+    }
+  }
+  std::vector<std::string> picked;
+  for (const std::size_t at : sample_picks(blobs.size())) {
+    picked.push_back(blobs[at]);
+  }
+  return repo.git.exchange({"cat-file", "--batch"}, picked, Answer::object)
+      .transform([](std::vector<std::string> answers) {
+        for (std::string& answer : answers) {
+          const std::size_t start = answer.find('\n') + 1;
+          answer = answer.substr(start, answer.size() - start - 1);
+        }
+        return answers;
       });
 }
 }
