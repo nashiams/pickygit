@@ -1,0 +1,82 @@
+diff --git a/src/ftxui/component/app.cpp b/src/ftxui/component/app.cpp
+index 99b4a6d..77d2646 100644
+--- a/src/ftxui/component/app.cpp
++++ b/src/ftxui/component/app.cpp
+@@ -598,2 +598,11 @@ void App::Internal::Install() {
+   on_exit_functions.push([=] { SetConsoleMode(stdin_handle, in_mode); });
++  const UINT out_page = GetConsoleOutputCP();
++  const UINT in_page = GetConsoleCP();
++  SetConsoleOutputCP(CP_UTF8);
++  SetConsoleCP(CP_UTF8);
++  on_exit_functions.push([=] {
++    SetConsoleOutputCP(out_page);
++    SetConsoleCP(in_page);
++  });
++  on_exit_functions.push([this] { TerminalFlush(); });
+ 
+@@ -1324,5 +1333,5 @@ size_t App::Internal::FetchTerminalEvents() {
+     const auto timeout = std::chrono::steady_clock::now() - last_char_time;
+-    const size_t timeout_microseconds =
+-        std::chrono::duration_cast<std::chrono::microseconds>(timeout).count();
+-    terminal_input_parser.Timeout(timeout_microseconds);
++    const size_t timeout_ms =
++        std::chrono::duration_cast<std::chrono::milliseconds>(timeout).count();
++    terminal_input_parser.Timeout(static_cast<int>(timeout_ms));
+     return 0;
+@@ -1344,2 +1353,5 @@ size_t App::Internal::FetchTerminalEvents() {
+         const wchar_t wc = key_event.uChar.UnicodeChar;
++        if (wc == 0) {
++          continue;
++        }
+         wstring += wc;
+diff --git a/src/ftxui/screen/screen.cpp b/src/ftxui/screen/screen.cpp
+index c5fae3c..883227f 100644
+--- a/src/ftxui/screen/screen.cpp
++++ b/src/ftxui/screen/screen.cpp
+@@ -47,30 +47,2 @@ namespace {
+ 
+-#if defined(_WIN32)
+-void WindowsEmulateVT100Terminal() {
+-  static bool done = false;
+-  if (done) {
+-    return;
+-  }
+-  done = true;
+-
+-  // Enable VT processing on stdout and stdin
+-  auto stdout_handle = GetStdHandle(STD_OUTPUT_HANDLE);
+-
+-  DWORD out_mode = 0;
+-  if (!GetConsoleMode(stdout_handle, &out_mode)) {
+-    // The output is not a console (e.g. redirected to a file or a pipe). Keep
+-    // the detected color support and let the consumer of the stream interpret
+-    // the escape sequences.
+-    return;
+-  }
+-
+-  // https://docs.microsoft.com/en-us/windows/console/setconsolemode
+-  const int enable_virtual_terminal_processing = 0x0004;
+-  const int disable_newline_auto_return = 0x0008;
+-  out_mode |= enable_virtual_terminal_processing;
+-  out_mode |= disable_newline_auto_return;
+-
+-  SetConsoleMode(stdout_handle, out_mode);
+-}
+-#endif
+ 
+@@ -415,14 +387,3 @@ Screen Screen::Create(Dimensions dimension) {
+ 
+-Screen::Screen(int dimx, int dimy) : Surface{dimx, dimy} {
+-#if defined(_WIN32)
+-  // The placement of this call is a bit weird, however we can assume that
+-  // anybody who instantiates a Screen object eventually wants to output
+-  // something to the console. If that is not the case, use an instance of
+-  // Surface instead. As we require UTF8 for all input/output operations we will
+-  // just switch to UTF8 encoding here
+-  SetConsoleOutputCP(CP_UTF8);
+-  SetConsoleCP(CP_UTF8);
+-  WindowsEmulateVT100Terminal();
+-#endif
+-}
++Screen::Screen(int dimx, int dimy) : Surface{dimx, dimy} {}
+ 

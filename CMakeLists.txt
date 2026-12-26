@@ -26,6 +26,7 @@ list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 find_package(ApprovalTests MODULE REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
+find_package(ftxui CONFIG REQUIRED)
 find_package(reproc++ CONFIG REQUIRED)
 find_package(unofficial-tree-sitter CONFIG REQUIRED)
 find_package(unofficial-tree-sitter-cpp CONFIG REQUIRED)
@@ -62,6 +63,8 @@ else()
   target_sources(pickygit_git PRIVATE src/git/env_posix.cpp)
 endif()
 pickygit_layer(app PUBLIC pickygit_core PRIVATE pickygit_lang pickygit_git)
+pickygit_layer(tui PUBLIC pickygit_core PRIVATE ftxui::component)
+target_include_directories(pickygit_tui PRIVATE src/tui)
 pickygit_layer(cli PRIVATE pickygit_app CLI11::CLI11 nlohmann_json::nlohmann_json)
 
 if(WIN32)
@@ -80,7 +83,7 @@ set_source_files_properties(tests/unit/main.cpp PROPERTIES
 target_include_directories(pickygit_unit PRIVATE tests/unit)
 target_compile_definitions(pickygit_unit PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_unit PRIVATE pickygit_core pickygit_lang pickygit_git pickygit_app
-  reproc++ doctest::doctest)
+  pickygit_tui reproc++ doctest::doctest nlohmann_json::nlohmann_json)
 if(WIN32)
   file(TO_CMAKE_PATH "$ENV{USERPROFILE}/.cache/pickygit-corpus" corpus)
 else()
@@ -113,7 +116,12 @@ if(WIN32)
   add_executable(pickygit_missing_handle tests/probe/missing_handle_windows.cpp)
   target_link_libraries(pickygit_missing_handle PRIVATE pickygit_core)
   set(missing_handle $<TARGET_FILE:pickygit_missing_handle>)
+  set(keys tests/probe/keys_windows.cpp)
+else()
+  set(keys tests/probe/keys_posix.cpp)
 endif()
+add_executable(pickygit_keys_probe tests/probe/keys_probe.cpp ${keys} ${streams})
+target_link_libraries(pickygit_keys_probe PRIVATE pickygit_core ftxui::component)
 file(GLOB bin_sources CONFIGURE_DEPENDS tests/bin/*.cpp)
 add_executable(pickygit_bin ${bin_sources} tests/unit/fixture.cpp)
 set_source_files_properties(tests/bin/main.cpp PROPERTIES
@@ -123,7 +131,8 @@ target_compile_definitions(pickygit_bin PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_bin PRIVATE pickygit_core pickygit_git reproc++ doctest::doctest
   nlohmann_json::nlohmann_json ApprovalTests::ApprovalTests)
 add_test(NAME bin COMMAND pickygit_bin $<TARGET_FILE:pickygit> $<TARGET_FILE:pickygit_assert_probe>
-  $<TARGET_FILE:pickygit_bug_probe> $<TARGET_FILE:pickygit_unit> ${missing_handle}
+  $<TARGET_FILE:pickygit_bug_probe> $<TARGET_FILE:pickygit_unit>
+  $<TARGET_FILE:pickygit_keys_probe> ${missing_handle}
   WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
 foreach(fuzz_target IN ITEMS diff_parser plan_json)

@@ -6,6 +6,7 @@
     "approval-tests-cpp",
     "cli11",
     "doctest",
+    "ftxui",
     "nlohmann-json",
     "reproc",
     "tree-sitter",
