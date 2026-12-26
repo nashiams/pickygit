@@ -13,9 +13,12 @@
 #include "core/diff/diff.hpp"
 #include "core/diff/utf8.hpp"
 #include "core/imports/imports.hpp"
+#include "core/json/plan_json.hpp"
 #include "core/plan/plan.hpp"
+#include "core/title/style.hpp"
 #include "git/change.hpp"
 #include "git/git.hpp"
+#include "git/history.hpp"
 #include "git/repo.hpp"
 #include "lang/lang.hpp"
 #include "plan_file.hpp"
@@ -136,16 +139,25 @@ Result<Planned> plan_diff(const Repo& repo, const Uncommitted& change) {
   if (!listed) {
     return std::unexpected(listed.error());
   }
+  const Result<History> history = read_history(repo, change);
+  if (!history) {
+    return std::unexpected(history.error());
+  }
   std::map<std::string, Kind> kinds = kinds_of(*listed);
-  Planned planned{
-      .base = change.base, .tree = change.tree, .branch = change.branch, .files = {}, .plan = {}};
+  Planned planned{.base = change.base,
+                  .tree = change.tree,
+                  .branch = change.branch,
+                  .files = {},
+                  .plan = {},
+                  .style = style_of(*history)};
   for (std::size_t at = 0; at < diffs->size(); ++at) {
     const Kind kind = kinds[(*diffs)[at].new_path];
     planned.files.push_back(changed(std::move((*diffs)[at]), (*texts)[at], kind));
   }
-  std::optional<Plan> saved = app_detail::saved_plan(repo, planned);
+  std::optional<SavedPlan> saved = app_detail::saved_plan(repo, planned);
   if (saved) {
-    planned.plan = *std::move(saved);
+    planned.version = saved->version;
+    planned.plan = std::move(saved->plan);
     return planned;
   }
   planned.plan = plan(planned.files);
