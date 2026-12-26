@@ -1,0 +1,40 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/plan/plan.hpp"
+namespace pickygit {
+struct Documents {
+  std::uint64_t count{};
+  std::map<std::string, std::uint64_t, std::less<>> holding{};
+  bool operator==(const Documents&) const = default;
+};
+using Weights = std::map<std::string, std::uint64_t, std::less<>>;
+std::vector<std::string> words_in(std::string_view text);
+std::vector<std::size_t> sample_picks(std::size_t blobs);
+std::vector<std::size_t> sample_within(std::span<const std::uint64_t> sizes);
+Documents documents_of(std::span<const std::string> sample,
+                       std::span<const std::vector<std::string>> changed);
+std::uint64_t isqrt(std::uint64_t value);
+std::uint64_t holding_of(const Documents& documents, std::string_view word);
+std::uint64_t idf(std::uint64_t count, std::uint64_t holding);
+Weights weights_of(std::string_view path, std::span<const std::string> words,
+                   const Documents& documents);
+using Entries = std::map<std::uint32_t, std::uint64_t>;
+struct Interned {
+  std::vector<Entries> files{};
+  std::size_t keys{};
+};
+Interned interned(std::span<const Weights> files);
+std::uint64_t dot_of(const Entries& one, const Entries& other);
+std::vector<std::uint32_t> groups_of(std::span<const Weights> files);
+bool content_file(const ChangedFile& file);
+std::vector<std::uint32_t> content_groups(std::span<const ChangedFile> files,
+                                          std::span<const std::string> sample);
+}
