@@ -1,0 +1,1 @@
+{"schema":2,"base":"7c674d9e72017ed25f6d2b5e497a1368086b6a6f","version":1,"commits":[{"hunks":["bash_completions.go:11"]},{"hunks":["cobra_test.go:919"]},{"hunks":["command.go:993"]}],"unplaced":[],"left_out":[]}

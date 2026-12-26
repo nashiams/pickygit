@@ -21,8 +21,15 @@ build/check/pickygit --version
 
 The first command configures, builds and runs the quick tests. Every build also runs the lint and
 clang-tidy, and the quick tests run under AddressSanitizer and UndefinedBehaviorSanitizer.
-`cmake --workflow --preset heavy` makes a release build and runs the slow tests, the ones with very
-large inputs, without sanitizers.
+`cmake --workflow --preset heavy` makes a release build and runs, without sanitizers, the slow tests,
+the ones with very large inputs, and the tests of the mutation gate in `tools/gate`.
+
+The tests plan real changes from the repositories in `tests/corpus/repos.tsv`, each fetched once at
+its pinned commit into `~/.cache/pickygit-corpus`. For each change in `tests/corpus/changes.tsv`
+the printed plan and the saved plan must match their approved files in `tests/corpus/approved/`,
+and how closely the plan's commits group the changed lines the way the authors' own commits did
+must not fall below the repository's row in `tests/corpus/scores.tsv`. `python tools/corpus.py pick <folder>` picks the
+changes again from the repositories fetched into that folder and writes `tests/corpus/changes.tsv`.
 
 ## Download
 
