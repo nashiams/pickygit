@@ -102,13 +102,11 @@ std::optional<std::vector<Hunk>> hunks_of(std::string_view hunks) {
 }
 }
 
-TEST_CASE("an edit gives its paths, modes, blob ids and hunk") {
+TEST_CASE("an edit gives its paths, modes and hunk") {
   CHECK(one_file(edit) == FileDiff{.old_path = "edit.txt",
                                    .new_path = "edit.txt",
                                    .old_mode = "100644",
                                    .new_mode = "100644",
-                                   .old_id = "4cb29ea38f70d7c61b2a3a25b02e3bdf44905402",
-                                   .new_id = "ddc897f039f57aa91e16efa6dfde386c4255206f",
                                    .hunks = {{.old_start = 1,
                                               .old_count = 3,
                                               .new_start = 1,
@@ -121,8 +119,6 @@ TEST_CASE("a new file has no old mode, and a deleted file no new mode") {
                                     .new_path = "new.txt",
                                     .old_mode = "",
                                     .new_mode = "100755",
-                                    .old_id = "0000000000000000000000000000000000000000",
-                                    .new_id = "3e757656cf36eca53338e520d134963a44f793f8",
                                     .hunks = {{.old_start = 0,
                                                .old_count = 0,
                                                .new_start = 1,
@@ -132,8 +128,6 @@ TEST_CASE("a new file has no old mode, and a deleted file no new mode") {
                                       .new_path = "del.txt",
                                       .old_mode = "100644",
                                       .new_mode = "",
-                                      .old_id = "286c5f5776916d7d7d5849988ca9d83e722cf9c2",
-                                      .new_id = "0000000000000000000000000000000000000000",
                                       .hunks = {{.old_start = 1,
                                                  .old_count = 1,
                                                  .new_start = 0,
@@ -146,8 +140,6 @@ TEST_CASE("an empty new file takes its path from the diff --git line and has no 
                                     .new_path = "empty.txt",
                                     .old_mode = "",
                                     .new_mode = "100644",
-                                    .old_id = "0000000000000000000000000000000000000000",
-                                    .new_id = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
                                     .hunks = {}});
 }
 
@@ -157,8 +149,6 @@ TEST_CASE("a no-newline marker stays in the hunk and counts on neither side") {
                  .new_path = "nonl.txt",
                  .old_mode = "100644",
                  .new_mode = "100644",
-                 .old_id = "1a9d148bf98de813bde551440c93d0af108af1b3",
-                 .new_id = "7adf2e50d93981ee83810afbd3ab196550ea123c",
                  .hunks = {{.old_start = 1,
                             .old_count = 1,
                             .new_start = 1,
@@ -199,8 +189,6 @@ TEST_CASE("a path git quotes is unquoted") {
                                      .new_path = "tab\tname",
                                      .old_mode = "100644",
                                      .new_mode = "100644",
-                                     .old_id = "bca70f35318f31dd1d1d1d2d2e64c19b880899ff",
-                                     .new_id = "8a08eba85c872cd83776ed37dd9c6de453c789c2",
                                      .hunks = {{.old_start = 1,
                                                 .old_count = 1,
                                                 .new_start = 1,
@@ -255,8 +243,6 @@ TEST_CASE("--- and +++ name the paths, with a tab after a name that has a space"
                  .new_path = "z w",
                  .old_mode = "100644",
                  .new_mode = "100644",
-                 .old_id = std::string(old_id),
-                 .new_id = std::string(new_id),
                  .hunks = {{.old_start = 1,
                             .old_count = 1,
                             .new_start = 1,
@@ -299,8 +285,6 @@ TEST_CASE("blob ids are 40 or 64 lower-case hex digits, and modes are git's") {
                  .new_path = "x",
                  .old_mode = "100755",
                  .new_mode = "100755",
-                 .old_id = from,
-                 .new_id = to,
                  .hunks = {}});
   CHECK(one_file(file_with("a/x b/x", index_line(std::string(39, '1'), new_id, ""))) ==
         std::nullopt);

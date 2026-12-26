@@ -1,11 +1,11 @@
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <ranges>
 #include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>
@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "core/base.hpp"
@@ -20,11 +21,8 @@
 #include "git/git.hpp"
 namespace pickygit {
 namespace {
-std::size_t number(std::string_view digits) {
-  std::size_t value{};
-  return std::from_chars(digits.data(), digits.data() + digits.size(), value).ec == std::errc{}
-             ? value
-             : std::size_t{};
+std::optional<std::size_t> leading_number(std::string_view text) {
+  return to_number<std::size_t>(text.substr(0, text.find_first_not_of("0123456789")));
 }
 
 std::string_view subcommand(const std::vector<std::string>& args) {
@@ -54,26 +52,25 @@ std::unexpected<Error> failure(const std::vector<std::string>& args, std::string
 }
 
 std::error_code start(reproc::process& process, const Git& git,
-                      const std::vector<std::string>& args, const std::string& index) {
+                      const std::vector<std::string>& args, const Index& index) {
   PICKYGIT_ASSERT(std::ranges::none_of(args, [](const std::string& arg) { return arg.empty(); }));
-  PICKYGIT_ASSERT(remove_variable("GIT_DIFF_OPTS"));
-  PICKYGIT_ASSERT(remove_variable("GIT_FLUSH"));
-  PICKYGIT_ASSERT(set_variable("LANGUAGE", "C"));
-  PICKYGIT_ASSERT(remove_variable("GIT_INDEX_FILE"));
-  PICKYGIT_ASSERT(index.empty() || set_variable("GIT_INDEX_FILE", index));
   std::vector<std::string> command{git.program, "-c", "core.fsmonitor=false", "-c",
                                    "maintenance.auto=false"};
   command.insert(command.end(), args.begin(), args.end());
-  const std::string log = index + ".log";
   reproc::options options{};
+  options.env.behavior = reproc::env::empty;
+  options.env.extra =
+      environment_with({{.name = "GIT_DIFF_OPTS", .value = std::nullopt},
+                        {.name = "GIT_FLUSH", .value = std::nullopt},
+                        {.name = "LANGUAGE", .value = "C"},
+                        {.name = "GIT_INDEX_FILE",
+                         .value = index.file.empty() ? std::nullopt : std::optional(index.file)}});
   options.redirect.in.type = reproc::redirect::pipe;
   options.redirect.out.type = reproc::redirect::pipe;
-  options.redirect.err.type = index.empty() ? reproc::redirect::pipe : reproc::redirect::path_;
-  options.redirect.err.path = index.empty() ? nullptr : log.c_str();
+  options.redirect.err.type = index.log.empty() ? reproc::redirect::pipe : reproc::redirect::path_;
+  options.redirect.err.path = index.log.empty() ? nullptr : index.log.c_str();
   options.working_directory = git.folder.c_str();
-  const std::error_code started = process.start(command, options);
-  PICKYGIT_ASSERT(remove_variable("GIT_INDEX_FILE"));
-  return started;
+  return process.start(command, options);
 }
 
 std::error_code send(reproc::process& process, std::string_view input) {
@@ -90,16 +87,16 @@ std::error_code send(reproc::process& process, std::string_view input) {
 }
 
 Result<std::string> finish(reproc::process& process, const std::vector<std::string>& args,
-                           std::error_code error, std::string err, const std::string& index = {}) {
+                           std::error_code error, std::string err, const std::string& log = {}) {
   std::string out{};
   const std::error_code closed = process.close(reproc::stream::in);
   const std::error_code drained =
       reproc::drain(process, reproc::sink::string(out), reproc::sink::string(err));
   const auto [status, waited] = process.wait(reproc::infinite);
-  if (!index.empty()) {
-    const std::filesystem::path log(std::u8string(index.begin(), index.end()) + u8".log");
-    if (std::getline(std::ifstream(log, std::ios::binary), err, '\0')) {
-      std::ofstream(log, std::ios::binary).close();
+  if (!log.empty()) {
+    const std::filesystem::path file(std::u8string(log.begin(), log.end()));
+    if (std::getline(std::ifstream(file, std::ios::binary), err, '\0')) {
+      std::ofstream(file, std::ios::binary).close();
     }
   }
   error = error ? error : (closed ? closed : (drained ? drained : waited));
@@ -140,8 +137,9 @@ std::size_t answer_size(std::string_view pending, std::size_t request, Answer an
     return 0;
   }
   const std::string_view header = pending.substr(0, line);
-  const std::string_view last = header.substr(header.rfind(' ') + 1);
-  return last == "missing" ? line + 1 : line + number(last) + 2;
+  const std::optional<std::size_t> size =
+      to_number<std::size_t>(header.substr(header.rfind(' ') + 1));
+  return answer == Answer::line || !size ? line + 1 : line + *size + 2;
 }
 
 std::error_code read_answer(reproc::process& process, std::string& pending, std::string& text,
@@ -166,13 +164,13 @@ std::error_code read_answer(reproc::process& process, std::string& pending, std:
 }
 
 Result<std::string> Git::run(const std::vector<std::string>& args, std::string_view input,
-                             const std::string& index) const {
+                             const Index& index) const {
   reproc::process process{};
   std::error_code error = start(process, *this, args, index);
   if (!error) {
     error = send(process, input);
   }
-  return finish(process, args, error, {}, index);
+  return finish(process, args, error, {}, index.log);
 }
 
 Result<std::vector<std::string>> Git::exchange(const std::vector<std::string>& args,
@@ -198,13 +196,30 @@ Result<std::vector<std::string>> Git::exchange(const std::vector<std::string>& a
   return finish(process, args, error, err).transform([&](const std::string&) { return answers; });
 }
 
+Environment environment_with(const std::vector<Variable>& changes) {
+  Environment variables{};
+  for (std::pair<std::string, std::string>& variable : own_environment()) {
+    if (std::ranges::none_of(changes, [&variable](const Variable& change) {
+          return same_name(change.name, variable.first);
+        })) {
+      variables.push_back(std::move(variable));
+    }
+  }
+  for (const Variable& change : changes) {
+    if (change.value) {
+      variables.emplace_back(change.name, *change.value);
+    }
+  }
+  return variables;
+}
+
 Result<void> check_version(std::string_view out) {
   constexpr std::string_view prefix = "git version ";
   const std::string_view line = out.substr(0, out.find('\n'));
   const std::string_view version = line.substr(std::min(prefix.size(), line.size()));
   const std::size_t dot = version.find('.');
-  if (std::array{number(version.substr(0, dot)), number(version.substr(dot + 1))} >=
-      std::array<std::size_t, 2>{2, 36}) {
+  if (std::array{leading_number(version.substr(0, dot)), leading_number(version.substr(dot + 1))} >=
+      std::array<std::optional<std::size_t>, 2>{2, 36}) {
     return {};
   }
   return std::unexpected(

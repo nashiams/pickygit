@@ -33,6 +33,18 @@ TEST_CASE("a blob longer than a pipe holds arrives whole between short ones aske
                                  "HEAD:nope missing\n", small});
 }
 
+TEST_CASE("a line answer is one line, whatever size the object it names") {
+  const Folder repo = fixture("states/basic");
+  const Git git = git_in(repo.path());
+  const std::string id =
+      git.run({"hash-object", "-w", "--stdin"}, line_of('x', 300000)).value_or("");
+  const std::string small = "61780798228d17af2d34fce4cfbdf35556832472 blob 2\n";
+  CHECK(git.exchange({"cat-file", "--batch-check"},
+                     {"HEAD:sub/b.txt\n", id, "HEAD:nope\n", "HEAD:sub/b.txt\n"}, Answer::line) ==
+        std::vector<std::string>{small, id.substr(0, id.size() - 1) + " blob 300000\n",
+                                 "HEAD:nope missing\n", small});
+}
+
 TEST_CASE("a path longer than a group gets its answer between short paths") {
   const Folder repo = fixture("states/basic");
   write_file(repo.path() + "/.git/info/attributes", "a filter=\nb filter=lfs\n");
@@ -78,7 +90,7 @@ TEST_CASE("a git that stops partway through its requests fails the exchange") {
   }
 }
 
-TEST_CASE("git is asked only for the sides that exist, and for a binary only its new one") {
+TEST_CASE("git is asked for each stored side's text unless binary, and each new side's size") {
   const Folder folder = fixture("states/basic");
   const Folder fake = temp_folder();
   write_file(folder.path() + "/data.bin", std::string("\0old", 4));
@@ -97,10 +109,13 @@ TEST_CASE("git is asked only for the sides that exist, and for a binary only its
   remove_file(folder.path() + "/sub/b.txt");
   const std::string program = git_in(folder.path()).program;
   if (posix()) {
-    const std::string asked = fake.path() + "/asked";
+    const std::string texts = fake.path() + "/texts";
+    const std::string sizes = fake.path() + "/sizes";
     write_file(fake_git(fake.path(), "cat-file"),
-               "#!/bin/sh\ncase \" $* \" in *\" cat-file \"*)\n  tee '" + asked + "' | '" +
-                   program + "' \"$@\"\n  exit ;;\nesac\nexec '" + program + "' \"$@\"\n");
+               "#!/bin/sh\ncase \" $* \" in\n  *\" --batch \"*) tee -a '" + texts + "' | '" +
+                   program + "' \"$@\"\n  exit ;;\n  *\" --batch-check \"*) tee -a '" + sizes +
+                   "' | '" + program + "' \"$@\"\n  exit ;;\nesac\nexec '" + program +
+                   "' \"$@\"\n");
     const PathVariable path(
         {fake.path(), program.substr(0, program.find_last_of('/')), "/usr/bin", "/bin"});
     const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
@@ -112,11 +127,14 @@ TEST_CASE("git is asked only for the sides that exist, and for a binary only its
     }
     CHECK(rows ==
           std::vector<std::string>{"||0", old + "|edited\n|7", "|added\n|6", "||5", "b\n||0"});
-    CHECK(run_git(folder.path(), {"-c", "alias.x=!cat '" + asked + "'", "x"}).out ==
+    CHECK(run_git(folder.path(), {"-c", "alias.x=!cat '" + texts + "'", "x"}).out ==
           id_of(folder.path(), change.tree + ":a.txt") + id_of(folder.path(), "HEAD:a.txt") +
               id_of(folder.path(), change.tree + ":added.txt") +
-              id_of(folder.path(), change.tree + ":data.bin") +
               id_of(folder.path(), "HEAD:sub/b.txt"));
+    CHECK(run_git(folder.path(), {"-c", "alias.x=!cat '" + sizes + "'", "x"}).out ==
+          id_of(folder.path(), change.tree + ":a.txt") +
+              id_of(folder.path(), change.tree + ":added.txt") +
+              id_of(folder.path(), change.tree + ":data.bin"));
   }
 }
 }

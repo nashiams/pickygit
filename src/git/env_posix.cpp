@@ -1,19 +1,12 @@
-#include <stdlib.h>
-
 #include <cstdlib>
 #include <filesystem>
 #include <ranges>
-#include <string>
 #include <string_view>
 #include <vector>
 
 #include "git/env.hpp"
 namespace pickygit {
-bool set_variable(std::string_view name, const std::string& value) {
-  return setenv(std::string(name).c_str(), value.c_str(), 1) == 0;
-}
-
-bool remove_variable(std::string_view name) { return unsetenv(std::string(name).c_str()) == 0; }
+bool same_name(std::string_view one, std::string_view other) { return one == other; }
 
 std::vector<std::filesystem::path> git_candidates() {
   const std::string_view path =

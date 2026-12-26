@@ -6,7 +6,7 @@
 #include "app/plan.hpp"
 #include "changes.hpp"
 #include "core/base.hpp"
-#include "git/env.hpp"
+#include "fixture.hpp"
 
 namespace pickygit {
 inline Planned planned_in(const std::string& folder) {

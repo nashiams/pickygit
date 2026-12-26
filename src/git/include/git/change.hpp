@@ -20,6 +20,8 @@ struct FileText {
   std::string new_text{};
   std::uint64_t new_bytes{};
   std::string filter{};
+  bool binary{};
+  bool link{};
 };
 Result<Uncommitted> read_change(const Repo& repo);
 Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& change,

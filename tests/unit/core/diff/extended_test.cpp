@@ -1,6 +1,5 @@
 #include <doctest/doctest.h>
 
-#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -53,34 +52,16 @@ index 098c8e15a574d5a2f84e596daeb8ac3913bde079..00ca5215eed540958c2755c1f15df6af
 constexpr std::string_view new_binary = R"(diff --git a/new.bin b/new.bin
 new file mode 100644
 index 0000000000000000000000000000000000000000..f8619d3a35267a7b54f09715e53bb91425ca86c9
-GIT binary patch
-literal 7
-OcmZQzU|`5gEe8Msk^xHq
-
-literal 0
-HcmV?d00001
-
+Binary files /dev/null and b/new.bin differ
 )";
 constexpr std::string_view edited_binary = R"(diff --git a/edited.bin b/edited.bin
 index d3f809cf21857dc722c688b4311d3554910f8e5e..111ac85e6788a956e55197d364790d2e6949d916 100644
-GIT binary patch
-delta 9
-Qcmcc2f0=*7C3Z$;02JK=QUCw|
-
-delta 9
-Qcmcc2f0=*7C3Z$802JH<Q2+n{
-
+Binary files a/edited.bin and b/edited.bin differ
 )";
 constexpr std::string_view deleted_binary = R"(diff --git a/gone.bin b/gone.bin
 deleted file mode 100644
 index 2c8eac44e7b1d5e7195f112c6f34c1f7bf039a24..0000000000000000000000000000000000000000
-GIT binary patch
-literal 0
-HcmV?d00001
-
-literal 5
-McmZQb&(BK*00b`qssI20
-
+Binary files a/gone.bin and /dev/null differ
 )";
 
 std::optional<FileDiff> one_file(std::string_view text) {
@@ -89,18 +70,6 @@ std::optional<FileDiff> one_file(std::string_view text) {
     return std::nullopt;
   }
   return files->front();
-}
-
-std::string data(char tag, std::size_t size) {
-  return std::string(1, tag) + std::string(size, '0');
-}
-
-std::optional<FileDiff> binary_with(const std::vector<std::string>& patch) {
-  std::string text = "diff --git a/b.bin b/b.bin\nnew file mode 100644\nGIT binary patch\n";
-  for (const std::string& line : patch) {
-    text += line + "\n";
-  }
-  return one_file(text);
 }
 
 std::optional<FileDiff> with_header(std::string_view names, std::string_view header) {
@@ -113,21 +82,15 @@ TEST_CASE("a pure rename has both paths and nothing else") {
                                           .new_path = "pure_new.txt",
                                           .old_mode = "",
                                           .new_mode = "",
-                                          .old_id = "",
-                                          .new_id = "",
-                                          .binary = false,
                                           .hunks = {}});
 }
 
-TEST_CASE("a rename with edits has both paths, the ids and the hunk") {
+TEST_CASE("a rename with edits has both paths, the modes and the hunk") {
   CHECK(one_file(rename_with_edit) ==
         FileDiff{.old_path = "ren_old.txt",
                  .new_path = "ren_new.txt",
                  .old_mode = "100644",
                  .new_mode = "100644",
-                 .old_id = "71ac1b5791204c80666ab1a4f9886b79e982739c",
-                 .new_id = "b9a82af054004ae75bdcf37f94b0215ab84fae9f",
-                 .binary = false,
                  .hunks = {{.old_start = 5,
                             .old_count = 4,
                             .new_start = 5,
@@ -149,8 +112,6 @@ TEST_CASE("a symlink and a submodule keep their modes") {
                  .new_path = "newlink",
                  .old_mode = "",
                  .new_mode = "120000",
-                 .old_id = "0000000000000000000000000000000000000000",
-                 .new_id = "27fa34919ae70aa0d7eaccdfbf393cfc440e7d25",
                  .hunks = {{.old_start = 0,
                             .old_count = 0,
                             .new_start = 1,
@@ -162,8 +123,6 @@ TEST_CASE("a symlink and a submodule keep their modes") {
             .new_path = "sub",
             .old_mode = "160000",
             .new_mode = "160000",
-            .old_id = "098c8e15a574d5a2f84e596daeb8ac3913bde079",
-            .new_id = "00ca5215eed540958c2755c1f15df6af49e02c8e",
             .hunks = {{.old_start = 1,
                        .old_count = 1,
                        .new_start = 1,
@@ -172,79 +131,40 @@ TEST_CASE("a symlink and a submodule keep their modes") {
                                  "+Subproject commit 00ca5215eed540958c2755c1f15df6af49e02c8e"}}}});
 }
 
-TEST_CASE("a new, an edited and a deleted binary are marked binary and have no hunk") {
+TEST_CASE("a new, an edited and a deleted binary have no hunk") {
   CHECK(one_file(new_binary) == FileDiff{.old_path = "new.bin",
                                          .new_path = "new.bin",
                                          .old_mode = "",
                                          .new_mode = "100644",
-                                         .old_id = "0000000000000000000000000000000000000000",
-                                         .new_id = "f8619d3a35267a7b54f09715e53bb91425ca86c9",
-                                         .binary = true,
                                          .hunks = {}});
   CHECK(one_file(edited_binary) == FileDiff{.old_path = "edited.bin",
                                             .new_path = "edited.bin",
                                             .old_mode = "100644",
                                             .new_mode = "100644",
-                                            .old_id = "d3f809cf21857dc722c688b4311d3554910f8e5e",
-                                            .new_id = "111ac85e6788a956e55197d364790d2e6949d916",
-                                            .binary = true,
                                             .hunks = {}});
   CHECK(one_file(deleted_binary) == FileDiff{.old_path = "gone.bin",
                                              .new_path = "gone.bin",
                                              .old_mode = "100644",
                                              .new_mode = "",
-                                             .old_id = "2c8eac44e7b1d5e7195f112c6f34c1f7bf039a24",
-                                             .new_id = "0000000000000000000000000000000000000000",
-                                             .binary = true,
                                              .hunks = {}});
 }
 
-TEST_CASE("a binary between two text files ends at its second block") {
+TEST_CASE("a binary between two files ends at its Binary files line") {
   const std::string text = std::string(new_binary) + std::string(mode_only);
   CHECK(parse_diff(text) == std::vector{one_file(new_binary).value_or(FileDiff{}),
                                         one_file(mode_only).value_or(FileDiff{})});
 }
 
-TEST_CASE("each data line tag stands for its byte count") {
-  const std::string full = data('z', 65);
-  const std::string tail = data('H', 10);
-  const FileDiff readable{
-      .old_path = "b.bin", .new_path = "b.bin", .new_mode = "100644", .binary = true, .hunks = {}};
-  for (std::size_t bytes = 1; bytes <= 52; ++bytes) {
-    const char tag = static_cast<char>(bytes <= 26 ? 'A' + bytes - 1 : 'a' + bytes - 27);
-    const std::size_t size = (bytes + 3) / 4 * 5;
-    for (std::size_t length = size - 5; length <= size + 5; ++length) {
-      CAPTURE(bytes);
-      CAPTURE(length);
-      const std::string line = data(tag, length);
-      const std::optional<FileDiff> expected =
-          length == size ? std::optional{readable} : std::nullopt;
-      CHECK(binary_with({"literal 1", full, line, "", "literal 0", tail, ""}) == expected);
-      CHECK(binary_with({"literal 1", line, full, "", "literal 0", tail, ""}) == expected);
-      CHECK(binary_with({"delta 1", full, line, full, "", "literal 0", tail, ""}) == expected);
-      CHECK(binary_with({"literal 1", tail, "", "literal 0", full, line, full, ""}) == expected);
-      CHECK(binary_with({"literal 1", tail, "", "delta 0", full, line, full, ""}) == expected);
-    }
-  }
-}
-
-TEST_CASE("a broken binary block is unreadable") {
-  const std::string tail = data('H', 10);
-  CHECK(binary_with({"literal 1", data('A', 4), "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 4", data('D', 10), "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 9", data('z', 70), "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 9", "~", "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 9", data('{', 70), "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 9", data('0', 5), "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal x", tail, "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"copy 8", tail, "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 8", tail, "", "literal 0", tail}) == std::nullopt);
-  CHECK(binary_with({"literal 8", tail, "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 8", tail, " ", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 8", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"", "literal 8", tail, "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({tail, "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({}) == std::nullopt);
+TEST_CASE("a Binary files line ends a file only as its last line, and only when it says differ") {
+  const std::string added = "new file mode 100644\n";
+  CHECK(with_header("a/b.bin b/b.bin", added + "Binary files /dev/null and b/b.bin differ\n") ==
+        FileDiff{.old_path = "b.bin", .new_path = "b.bin", .new_mode = "100644", .hunks = {}});
+  CHECK(with_header("a/b.bin b/b.bin", added + "Binary files /dev/null and b/b.bin differs\n") ==
+        std::nullopt);
+  CHECK(with_header("a/b.bin b/b.bin", added + "Binary files /dev/null and b/b.bin differ\nx\n") ==
+        std::nullopt);
+  CHECK(with_header("a/b.bin b/b.bin", added + "Binary file /dev/null and b/b.bin differ\n") ==
+        std::nullopt);
 }
 
 TEST_CASE("a similarity index is a number and a percent sign") {

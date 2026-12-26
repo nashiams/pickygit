@@ -9,7 +9,6 @@
 #include "core/diff/diff.hpp"
 #include "fixture.hpp"
 #include "git/change.hpp"
-#include "git/env.hpp"
 #include "git/git.hpp"
 #include "git/repo.hpp"
 
@@ -20,6 +19,11 @@ TEST_CASE("git 2.36 and newer pass the version check, older git fails it") {
   CHECK(check_version("git version 2.36.0.windows.1\n"));
   CHECK(check_version("git version 2.100.2\n"));
   CHECK(check_version("git version 3.0.0\n"));
+  CHECK(check_version("git version 2.47.1\n"));
+  CHECK(check_version("git version 2.58.0\n"));
+  CHECK(check_version("git version 2.39.5\n"));
+  CHECK(check_version("git version 2.36x0\n"));
+  CHECK(check_version("git version 3.x\n"));
   CHECK(usage_error(check_version("git version 2.35.9")) ==
         "git 2.36 or newer is needed, found 2.35.9");
   CHECK(usage_error(check_version(std::string_view("git version 2.359", 16))) ==
@@ -87,14 +91,22 @@ TEST_CASE("a run that cannot start git fails with the system's reason") {
   CHECK(usage_error(git.run({"status"})) == "git status failed: " + reason.message());
 }
 
-TEST_CASE("a run on a private index gives git's error line, and only that run's") {
+TEST_CASE("a run's index file and its error log are each the run's own") {
   const Folder repo = fixture("states/basic");
   const Git git = git_in(repo.path());
   const std::string own = repo.path() + "/.git/private.index";
-  CHECK(usage_error(git.run({"ls-files", "--error-unmatch", "nope"}, {}, own)) ==
+  const std::string log = repo.path() + "/.git/private.log";
+  const std::vector<std::string> index{"rev-parse", "--git-path", "index"};
+  CHECK(usage_error(
+            git.run({"ls-files", "--error-unmatch", "nope"}, {}, {.file = own, .log = log})) ==
         "git ls-files failed: error: pathspec 'nope' did not match any file(s) known to git");
-  CHECK(usage_error(git.run({"rev-parse", "--verify", "--quiet", "nope"}, {}, own)) ==
-        "git rev-parse failed: ");
+  CHECK(usage_error(git.run({"rev-parse", "--verify", "--quiet", "nope"}, {},
+                            {.file = own, .log = log})) == "git rev-parse failed: ");
+  CHECK(git.run(index, {}, {.file = own, .log = {}}) == own + "\n");
+  CHECK(git.run(index, {}, {.file = {}, .log = log}) == ".git/index\n");
+  CHECK(usage_error(git.run({"rev-parse", "--verify", "nope"}, {}, {.file = {}, .log = log})) ==
+        "git rev-parse failed: fatal: Needed a single revision");
+  CHECK(file_text(log).empty());
 }
 
 TEST_CASE("input reaches git's stdin") {
@@ -105,18 +117,18 @@ TEST_CASE("input reaches git's stdin") {
         "c1b0730e0133447badcfd47fd144e254807b06e1\n");
 }
 
-TEST_CASE("git never sees an inherited GIT_INDEX_FILE or GIT_DIFF_OPTS") {
+TEST_CASE("git never sees an inherited GIT_INDEX_FILE or GIT_DIFF_OPTS, and they stay set") {
   const Folder repo = fixture("states/basic");
   const Git git = git_in(repo.path());
   const std::vector<std::string> index{"rev-parse", "--git-path", "index"};
   const std::string own = repo.path() + "/.git/private.index";
-  CHECK(set_variable("GIT_INDEX_FILE", repo.path() + "/.git/other.index"));
+  const std::string other = repo.path() + "/.git/other.index";
+  CHECK(set_variable("GIT_INDEX_FILE", other));
   CHECK(set_variable("GIT_DIFF_OPTS", "-u12"));
   CHECK(git.run(index) == ".git/index\n");
-  CHECK(git.run(index, {}, own) == own + "\n");
-  CHECK(run_git(repo.path(), index).out == ".git/index\n");
-  CHECK(git.run(index) == ".git/index\n");
-  CHECK(set_variable("GIT_DIFF_OPTS", "-u12"));
+  CHECK(git.run(index, {}, {.file = own, .log = {}}) == own + "\n");
+  CHECK(run_git(repo.path(), index).out == other + "\n");
+  CHECK(remove_variable("GIT_INDEX_FILE"));
   CHECK(run_git(repo.path(), {"diff"}).out ==
         "diff --git a/a.txt b/a.txt\n"
         "index 0ff3bbb..6c69c71 100644\n"
@@ -191,7 +203,9 @@ TEST_CASE("git's messages are pinned to English, and the user's locale reaches w
   CHECK(set_variable("LANGUAGE", "de"));
   CHECK(git_in(folder.path()).run({"-c", "alias.locale=!echo $LC_ALL $LANGUAGE", "locale"}) ==
         "de_DE.UTF-8 C\n");
+  CHECK(run_git(folder.path(), {"-c", "alias.locale=!echo $LANGUAGE", "locale"}).out == "de\n");
   CHECK(remove_variable("LC_ALL"));
+  CHECK(remove_variable("LANGUAGE"));
 }
 
 TEST_CASE("git sees fsmonitor and auto maintenance off over the repo's own settings") {

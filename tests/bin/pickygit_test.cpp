@@ -83,7 +83,7 @@ TEST_CASE("an empty argument to git is a bug line from src/git/git.cpp") {
       "std::ranges::none_of(args, [](const std::string& arg) { return arg.empty(); })";
   CHECK(cut_file(run_program({programs().unit, "--no-intro", "--no-skip",
                               "--test-case=an empty argument to git is a bug"}),
-                 "src/git/git.cpp") == Ran{4, "", bug_line(expr, "src/git/git.cpp", 58)});
+                 "src/git/git.cpp") == Ran{4, "", bug_line(expr, "src/git/git.cpp", 56)});
 }
 
 TEST_CASE("a bug line escapes the bytes of its text that are not utf-8") {
