@@ -71,14 +71,14 @@ TEST_CASE("two runs give the same plan and leave git status as it was") {
 }
 
 TEST_CASE("nothing uncommitted gives a plan with no commits") {
-  const Folder repo = fixture("states/clean");
+  const Folder repo = real_tip("cobra", 3);
   const Planned planned = planned_in(repo.path());
   CHECK(planned.files.empty());
   CHECK(planned.plan == Plan{});
 }
 
 TEST_CASE("git lfs files are binary assets that count their pointers' bytes") {
-  const Folder repo = fixture("states/clean");
+  const Folder repo = real_tip("cobra", 3);
   write_file(repo.path() + "/old.png", pointer('1'));
   write_file(repo.path() + "/out/notes.txt", pointer('3'));
   write_file(repo.path() + "/in/data.json", "{}\n");
@@ -100,7 +100,7 @@ TEST_CASE("git lfs files are binary assets that count their pointers' bytes") {
 }
 
 TEST_CASE("a file moved out of git lfs is one piece with all its changed lines") {
-  const Folder repo = fixture("states/clean");
+  const Folder repo = real_tip("cobra", 3);
   write_file(repo.path() + "/logo.svg", pointer('1'));
   commit_all(repo.path());
   write_file(repo.path() + "/logo.svg", "<svg>\n <a/>\n <b/>\n</svg>\n");
@@ -123,7 +123,7 @@ TEST_CASE("a file renamed between text and binary is a binary asset, either way"
        {std::array{text_name, binary_name, lines, binary},
         std::array{binary_name, text_name, binary, lines}}) {
     CAPTURE(from);
-    const Folder repo = fixture("states/clean");
+    const Folder repo = real_tip("cobra", 3);
     write_file(repo.path() + "/" + from, old_text);
     commit_all(repo.path());
     move_file(repo.path() + "/" + from, repo.path() + "/" + to);
@@ -140,7 +140,7 @@ TEST_CASE("a file renamed with no change is a binary asset when either path's at
   for (const auto& [from, to] : {std::array<std::string, 2>{"notes.txt", "notes.dat"},
                                  std::array<std::string, 2>{"notes.dat", "notes.txt"}}) {
     CAPTURE(from);
-    const Folder repo = fixture("states/clean");
+    const Folder repo = real_tip("cobra", 3);
     write_file(repo.path() + "/.gitattributes", "*.dat binary\n");
     write_file(repo.path() + "/" + from, "one\ntwo\n");
     commit_all(repo.path());
@@ -186,7 +186,7 @@ TEST_CASE("renames pair as git's diff pairs them, up to a thousand files and pas
 }
 
 TEST_CASE("a binary file named like code is not code and imports nothing") {
-  const Folder repo = fixture("states/clean");
+  const Folder repo = real_tip("cobra", 3);
   write_file(repo.path() + "/util.py", "x = 1\n");
   write_file(repo.path() + "/app.py", "import util\n" + std::string(1, '\0'));
   const Planned planned = planned_in(repo.path());
@@ -198,7 +198,7 @@ TEST_CASE("a binary file named like code is not code and imports nothing") {
 }
 
 TEST_CASE("a submodule is config, new, moved or deleted, even when it is named like code") {
-  const Folder repo = fixture("states/clean");
+  const Folder repo = real_tip("cobra", 3);
   {
     const Folder gone(repo.path() + "/gone.ts");
     for (const std::string name : {"gone.ts", "old.ts"}) {
@@ -219,7 +219,7 @@ TEST_CASE("a submodule is config, new, moved or deleted, even when it is named l
 }
 
 TEST_CASE("a deleted file goes after the files that imported it, from where they were") {
-  const Folder repo = fixture("states/clean");
+  const Folder repo = real_tip("cobra", 3);
   const std::string shared =
       "export const one = 1;\nexport const two = 2;\nexport const three = 3;\n";
   write_file(repo.path() + "/src/lib/gone.ts", "export const gone = 1;\n");
@@ -232,7 +232,7 @@ TEST_CASE("a deleted file goes after the files that imported it, from where they
 }
 
 TEST_CASE("a moved file's imports are read from where it moved to") {
-  const Folder repo = fixture("states/clean");
+  const Folder repo = real_tip("cobra", 3);
   write_file(repo.path() + "/old/app.ts",
              "import { two } from \"./util\";\nexport const one = 1;\n");
   commit_all(repo.path());
@@ -243,7 +243,7 @@ TEST_CASE("a moved file's imports are read from where it moved to") {
 }
 
 TEST_CASE("diff text that can't be read, or a path that isn't UTF-8, is refused") {
-  const Folder folder = fixture("states/clean");
+  const Folder folder = real_tip("cobra", 3);
   const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
   const std::string base = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
   CHECK(usage_error(plan_diff(
