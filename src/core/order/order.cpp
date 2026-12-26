@@ -178,9 +178,13 @@ std::uint32_t node_of(std::span<const PathKey> range, Relays& relays, Graph& nex
   return relay->second;
 }
 
-Graph relayed(std::span<const std::string> paths, std::span<const std::span<const Import>> imports,
-              Graph& next) {
-  const PathIndex index = index_paths(paths);
+bool packaged(const std::optional<Language>& language) {
+  return language.transform([](const Language& known) { return known.modules; }) == Modules::folder;
+}
+
+Graph relayed(std::span<const std::string> paths, const std::vector<bool>& in_packages,
+              std::span<const std::span<const Import>> imports, Graph& next) {
+  const PathIndex index = index_paths(paths, in_packages);
   Relays relays;
   Graph uses(paths.size());
   for (const std::uint32_t at : indexes(paths.size())) {
@@ -196,26 +200,30 @@ Graph relayed(std::span<const std::string> paths, std::span<const std::span<cons
 
 Graph import_edges(std::span<const ChangedFile> files) {
   std::vector<std::string> paths;
+  std::vector<bool> in_packages;
   std::vector<std::span<const Import>> imports;
   for (const ChangedFile& file : files) {
     paths.push_back(plan_detail::deleted(file.diff) ? std::string{} : file.diff.new_path);
+    in_packages.push_back(packaged(file.language));
     imports.emplace_back(file.imports);
   }
   Graph next(files.size());
-  Graph uses = relayed(paths, imports, next);
+  Graph uses = relayed(paths, in_packages, imports, next);
   std::ranges::move(uses, next.begin());
   return next;
 }
 
 void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
   std::vector<std::string> paths;
+  std::vector<bool> in_packages;
   std::vector<std::span<const Import>> imports;
   for (const ChangedFile& file : files) {
     paths.push_back(plan_detail::added(file.diff) ? std::string{} : file.diff.old_path);
+    in_packages.push_back(packaged(file.old_language));
     imports.emplace_back(file.old_imports);
   }
   const auto first = static_cast<std::uint32_t>(next.size());
-  const Graph uses = relayed(paths, imports, next);
+  const Graph uses = relayed(paths, in_packages, imports, next);
   std::vector<bool> waits(next.size(), true);
   for (const std::uint32_t at : indexes(files.size())) {
     waits[at] = plan_detail::deleted(files[at].diff);

@@ -10,8 +10,10 @@ namespace pickygit {
 namespace {
 using Paths = std::vector<std::string>;
 
+const Language crate{.modules = Modules::crate};
+
 Paths found(const Paths& changed, const std::string& importer, const std::string& text) {
-  return matched(Language::rust, changed, importer, text);
+  return matched(changed, importer, text);
 }
 
 Candidate full(const std::string& text) { return Candidate{.match = Match::path, .text = text}; }
@@ -20,16 +22,16 @@ using Imports = std::vector<Import>;
 }
 
 TEST_CASE("mod x gives x.rs then x/mod.rs in the declaring file's module folder") {
-  CHECK(candidates(Language::rust, "src/lib.rs", "mod x") ==
+  CHECK(candidates(crate, "src/lib.rs", "mod x") ==
         Imports{{full("src/x.rs"), full("src/x/mod.rs")}});
-  CHECK(candidates(Language::rust, "src/a/mod.rs", "mod x") ==
+  CHECK(candidates(crate, "src/a/mod.rs", "mod x") ==
         Imports{{full("src/a/x.rs"), full("src/a/x/mod.rs")}});
-  CHECK(candidates(Language::rust, "src/main.rs", "mod x") ==
+  CHECK(candidates(crate, "src/main.rs", "mod x") ==
         Imports{{full("src/x.rs"), full("src/x/mod.rs")}});
-  CHECK(candidates(Language::rust, "src/a.rs", "mod x") ==
+  CHECK(candidates(crate, "src/a.rs", "mod x") ==
         Imports{{full("src/a/x.rs"), full("src/a/x/mod.rs")}});
-  CHECK(candidates(Language::rust, "lib.rs", "mod x") == Imports{{full("x.rs"), full("x/mod.rs")}});
-  CHECK(candidates(Language::rust, "tool.rs", "mod x") ==
+  CHECK(candidates(crate, "lib.rs", "mod x") == Imports{{full("x.rs"), full("x/mod.rs")}});
+  CHECK(candidates(crate, "tool.rs", "mod x") ==
         Imports{{full("tool/x.rs"), full("tool/x/mod.rs")}});
 }
 
@@ -38,14 +40,14 @@ TEST_CASE("build.rs and files directly in bin, tests, examples or benches are cr
                                  "tests/it.rs", "a/tests/it.rs", "examples/e.rs", "benches/b.rs"}) {
     CAPTURE(root);
     const std::string folder = root.substr(0, root.rfind('/') + 1);
-    CHECK(candidates(Language::rust, root, "mod x") ==
+    CHECK(candidates(crate, root, "mod x") ==
           Imports{{full(folder + "x.rs"), full(folder + "x/mod.rs")}});
   }
-  CHECK(candidates(Language::rust, "src/xbin/tool.rs", "mod x") ==
+  CHECK(candidates(crate, "src/xbin/tool.rs", "mod x") ==
         Imports{{full("src/xbin/tool/x.rs"), full("src/xbin/tool/x/mod.rs")}});
-  CHECK(candidates(Language::rust, "tests/sub/it.rs", "mod x") ==
+  CHECK(candidates(crate, "tests/sub/it.rs", "mod x") ==
         Imports{{full("tests/sub/it/x.rs"), full("tests/sub/it/x/mod.rs")}});
-  CHECK(candidates(Language::rust, "src/bin.rs", "mod x") ==
+  CHECK(candidates(crate, "src/bin.rs", "mod x") ==
         Imports{{full("src/bin/x.rs"), full("src/bin/x/mod.rs")}});
 }
 
@@ -54,7 +56,7 @@ TEST_CASE("a file whose name only ends like a crate root is a module") {
        {"src/amod.rs", "src/xmod.rs", "src/alib.rs", "src/amain.rs", "src/abuild.rs"}) {
     CAPTURE(importer);
     const std::string folder = importer.substr(0, importer.size() - 3) + "/";
-    CHECK(candidates(Language::rust, importer, "mod x") ==
+    CHECK(candidates(crate, importer, "mod x") ==
           Imports{{full(folder + "x.rs"), full(folder + "x/mod.rs")}});
   }
 }

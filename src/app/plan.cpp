@@ -87,18 +87,6 @@ std::map<std::string, Kind> kinds_of(std::string_view listed) {
   return kinds;
 }
 
-std::optional<std::vector<Import>> imports_of(const std::string& path, std::string_view text) {
-  return code_of(path, text).transform([&path](const Code& code) {
-    std::vector<Import> imports;
-    for (const std::string& import : code.imports) {
-      for (Import& candidate : candidates(code.language, path, import)) {
-        imports.push_back(std::move(candidate));
-      }
-    }
-    return imports;
-  });
-}
-
 ChangedFile changed(FileDiff diff, const FileText& text, const Kind& kind) {
   const std::string_view shown = plan_detail::deleted(diff) ? text.old_text : text.new_text;
   const bool binary = kind.binary || text.filter == "lfs" || shown.starts_with(lfs_pointer);
@@ -110,12 +98,15 @@ ChangedFile changed(FileDiff diff, const FileText& text, const Kind& kind) {
                    .imports = {},
                    .old_imports = {},
                    .new_bytes = text.new_bytes};
+  file.language = languages().language_of(file.diff.new_path);
+  file.old_language = languages().language_of(file.diff.old_path);
   if (!file.binary) {
-    std::optional<std::vector<Import>> imports = imports_of(file.diff.new_path, text.new_text);
+    std::optional<std::vector<Import>> imports =
+        languages().imports_of(file.diff.new_path, text.new_text);
     file.code = imports.has_value();
     file.imports = std::move(imports).value_or(std::vector<Import>{});
     file.old_imports =
-        imports_of(file.diff.old_path, text.old_text).value_or(std::vector<Import>{});
+        languages().imports_of(file.diff.old_path, text.old_text).value_or(std::vector<Import>{});
   }
   return file;
 }

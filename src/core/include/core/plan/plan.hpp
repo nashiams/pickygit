@@ -22,6 +22,8 @@ struct ChangedFile {
   std::vector<Import> imports{};
   std::vector<Import> old_imports{};
   std::uint64_t new_bytes{};
+  std::optional<Language> language{};
+  std::optional<Language> old_language{};
 };
 struct Piece {
   std::uint32_t slot{};

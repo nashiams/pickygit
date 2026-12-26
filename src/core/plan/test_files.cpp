@@ -1,11 +1,9 @@
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
 #include <span>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -14,9 +12,6 @@
 
 namespace pickygit::plan_detail {
 namespace {
-constexpr auto test_suffixes = std::to_array<std::string_view>(
-    {".spec.ts", ".test.ts", "_test.go", "_test.py", "_test.cpp", ".test.cpp"});
-
 std::vector<bool> tests_only(std::span<const ChangedFile> files,
                              std::span<const std::uint32_t> group) {
   std::vector<bool> only(group.size(), true);
@@ -59,10 +54,14 @@ bool is_test(const ChangedFile& file) {
   const std::string& path = file.diff.new_path;
   const std::string base = path.substr(folder_of(path).size());
   const std::string within = '/' + path;
-  const bool named = (base.starts_with("test_") && base.ends_with(".py")) ||
-                     std::ranges::any_of(test_suffixes, [&base](std::string_view suffix) {
-                       return base.ends_with(suffix);
-                     });
+  const bool named =
+      file.language
+          .transform([&base](const Language& language) {
+            return std::ranges::any_of(language.tests, [&base](const TestName& name) {
+              return base.starts_with(name.prefix) && base.ends_with(name.suffix);
+            });
+          })
+          .value_or(false);
   return place_of(file) == Place::middle &&
          (named || within.contains("/tests/") || within.contains("/test/"));
 }

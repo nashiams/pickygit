@@ -9,7 +9,11 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <span>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "core/imports/imports.hpp"
 #include "lang/lang.hpp"
@@ -55,26 +59,124 @@ constexpr std::string_view typescript_query = R"query(
   (expression_statement
     (parenthesized_expression . [(string) @string ((comment)+ . (string) @string)]))
   (#eq? @_call "require") (#not-eq? @_end ";")))query";
+
+std::string_view extension_of(std::string_view path) {
+  return path.substr(std::min(path.rfind('.'), path.size()));
+}
+
+auto reader_for(const std::vector<lang_detail::Reader>& readers, std::string_view path) {
+  return std::ranges::find_if(readers,
+                              [extension = extension_of(path)](const lang_detail::Reader& reader) {
+                                return std::ranges::contains(reader.row.extensions, extension);
+                              });
+}
+}
+
+Languages::Languages(std::span<const Row> rows) {
+  for (const Row& row : rows) {
+    readers_.push_back(lang_detail::compiled(row));
+  }
+}
+
+Languages::~Languages() = default;
+
+std::optional<Language> Languages::language_of(std::string_view path) const {
+  const auto found = reader_for(readers_, path);
+  if (found == readers_.end()) {
+    return std::nullopt;
+  }
+  Language language{.modules = found->row.modules, .extensions = {}, .tests = {}};
+  for (const lang_detail::Reader& reader : readers_) {
+    if (reader.row.modules == language.modules) {
+      language.extensions.insert(language.extensions.end(), reader.row.extensions.begin(),
+                                 reader.row.extensions.end());
+      language.tests.insert(language.tests.end(), reader.row.tests.begin(), reader.row.tests.end());
+    }
+  }
+  return language;
+}
+
+std::optional<Code> Languages::code_of(std::string_view path, std::string_view text) const {
+  const auto found = reader_for(readers_, path);
+  if (found == readers_.end()) {
+    return std::nullopt;
+  }
+  return Code{.modules = found->row.modules, .imports = lang_detail::imports_of(*found, text)};
+}
+
+std::optional<std::vector<Import>> Languages::imports_of(std::string_view path,
+                                                         std::string_view text) const {
+  const std::optional<Code> code = code_of(path, text);
+  if (!code) {
+    return std::nullopt;
+  }
+  const Language language = *language_of(path);
+  std::vector<Import> imports;
+  for (const std::string& import : code->imports) {
+    for (Import& candidate : candidates(language, path, import)) {
+      imports.push_back(std::move(candidate));
+    }
+  }
+  return imports;
+}
+
+std::span<const Row> language_rows() {
+  static const std::array<Row, 8> rows{
+      Row{.modules = Modules::script,
+          .extensions = {".ts"},
+          .tests = {{.suffix = ".spec.ts"}, {.suffix = ".test.ts"}},
+          .grammar = *tree_sitter_typescript(),
+          .query = typescript_query,
+          .defused = true},
+      Row{.modules = Modules::script,
+          .extensions = {".tsx"},
+          .grammar = *tree_sitter_tsx(),
+          .query = typescript_query,
+          .defused = true},
+      Row{.modules = Modules::script,
+          .extensions = {".mts", ".cts"},
+          .grammar = *tree_sitter_typescript(),
+          .query = typescript_query,
+          .defused = true},
+      Row{.modules = Modules::script,
+          .extensions = {".js", ".jsx", ".mjs", ".cjs"},
+          .grammar = *tree_sitter_tsx(),
+          .query = typescript_query,
+          .defused = true},
+      Row{.modules = Modules::include,
+          .extensions = {".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"},
+          .tests = {{.suffix = "_test.cpp"}, {.suffix = ".test.cpp"}},
+          .grammar = *tree_sitter_cpp(),
+          .query = cpp_query,
+          .defused = true},
+      Row{.modules = Modules::crate,
+          .extensions = {".rs"},
+          .grammar = *tree_sitter_rust(),
+          .query = rust_query,
+          .defused = false,
+          .raw = "r#"},
+      Row{.modules = Modules::dotted,
+          .extensions = {".py"},
+          .tests = {{.prefix = "test_"}, {.suffix = "_test.py"}},
+          .grammar = *tree_sitter_python(),
+          .query = python_query,
+          .defused = false},
+      Row{.modules = Modules::folder,
+          .extensions = {".go"},
+          .tests = {{.suffix = "_test.go"}},
+          .grammar = *tree_sitter_go(),
+          .query = go_query,
+          .defused = true},
+  };
+  return rows;
+}
+
+const Languages& languages() {
+  static const Languages table(language_rows());
+  return table;
 }
 
 std::optional<Code> code_of(std::string_view path, std::string_view text) {
-  static const std::array<lang_detail::Reader, 6> readers{
-      lang_detail::compiled(Language::typescript, {".ts", ".mts", ".cts"},
-                            *tree_sitter_typescript(), typescript_query, true),
-      lang_detail::compiled(Language::typescript, {".tsx", ".jsx", ".js", ".mjs", ".cjs"},
-                            *tree_sitter_tsx(), typescript_query, true),
-      lang_detail::compiled(Language::cpp, {".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"},
-                            *tree_sitter_cpp(), cpp_query, true),
-      lang_detail::compiled(Language::rust, {".rs"}, *tree_sitter_rust(), rust_query, false, "r#"),
-      lang_detail::compiled(Language::python, {".py"}, *tree_sitter_python(), python_query, false),
-      lang_detail::compiled(Language::go, {".go"}, *tree_sitter_go(), go_query, true),
-  };
-  const std::string_view extension = path.substr(std::min(path.rfind('.'), path.size()));
-  for (const lang_detail::Reader& reader : readers) {
-    if (std::ranges::contains(reader.extensions, extension)) {
-      return Code{.language = reader.language, .imports = lang_detail::imports_of(reader, text)};
-    }
-  }
-  return std::nullopt;
+  return languages().code_of(path, text);
 }
 }

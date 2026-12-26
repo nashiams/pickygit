@@ -11,8 +11,10 @@ namespace pickygit {
 namespace {
 using Paths = std::vector<std::string>;
 
+const Language script{.modules = Modules::script};
+
 Paths found(const Paths& changed, const std::string& importer, const std::string& specifier) {
-  return matched(Language::typescript, changed, importer, specifier);
+  return matched(changed, importer, specifier);
 }
 
 std::vector<Paths> winners(const std::string& importer, const std::string& specifier,
@@ -131,8 +133,8 @@ TEST_CASE("a folder resolves to its index, and . and .. are folders") {
 }
 
 TEST_CASE("a specifier that climbs above the repository gives no candidates") {
-  CHECK(candidates(Language::typescript, "a/x.ts", "../../y").empty());
-  CHECK(candidates(Language::typescript, "x.ts", "..").empty());
+  CHECK(candidates(script, "a/x.ts", "../../y").empty());
+  CHECK(candidates(script, "x.ts", "..").empty());
 }
 
 TEST_CASE("a specifier that starts with a dot but not ./ or ../ is bare") {

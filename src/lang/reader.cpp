@@ -252,7 +252,7 @@ std::string spelled(const Reader& reader, const Marks& marks, const Capture& cap
     return std::string(text_of(capture.node, text));
   }
   if (capture.role == Role::name) {
-    return name_of(marks, reader.raw, capture.node, text);
+    return name_of(marks, reader.row.raw, capture.node, text);
   }
   std::string quoted;
   for (const TSNode child : children_of(capture.node)) {
@@ -262,8 +262,8 @@ std::string spelled(const Reader& reader, const Marks& marks, const Capture& cap
 }
 
 std::optional<Read> read(const Reader& reader, std::string_view text, std::size_t& left) {
-  const Tree tree =
-      parse(reader.grammar, reader.defused ? without_unclosed_comments(text) : std::string(text));
+  const Tree tree = parse(reader.row.grammar,
+                          reader.row.defused ? without_unclosed_comments(text) : std::string(text));
   const TSNode root = ts_tree_root_node(tree.get());
   const std::optional<std::vector<Match>> matches = matches_of(reader, root, text);
   if (!matches) {

@@ -9,7 +9,7 @@
 namespace pickygit {
 namespace {
 std::optional<Code> cpp(const std::vector<std::string>& imports) {
-  return Code{.language = Language::cpp, .imports = imports};
+  return Code{.modules = Modules::include, .imports = imports};
 }
 
 std::string times(const std::string& unit, int count) {

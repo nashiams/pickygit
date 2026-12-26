@@ -1,0 +1,81 @@
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/diff/diff.hpp"
+#include "core/imports/imports.hpp"
+#include "core/plan/plan.hpp"
+#include "lang/lang.hpp"
+
+namespace pickygit {
+namespace {
+const Row& cpp_row() {
+  return *std::ranges::find(language_rows(), Modules::include, &Row::modules);
+}
+
+ChangedFile read(const Languages& table, const std::string& path, std::string_view text) {
+  const std::optional<std::vector<Import>> imports = table.imports_of(path, text);
+  return ChangedFile{
+      .diff =
+          FileDiff{.old_path = path, .new_path = path, .old_mode = "100644", .new_mode = "100644"},
+      .code = imports.has_value(),
+      .imports = imports.value_or(std::vector<Import>{}),
+      .language = table.language_of(path),
+      .old_language = table.language_of(path)};
+}
+
+std::size_t commits(const Languages& table) {
+  const std::vector<ChangedFile> files{
+      read(table, "lib/z_test.c", "#include \"z.c\"\nint main(void) { return z(); }\n"),
+      read(table, "lib/z.c", "int z(void) { return 0; }\n")};
+  return plan(files).commits.size();
+}
+}
+
+TEST_CASE("a new language is one row: its files are read and its tests join the code they import") {
+  std::vector<Row> rows(language_rows().begin(), language_rows().end());
+  rows.push_back(Row{.modules = Modules::include,
+                     .extensions = {".c"},
+                     .tests = {{.suffix = "_test.c"}},
+                     .grammar = cpp_row().grammar,
+                     .query = cpp_row().query,
+                     .defused = true});
+  const Languages with_c(rows);
+  CHECK(with_c.code_of("lib/z_test.c", "#include \"z.c\"\n") ==
+        Code{.modules = Modules::include, .imports = {"\"z.c\""}});
+  CHECK(languages().code_of("lib/z_test.c", "#include \"z.c\"\n") == std::nullopt);
+  CHECK(commits(with_c) == 1);
+  CHECK(commits(languages()) == 2);
+}
+
+TEST_CASE("a text capture keeps the source as written, and a name capture joins its tokens") {
+  const Languages table(std::vector{Row{.modules = Modules::include,
+                                        .extensions = {".c"},
+                                        .grammar = cpp_row().grammar,
+                                        .query = "(call_expression) @text"},
+                                    Row{.modules = Modules::include,
+                                        .extensions = {".h"},
+                                        .grammar = cpp_row().grammar,
+                                        .query = "(call_expression) @name"}});
+  CHECK(table.code_of("a.c", "int x = f( a );\n") ==
+        Code{.modules = Modules::include, .imports = {"f( a )"}});
+  CHECK(table.code_of("a.h", "int x = f( a );\n") ==
+        Code{.modules = Modules::include, .imports = {"f(a)"}});
+}
+
+TEST_CASE("a pattern can set its prefix before it tests a capture") {
+  const Languages table(std::vector{
+      Row{.modules = Modules::include,
+          .extensions = {".c"},
+          .grammar = cpp_row().grammar,
+          .query = R"q(((preproc_include path: (string_literal (string_content) @_c) @text)
+                    (#set! prefix "p:") (#not-eq? @_c "skip.h")))q"}});
+  CHECK(table.code_of("a.c", "#include \"a.h\"\n#include \"skip.h\"\n") ==
+        Code{.modules = Modules::include, .imports = {"p:\"a.h\""}});
+}
+}

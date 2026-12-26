@@ -197,6 +197,14 @@ TEST_CASE("a file whose first matching candidate matches only its own path waits
         Shown{"a.py", "m.py", "z.py"});
 }
 
+TEST_CASE("a go import waits for the go files in its package folder") {
+  ChangedFile importer = Change("cmd/main.go");
+  importer.imports.push_back(
+      {Candidate{.match = Match::package, .text = "example.com/m/internal/foo"}});
+  CHECK(shown({importer, Change("internal/foo/a.go")}) ==
+        Shown{"internal/foo/a.go", "cmd/main.go"});
+}
+
 TEST_CASE("ten thousand imports that match ten thousand same-named files follow them all" *
           doctest::timeout(60) * doctest::test_suite("heavy")) {
   Shown names;

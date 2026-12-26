@@ -10,13 +10,15 @@ namespace pickygit {
 namespace {
 using Paths = std::vector<std::string>;
 
+const Language folder{.modules = Modules::folder};
+
 Paths found(const Paths& changed, const std::string& path) {
-  return matched(Language::go, changed, "cmd/main.go", path);
+  return matched(changed, "cmd/main.go", path);
 }
 }
 
 TEST_CASE("an import path is one package candidate") {
-  CHECK(candidates(Language::go, "cmd/main.go", "example.com/m/internal/foo") ==
+  CHECK(candidates(folder, "cmd/main.go", "example.com/m/internal/foo") ==
         std::vector<Import>{
             {Candidate{.match = Match::package, .text = "example.com/m/internal/foo"}}});
 }
@@ -42,6 +44,6 @@ TEST_CASE("a go file in the repo root matches no import path") {
 
 TEST_CASE("a go import does not match file paths, and a file import does not match packages") {
   CHECK(found({"internal/foo", "internal/foo.go"}, "internal/foo").empty());
-  CHECK(matched(Language::cpp, {"internal/foo/a.go"}, "x.cpp", "<internal/foo>").empty());
+  CHECK(matched({"internal/foo/a.go"}, "x.cpp", "<internal/foo>").empty());
 }
 }

@@ -11,6 +11,7 @@
 #include "core/imports/imports.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
+#include "lang/lang.hpp"
 
 namespace pickygit {
 class Change {
@@ -20,10 +21,13 @@ class Change {
             .diff =
                 FileDiff{
                     .old_path = path, .new_path = path, .old_mode = "100644", .new_mode = "100644"},
-            .code = true} {}
+            .code = true,
+            .language = languages().language_of(path),
+            .old_language = languages().language_of(path)} {}
 
   Change& from(const std::string& path) {
     file_.diff.old_path = path;
+    file_.old_language = languages().language_of(path);
     return *this;
   }
 
@@ -126,12 +130,18 @@ inline Plan placed(const std::vector<std::uint32_t>& commit_of_slot) {
   return planned;
 }
 
-inline std::vector<std::string> matched(Language language, std::vector<std::string> changed,
+inline std::vector<std::string> matched(std::vector<std::string> changed,
                                         const std::string& importer, const std::string& text) {
   changed.push_back(importer);
-  const PathIndex index = index_paths(changed);
+  std::vector<bool> packaged;
+  for (const std::string& path : changed) {
+    packaged.push_back(languages().language_of(path).transform([](const Language& language) {
+      return language.modules;
+    }) == Modules::folder);
+  }
+  const PathIndex index = index_paths(changed, packaged);
   std::set<std::uint32_t> found;
-  for (const Import& import : candidates(language, importer, text)) {
+  for (const Import& import : candidates(*languages().language_of(importer), importer, text)) {
     for (const std::span<const PathKey> range : ranges_of(index, import)) {
       for (const PathKey& key : range) {
         found.insert(key.path);
