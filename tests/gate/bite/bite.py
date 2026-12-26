@@ -110,7 +110,8 @@ BUILDS = [
     ("missing switch case", "switch", r"Werror=switch|\[-Wswitch|clang-diagnostic-switch|C4062", "[-Wswitch"),
 ]
 COMMENT_RULE = ["c", "c2", "in", "raw", "hex"]
-BASE = {"CMakeLists.txt": "project(fixture LANGUAGES CXX)\n", "src/core/a.cpp": "int a();\n", "src/core/version.cpp.in": "int version();\n",
+BASE = {"CMakeLists.txt": "project(fixture LANGUAGES CXX)\n", "src/core/a.cpp": "int a();\r\n",
+        "tools/lint.cmake": "set(limits 9000 2000)\n", "src/core/version.cpp.in": "int version();\n",
         "src/core/include/core/base.hpp": "int base();\n", "tests/unit/a_test.cpp": '#include "doctest.h"\nTEST_CASE("a") {\n  CHECK(true);\n}\n'}
 
 
@@ -142,4 +143,12 @@ for name, quiet, code, verdict in (("every guardrail on", [], 0, "PASS"), ("the 
         got = sections.get("bite", ["missing"])
         errors.append(f"{name}: exit {got_code}, {head}\nmissing {[x for x in want[2] if x not in got]}\n"
                       f"extra {[x for x in got if x not in want[2]]}\n{out[-3000:]}")
+left = (SCRATCH / "work" / "head" / "src" / "core" / "a.cpp").read_bytes()
+if left != BASE["src/core/a.cpp"].encode():
+    errors.append(f"after the probes src/core/a.cpp holds {left!r}")
+(FAKE / "fake.json").write_text(json.dumps({"lint": LINT, "unit": UNIT, "quiet": [], "unformatted": True}), encoding="utf-8")
+got_code, _, sections, out = gate(TOOLS, SCRATCH, "--only", "bite", fake=FAKE)
+want = ["FAIL", "gate error: RuntimeError: clang-format failed on the probes:\nclang-format: broken"]
+if (got_code, sections.get("bite")) != (1, want):
+    errors.append(f"a failing clang-format: exit {got_code}, {sections.get('bite')}\n{out[-3000:]}")
 sys.exit(1 if errors else 0)
