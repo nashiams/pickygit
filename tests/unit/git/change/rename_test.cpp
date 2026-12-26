@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/diff/diff.hpp"
+#include "corpus.hpp"
 #include "fixture.hpp"
 #include "git/change.hpp"
 #include "git/env.hpp"
@@ -27,7 +28,7 @@ std::string name(std::string_view folder, int at) {
 }
 
 Folder moved_files(int count) {
-  Folder repo = fixture("states/basic");
+  Folder repo = real_tip("cobra", 3);
   for (int at = 0; at < count; ++at) {
     write_file(repo.path() + "/" + name("many/a", at), text(at, "end\n"));
   }
@@ -83,13 +84,15 @@ TEST_CASE("renames are not looked for among more than 1000 deleted and 1000 new 
 }
 
 TEST_CASE("a ref named like the first 39 digits of an old blob id does not change the old text") {
-  const Folder repo = fixture("states/basic");
-  CHECK(run_git(repo.path(), {"tag", "0ff3bbb9c8bba2291654cd64067fa417ff54c50",
-                              "61780798228d17af2d34fce4cfbdf35556832472"})
+  const Folder repo = real_change("cobra", 3);
+  CHECK(run_git(repo.path(), {"tag", "5b3e855be12d54db5dff598c42bcf843bc29574",
+                              "6159c1cc19d453a33a229cf81abac093c4f36796"})
             .status == 0);
-  CHECK(files_in(repo) ==
-        std::vector<std::string>{
-            "a.txt|a.txt|1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n"
-            "|1\n2\n3\n4\n5\n6\n7\n8\n9\nten\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n"});
+  std::vector<std::string> want{};
+  for (const std::string path : {"bash_completions.go", "cobra_test.go", "command.go"}) {
+    want.push_back(path + "|" + path + "|" + run_git(repo.path(), {"show", "HEAD:" + path}).out +
+                   "|" + file_text(repo.path() + "/" + path));
+  }
+  CHECK(files_in(repo) == want);
 }
 }

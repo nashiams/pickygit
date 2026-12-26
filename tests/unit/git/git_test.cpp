@@ -3,15 +3,15 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
+#include "app/plan.hpp"
 #include "core/base.hpp"
-#include "core/diff/diff.hpp"
+#include "corpus.hpp"
 #include "fixture.hpp"
-#include "git/change.hpp"
 #include "git/env.hpp"
 #include "git/git.hpp"
-#include "git/repo.hpp"
 
 namespace pickygit {
 TEST_CASE("git 2.36 and newer pass the version check, older git fails it") {
@@ -35,50 +35,48 @@ TEST_CASE("git 2.36 and newer pass the version check, older git fails it") {
 }
 
 TEST_CASE("a run returns git's exact stdout") {
-  const Folder repo = fixture("states/basic");
-  CHECK(git_in(repo.path()).run({"cat-file", "-p", "HEAD:a.txt"}) ==
-        "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n");
+  const Folder repo = real_change("cobra", 3);
+  CHECK(git_in(repo.path()).run({"cat-file", "-p", "HEAD:command_notwin.go"}) ==
+        "// +build !windows\n\npackage cobra\n\nvar preExecHookFn func(*Command)\n");
 }
 
 TEST_CASE("a failing run names the subcommand and git's first fatal or error line") {
-  const Folder repo = fixture("states/basic");
-  CHECK(run_git(repo.path(), {"tag", "main"}).status == 0);
+  const Folder repo = real_change("cobra", 3);
   const Git git = git_in(repo.path());
-  CHECK(usage_error(git.run({"rev-parse", "--verify", "main~5"})) ==
+  CHECK(usage_error(git.run({"rev-parse", "--verify", "HEAD~1000"})) ==
         "git rev-parse failed: fatal: Needed a single revision");
-  CHECK(usage_error(git.run({"-c", "core.quotePath=false", "rev-parse", "--verify", "main~5"})) ==
-        "git rev-parse failed: fatal: Needed a single revision");
-  CHECK(usage_error(git.run({"checkout", "main~5"})) ==
-        "git checkout failed: error: pathspec 'main~5' did not match any file(s) known to git");
+  CHECK(
+      usage_error(git.run({"-c", "core.quotePath=false", "rev-parse", "--verify", "HEAD~1000"})) ==
+      "git rev-parse failed: fatal: Needed a single revision");
+  CHECK(usage_error(git.run({"checkout", "HEAD~1000"})) ==
+        "git checkout failed: error: pathspec 'HEAD~1000' did not match any file(s) known to git");
   CHECK(usage_error(git.run({"cat-file"})) ==
         "git cat-file failed: usage: git cat-file <type> <object>");
   CHECK(usage_error(git.run({"rev-parse", "--verify", "--quiet", "nope"})) ==
         "git rev-parse failed: ");
-  CHECK(git.run({"rev-parse", "main"}) ==
-        run_git(repo.path(), {"rev-parse", "refs/heads/main"}).out);
+  CHECK(git.run({"rev-parse", "HEAD"}) == "7c674d9e72017ed25f6d2b5e497a1368086b6a6f\n");
 }
 
-TEST_CASE("only a line that starts with fatal: or error: and a space is git's error line") {
+TEST_CASE("only a line that starts with fatal: or error: and a space is git's error line" *
+          doctest::skip(!posix())) {
   const Folder folder = temp_folder();
-  if (posix()) {
-    const Git git = git_in(folder.path());
-    CHECK(usage_error(git.run({"-c", "alias.x=!echo error >&2; echo 'fatal: real' >&2; exit 1",
-                               "x"})) == "git x failed: fatal: real");
-    CHECK(usage_error(git.run({"-c", "alias.x=!echo fatal:x >&2; echo 'error: real' >&2; exit 1",
-                               "x"})) == "git x failed: error: real");
-    CHECK(usage_error(git.run({"-c", "alias.x=!echo error:x >&2; echo 'fatal: real' >&2; exit 1",
-                               "x"})) == "git x failed: fatal: real");
-    CHECK(usage_error(
-              git.run({"-c", "alias.x=!echo 'see fatal: here' >&2; echo 'error: real' >&2; exit 1",
-                       "x"})) == "git x failed: error: real");
-    CHECK(usage_error(
-              git.run({"-c", "alias.x=!echo 'see error: here' >&2; echo 'fatal: real' >&2; exit 1",
-                       "x"})) == "git x failed: fatal: real");
-  }
+  const Git git = git_in(folder.path());
+  CHECK(usage_error(git.run({"-c", "alias.x=!echo error >&2; echo 'fatal: real' >&2; exit 1",
+                             "x"})) == "git x failed: fatal: real");
+  CHECK(usage_error(git.run({"-c", "alias.x=!echo fatal:x >&2; echo 'error: real' >&2; exit 1",
+                             "x"})) == "git x failed: error: real");
+  CHECK(usage_error(git.run({"-c", "alias.x=!echo error:x >&2; echo 'fatal: real' >&2; exit 1",
+                             "x"})) == "git x failed: fatal: real");
+  CHECK(usage_error(git.run(
+            {"-c", "alias.x=!echo 'see fatal: here' >&2; echo 'error: real' >&2; exit 1", "x"})) ==
+        "git x failed: error: real");
+  CHECK(usage_error(git.run(
+            {"-c", "alias.x=!echo 'see error: here' >&2; echo 'fatal: real' >&2; exit 1", "x"})) ==
+        "git x failed: fatal: real");
 }
 
 TEST_CASE("a run that cannot start git fails with the system's reason") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = temp_folder();
   const Git git{git_in(repo.path()).program, repo.path() + "/missing"};
   constexpr int bad_directory = 267;
   const std::error_code reason(
@@ -88,7 +86,7 @@ TEST_CASE("a run that cannot start git fails with the system's reason") {
 }
 
 TEST_CASE("a run on a private index gives git's error line, and only that run's") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_change("cobra", 3);
   const Git git = git_in(repo.path());
   const std::string own = repo.path() + "/.git/private.index";
   CHECK(usage_error(git.run({"ls-files", "--error-unmatch", "nope"}, {}, own)) ==
@@ -106,33 +104,40 @@ TEST_CASE("input reaches git's stdin") {
 }
 
 TEST_CASE("git never sees an inherited GIT_INDEX_FILE or GIT_DIFF_OPTS") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_change("cobra", 3);
   const Git git = git_in(repo.path());
   const std::vector<std::string> index{"rev-parse", "--git-path", "index"};
   const std::string own = repo.path() + "/.git/private.index";
   CHECK(set_variable("GIT_INDEX_FILE", repo.path() + "/.git/other.index"));
-  CHECK(set_variable("GIT_DIFF_OPTS", "-u12"));
+  CHECK(set_variable("GIT_DIFF_OPTS", "-u0"));
   CHECK(git.run(index) == ".git/index\n");
   CHECK(git.run(index, {}, own) == own + "\n");
   CHECK(run_git(repo.path(), index).out == ".git/index\n");
   CHECK(git.run(index) == ".git/index\n");
-  CHECK(set_variable("GIT_DIFF_OPTS", "-u12"));
-  CHECK(run_git(repo.path(), {"diff"}).out ==
-        "diff --git a/a.txt b/a.txt\n"
-        "index 0ff3bbb..6c69c71 100644\n"
-        "--- a/a.txt\n"
-        "+++ b/a.txt\n"
-        "@@ -1,20 +1,20 @@\n"
-        " 1\n 2\n 3\n 4\n 5\n 6\n 7\n 8\n 9\n-10\n+ten\n"
-        " 11\n 12\n 13\n 14\n 15\n 16\n 17\n 18\n 19\n 20\n");
-  CHECK(git.run({"diff", "--no-color", "--no-ext-diff", "--full-index"}) ==
-        "diff --git a/a.txt b/a.txt\n"
-        "index 0ff3bbb9c8bba2291654cd64067fa417ff54c508..6c69c71ba46ca288c1a04df59bbbdc8f0d66908f "
+  CHECK(set_variable("GIT_DIFF_OPTS", "-u0"));
+  CHECK(run_git(repo.path(), {"diff", "--", "command.go"}).out ==
+        "diff --git a/command.go b/command.go\n"
+        "index 083e4ea..9521036 100644\n"
+        "--- a/command.go\n"
+        "+++ b/command.go\n"
+        "@@ -996 +996 @@ func (c *Command) IsHelpCommand() bool {\n"
+        "-// HasHelpSubCommands determines if a command has any avilable 'help' sub commands\n"
+        "+// HasHelpSubCommands determines if a command has any available 'help' sub commands\n");
+  CHECK(git.run({"diff", "--no-color", "--no-ext-diff", "--full-index", "--", "command.go"}) ==
+        "diff --git a/command.go b/command.go\n"
+        "index 083e4ea7f47b52bef8b34e6c5aa53d30436ee926..9521036ffb277bf794545ab2360fa412b28ad25c "
         "100644\n"
-        "--- a/a.txt\n"
-        "+++ b/a.txt\n"
-        "@@ -7,7 +7,7 @@\n"
-        " 7\n 8\n 9\n-10\n+ten\n 11\n 12\n 13\n");
+        "--- a/command.go\n"
+        "+++ b/command.go\n"
+        "@@ -993,7 +993,7 @@ func (c *Command) IsHelpCommand() bool {\n"
+        " \treturn true\n"
+        " }\n"
+        " \n"
+        "-// HasHelpSubCommands determines if a command has any avilable 'help' sub commands\n"
+        "+// HasHelpSubCommands determines if a command has any available 'help' sub commands\n"
+        " // that need to be shown in the usage/help default template under 'additional help\n"
+        " // topics'\n"
+        " func (c *Command) HasHelpSubCommands() bool {\n");
   CHECK(remove_variable("GIT_DIFF_OPTS"));
 }
 
@@ -195,7 +200,7 @@ TEST_CASE("git's messages are pinned to English, and the user's locale reaches w
 }
 
 TEST_CASE("git sees fsmonitor and auto maintenance off over the repo's own settings") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_change("cobra", 3);
   CHECK(run_git(repo.path(), {"config", "core.fsmonitor", "true"}).status == 0);
   CHECK(run_git(repo.path(), {"config", "maintenance.auto", "true"}).status == 0);
   const Git git = git_in(repo.path());
@@ -208,59 +213,46 @@ TEST_CASE("an empty argument to git is a bug" * doctest::skip()) {
   CHECK(!git_in(repo.path()).run({"rev-parse", ""}));
 }
 
-TEST_CASE("states/basic leaves its last commit uncommitted") {
-  const Folder repo = fixture("states/basic");
-  CHECK(run_git(repo.path(), {"symbolic-ref", "HEAD"}).out == "refs/heads/main\n");
-  CHECK(run_git(repo.path(), {"log", "--format=%s"}).out == "one\n");
-  CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == " M a.txt\n");
-}
-
-TEST_CASE("states/unborn leaves an unborn branch with its files untracked") {
-  const Folder repo = fixture("states/unborn");
-  CHECK(run_git(repo.path(), {"symbolic-ref", "HEAD"}).out == "refs/heads/main\n");
-  CHECK(run_git(repo.path(), {"rev-parse", "--verify", "--quiet", "HEAD"}).status == 1);
-  CHECK(run_git(repo.path(), {"status", "--porcelain", "--untracked-files=all"}).out ==
-        "?? a.txt\n?? sub/b.txt\n");
-}
-
-TEST_CASE("a git that exits 0 before it reads its input fails the run") {
+TEST_CASE("a git that exits 0 before it reads its input fails the run" * doctest::skip(!posix())) {
   const Folder folder = temp_folder();
-  if (posix()) {
-    const std::string script = fake_git(folder.path(), "hash-object");
-    write_file(script, "#!/bin/sh\nexit 0\n");
-    const Git git{script, folder.path()};
-    CHECK(usage_error(git.run({"hash-object", "--stdin"}, std::string(100000, 'x'))) ==
-          "git hash-object failed: Broken pipe");
-  }
+  const std::string script = fake_git(folder.path(), "hash-object");
+  write_file(script, "#!/bin/sh\nexit 0\n");
+  const Git git{script, folder.path()};
+  CHECK(usage_error(git.run({"hash-object", "--stdin"}, std::string(100000, 'x'))) ==
+        "git hash-object failed: Broken pipe");
 }
 
-TEST_CASE("a git that exits before it reads its input fails the run with its own line") {
+TEST_CASE("a git that exits before it reads its input fails the run with its own line" *
+          doctest::skip(!posix())) {
   const Folder folder = temp_folder();
-  if (posix()) {
-    const Git git{fake_git(folder.path(), "hash-object"), folder.path()};
-    CHECK(usage_error(git.run({"hash-object", "--stdin"}, std::string(100000, 'x'))) ==
-          "git hash-object failed: fatal: the test stops hash-object");
-  }
+  const Git git{fake_git(folder.path(), "hash-object"), folder.path()};
+  CHECK(usage_error(git.run({"hash-object", "--stdin"}, std::string(100000, 'x'))) ==
+        "git hash-object failed: fatal: the test stops hash-object");
 }
 
 TEST_CASE("an exchange gives each request its answer, a missing object too") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_change("cobra", 3);
   const Git git = git_in(repo.path());
-  CHECK(git.exchange({"cat-file", "--batch"}, {"HEAD:sub/b.txt\n", "HEAD:nope\n", "HEAD:a.txt\n"},
+  CHECK(git.exchange({"cat-file", "--batch"},
+                     {"HEAD:command_notwin.go\n", "HEAD:nope\n", "HEAD:.mailmap\n"},
                      Answer::object) ==
         std::vector<std::string>{
-            "61780798228d17af2d34fce4cfbdf35556832472 blob 2\nb\n\n", "HEAD:nope missing\n",
-            "0ff3bbb9c8bba2291654cd64067fa417ff54c508 blob 51\n"
-            "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n\n"});
-  CHECK(git.exchange({"check-attr", "-z", "--stdin", "filter"}, {std::string("a.txt\0", 6)},
+            "6159c1cc19d453a33a229cf81abac093c4f36796 blob 68\n"
+            "// +build !windows\n\npackage cobra\n\nvar preExecHookFn func(*Command)\n\n",
+            "HEAD:nope missing\n",
+            "94ec53068aa1b8cf45fe4c3af8c34f61207d0844 blob 172\n"
+            "Steve Francia <steve.francia@gmail.com>\n"
+            "Bj\xc3\xb8rn Erik Pedersen <bjorn.erik.pedersen@gmail.com>\n"
+            "Fabiano Franz <ffranz@redhat.com>                   <contact@fabianofranz.com>\n\n"});
+  CHECK(git.exchange({"check-attr", "-z", "--stdin", "filter"}, {std::string("command.go\0", 11)},
                      Answer::attribute) ==
-        std::vector<std::string>{std::string("a.txt\0filter\0unspecified\0", 25)});
+        std::vector<std::string>{std::string("command.go\0filter\0unspecified\0", 30)});
   CHECK(usage_error(git.exchange({"cat-file", "--nope"}, {}, Answer::object)) ==
         "git cat-file failed: error: unknown option `nope'");
 }
 
 TEST_CASE("an exchange of more answers than a pipe holds finishes") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_change("cobra", 3);
   std::vector<std::string> paths{};
   std::vector<std::string> answers{};
   for (int at = 0; at < 5000; ++at) {
@@ -273,7 +265,7 @@ TEST_CASE("an exchange of more answers than a pipe holds finishes") {
 }
 
 TEST_CASE("an attribute answer longer than one read arrives whole") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_change("cobra", 3);
   const std::string path = std::string(20000, 'a') + '\0';
   CHECK(git_in(repo.path())
             .exchange({"check-attr", "-z", "--stdin", "filter"}, {path}, Answer::attribute) ==
@@ -281,7 +273,7 @@ TEST_CASE("an attribute answer longer than one read arrives whole") {
 }
 
 TEST_CASE("an exchange whose git cannot start fails with the start's reason") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = temp_folder();
   const Git git{git_in(repo.path()).program, repo.path() + "/missing"};
   const std::string started = usage_error(git.run({"cat-file", "--batch"}));
   CHECK(started != "git cat-file failed: Broken pipe");
@@ -290,7 +282,7 @@ TEST_CASE("an exchange whose git cannot start fails with the start's reason") {
 }
 
 TEST_CASE("an exchange answer longer than one read arrives whole") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_change("cobra", 3);
   const Git git = git_in(repo.path());
   const std::string text(100000, 'x');
   const std::string id = git.run({"hash-object", "-w", "--stdin"}, text).value_or("");
@@ -299,64 +291,77 @@ TEST_CASE("an exchange answer longer than one read arrives whole") {
 }
 
 TEST_CASE("an exchange request of 4096 bytes gets its answer") {
-  const Folder repo = fixture("states/basic");
+  const Folder repo = real_change("cobra", 3);
   const std::string name = "HEAD:" + std::string(4090, 'a');
   CHECK(git_in(repo.path()).exchange({"cat-file", "--batch"}, {name + "\n"}, Answer::object) ==
         std::vector<std::string>{name + " missing\n"});
 }
 
-TEST_CASE("a git that exits as cat-file or check-attr starts fails the read with its own line") {
-  for (const std::string_view stop : {"cat-file", "check-attr"}) {
-    const Folder folder = fixture("states/basic");
+TEST_CASE("a git that stops at any step of a plan fails it with that step's own line" *
+          doctest::skip(!posix())) {
+  const std::vector<std::pair<std::string, std::string>> steps{
+      {"ls-files -u", "ls-files"},  {"add -A", "add"},
+      {"write-tree", "write-tree"}, {"--histogram", "diff"},
+      {"--show-current", "branch"}, {"--raw -z", "diff"},
+      {"cat-file", "cat-file"},     {"check-attr", "check-attr"},
+      {"--numstat", "diff"}};
+  const Folder folder = real_change("cobra", 3);
+  const std::string program = git_in(folder.path()).program;
+  for (const auto& [stop, command] : steps) {
+    CAPTURE(stop);
     const Folder fake = temp_folder();
-    const std::string program = git_in(folder.path()).program;
-    if (posix()) {
-      const std::string script = fake_git(fake.path(), stop);
-      const PathVariable path({fake.path(), program.substr(0, program.find_last_of('/'))});
-      const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
-      CHECK(repo.git.program == script);
-      const Uncommitted change = read_change(repo).value_or(Uncommitted{});
-      const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});
-      CHECK(usage_error(read_files(repo, change, files)) ==
-            "git " + std::string(stop) + " failed: fatal: the test stops " + std::string(stop));
-    }
+    const std::string script = fake_git(fake.path(), stop);
+    const PathVariable path({fake.path(), program.substr(0, program.find_last_of('/'))});
+    CHECK(find_git(folder.path()).value_or(Git{}).program == script);
+    CHECK(usage_error(plan_uncommitted(folder.path())) ==
+          "git " + command + " failed: fatal: the test stops " + stop);
   }
+}
+
+TEST_CASE("a git that stops at rev-parse HEAD plans every file as new, as an unborn branch does" *
+          doctest::skip(!posix())) {
+  const Folder folder = real_change("cobra", 3);
+  const Folder fake = temp_folder();
+  const std::string program = git_in(folder.path()).program;
+  const std::string script = fake_git(fake.path(), "--verify HEAD");
+  const PathVariable path({fake.path(), program.substr(0, program.find_last_of('/'))});
+  CHECK(find_git(folder.path()).value_or(Git{}).program == script);
+  const Planned planned = plan_uncommitted(folder.path()).value_or(Planned{});
+  CHECK(planned.base == "4b825dc642cb6eb9a060e54bf8d69288fbee4904");
+  CHECK(planned.tree == "baa427835b16a8b0894b88f7a08a97637acd5147");
+  CHECK(planned.files.size() == 30);
 }
 
 TEST_CASE("git never sees an inherited GIT_FLUSH") {
   const Folder repo = temp_folder();
-  if (posix()) {
-    CHECK(set_variable("GIT_FLUSH", "0"));
-    CHECK(git_in(repo.path()).run({"-c", "alias.flush=!echo ${GIT_FLUSH-unset}", "flush"}) ==
-          "unset\n");
-    CHECK(remove_variable("GIT_FLUSH"));
+  CHECK(set_variable("GIT_FLUSH", "0"));
+  CHECK(git_in(repo.path()).run({"-c", "alias.flush=!echo ${GIT_FLUSH-unset}", "flush"}) ==
+        "unset\n");
+  CHECK(remove_variable("GIT_FLUSH"));
+}
+
+TEST_CASE("an answer missing or cut short fails while a process git left keeps writing to stderr" *
+          doctest::skip(!posix())) {
+  const Folder folder = temp_folder();
+  const std::string left =
+      "(exec 1>&-; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo e >&2; "
+      "sleep 0.05; done) &";
+  for (const std::string_view header : {"", "printf 'a blob 1\\n'; "}) {
+    CHECK(usage_error(git_in(folder.path())
+                          .exchange({"-c", "alias.x=!read r; " + std::string(header) + left, "x"},
+                                    {"r\n"}, Answer::object)) == "git x failed: Broken pipe");
   }
 }
 
-TEST_CASE("an answer missing or cut short fails while a process git left keeps writing to stderr") {
+TEST_CASE("an answer that does not come within the read bound fails the exchange" *
+          doctest::skip(!posix())) {
   const Folder folder = temp_folder();
-  if (posix()) {
-    const std::string left =
-        "(exec 1>&-; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo e >&2; "
-        "sleep 0.05; done) &";
-    for (const std::string_view header : {"", "printf 'a blob 1\\n'; "}) {
-      CHECK(usage_error(git_in(folder.path())
-                            .exchange({"-c", "alias.x=!read r; " + std::string(header) + left, "x"},
-                                      {"r\n"}, Answer::object)) == "git x failed: Broken pipe");
-    }
-  }
-}
-
-TEST_CASE("an answer that does not come within the read bound fails the exchange") {
-  const Folder folder = temp_folder();
-  if (posix()) {
-    const std::string stderr_only =
-        "i=0; while [ $i -lt 1000000 ]; do echo e; i=$((i+1)); done >&2 & cat >/dev/null; kill $!";
-    for (const std::string_view header : {"", "printf 'a blob 1\\n'; "}) {
-      CHECK(usage_error(git_in(folder.path())
-                            .exchange({"-c", "alias.x=!" + std::string(header) + stderr_only, "x"},
-                                      {"r\n"}, Answer::object)) == "git x failed: Protocol error");
-    }
+  const std::string stderr_only =
+      "i=0; while [ $i -lt 1000000 ]; do echo e; i=$((i+1)); done >&2 & cat >/dev/null; kill $!";
+  for (const std::string_view header : {"", "printf 'a blob 1\\n'; "}) {
+    CHECK(usage_error(git_in(folder.path())
+                          .exchange({"-c", "alias.x=!" + std::string(header) + stderr_only, "x"},
+                                    {"r\n"}, Answer::object)) == "git x failed: Protocol error");
   }
 }
 }
