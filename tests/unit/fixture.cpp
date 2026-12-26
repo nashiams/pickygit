@@ -7,6 +7,7 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <optional>
 #include <ostream>
 #include <random>
 #include <reproc++/drain.hpp>
@@ -55,6 +56,11 @@ std::string new_temp_folder() {
 std::string read_file(const std::filesystem::path& path) {
   std::ifstream in(path, std::ios::binary);
   return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void apply(const Setting& setting) {
+  CHECK((setting.second ? set_variable(setting.first, *setting.second)
+                        : remove_variable(setting.first)));
 }
 
 void send(reproc::process& process, std::string_view input) {
@@ -136,6 +142,20 @@ PathVariable::PathVariable(const std::vector<std::string>& folders) {
 
 PathVariable::~PathVariable() { static_cast<void>(set_variable("PATH", joined(old_))); }
 
+Variables::Variables(const std::vector<Setting>& settings) {
+  for (const Setting& setting : settings) {
+    const std::string old = variable(setting.first);
+    old_.emplace_back(setting.first, old.empty() ? std::nullopt : std::optional(old));
+    apply(setting);
+  }
+}
+
+Variables::~Variables() {
+  for (const Setting& setting : old_) {
+    apply(setting);
+  }
+}
+
 Folder temp_folder() { return Folder(new_temp_folder()); }
 
 Folder fixture(std::string_view name) {
@@ -216,14 +236,18 @@ Git git_in(const std::string& folder) {
 std::string fake_git(const std::string& folder, std::string_view stop) {
   const std::string path = folder + "/git";
   const std::string fatal = "fatal: the test stops " + std::string(stop);
-  write_file(path, "#!/bin/sh\ncase \" $* \" in *\" " + std::string(stop) + " \"*)\n  echo '" +
-                       fatal + "' >&2\n  exit 128 ;;\nesac\nexec '" + git_in(folder).program +
-                       "' \"$@\"\n");
+  make_script(path, "#!/bin/sh\ncase \" $* \" in *\" " + std::string(stop) + " \"*)\n  echo '" +
+                        fatal + "' >&2\n  exit 128 ;;\nesac\nexec '" + git_in(folder).program +
+                        "' \"$@\"\n");
+  return path;
+}
+
+void make_script(const std::string& path, std::string_view text) {
+  write_file(path, text);
   std::error_code error{};
   std::filesystem::permissions(native(path), std::filesystem::perms::owner_exec,
                                std::filesystem::perm_options::add, error);
   CHECK(!error);
-  return path;
 }
 
 void write_file(const std::string& path, std::string_view text) {

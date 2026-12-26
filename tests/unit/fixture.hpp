@@ -1,8 +1,10 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/base.hpp"
@@ -33,6 +35,19 @@ class PathVariable {
   std::vector<std::string> old_{};
 };
 
+using Setting = std::pair<std::string, std::optional<std::string>>;
+
+class Variables {
+ public:
+  explicit Variables(const std::vector<Setting>& settings);
+  Variables(const Variables&) = delete;
+  Variables& operator=(const Variables&) = delete;
+  ~Variables();
+
+ private:
+  std::vector<Setting> old_{};
+};
+
 enum class Full { none, out, err };
 
 struct Ran {
@@ -59,6 +74,7 @@ Ran run_git(const std::string& folder, const std::vector<std::string>& args,
 std::string relative_to_here(const std::string& folder);
 Git git_in(const std::string& folder);
 std::string fake_git(const std::string& folder, std::string_view stop);
+void make_script(const std::string& path, std::string_view text);
 void write_file(const std::string& path, std::string_view text);
 void remove_file(const std::string& path);
 void move_file(const std::string& from, const std::string& to);

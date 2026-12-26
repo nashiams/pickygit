@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "core/base.hpp"
@@ -163,6 +164,43 @@ std::error_code read_answer(reproc::process& process, std::string& pending, std:
   return size != 0 && text.size() == size ? std::error_code{}
                                           : std::make_error_code(std::errc::protocol_error);
 }
+
+constexpr auto line_forms = std::to_array<std::pair<std::string_view, std::string_view>>(
+    {{"vi vim nvim lvim emacs nano kak bbedit", "+{line} -- {file}"},
+     {"micro", "+{line} {file}"},
+     {"helix hx subl zed", "-- {file}:{line}"},
+     {"code", "--goto -- {file}:{line}"},
+     {"xed", "--line {line} -- {file}"}});
+
+std::string filled(std::string_view word, std::string_view key, std::string_view value) {
+  const std::size_t at = word.find(key);
+  if (at == std::string_view::npos) {
+    return std::string(word);
+  }
+  return std::string(word.substr(0, at)).append(value).append(word.substr(at + key.size()));
+}
+
+std::vector<std::string> edit_args(const std::string& editor, std::string_view file,
+                                   std::size_t line) {
+  const bool quoted = editor.starts_with('\'') || editor.starts_with('"');
+  const std::string_view rest = std::string_view(editor).substr(static_cast<std::size_t>(quoted));
+  const std::string_view program = rest.substr(0, rest.find(quoted ? editor.front() : ' '));
+  const std::u8string stem =
+      std::filesystem::path(std::u8string(program.begin(), program.end())).stem().u8string();
+  const std::string name(stem.begin(), stem.end());
+  const auto known = std::ranges::find_if(line_forms, [&name](const auto& row) {
+    return std::ranges::any_of(std::views::split(row.first, ' '), [&name](const auto word) {
+      return std::string_view(word.begin(), word.end()) == name;
+    });
+  });
+  const std::string_view form = known == line_forms.end() ? "{file}" : known->second;
+  std::vector<std::string> args{"-c", "alias.pickygit-edit=!" + editor, "pickygit-edit"};
+  for (const auto part : std::views::split(form, ' ')) {
+    const std::string_view text(part.begin(), part.end());
+    args.push_back(filled(filled(text, "{line}", std::to_string(line)), "{file}", file));
+  }
+  return args;
+}
 }
 
 Result<std::string> Git::run(const std::vector<std::string>& args, std::string_view input,
@@ -223,5 +261,32 @@ Result<Git> find_git(const std::string& folder) {
     }
   }
   return std::unexpected(Error{Exit::usage, "git not found"});
+}
+
+Result<void> Git::edit(const std::string& file, std::size_t line) const {
+  const std::string out = run({"var", "GIT_EDITOR"}).value_or("");
+  const std::string editor = out.substr(0, out.find('\n'));
+  if (editor.empty()) {
+    return std::unexpected(Error{Exit::usage, "git has no editor set"});
+  }
+  const std::vector<std::string> args = edit_args(editor, file, line);
+  std::vector<std::string> command{program};
+  command.insert(command.end(), args.begin(), args.end());
+  PICKYGIT_ASSERT(remove_variable("LANGUAGE"));
+  reproc::options options{};
+  options.redirect.parent = true;
+  options.working_directory = folder.c_str();
+  reproc::process process{};
+  const std::error_code started = process.start(command, options);
+  const auto [status, waited] = process.wait(reproc::infinite);
+  const std::error_code error = started ? started : waited;
+  if (error) {
+    return failure(args, error.message());
+  }
+  if (status != 0) {
+    return std::unexpected(
+        Error{Exit::usage, "the editor ended with exit " + std::to_string(status)});
+  }
+  return {};
 }
 }
