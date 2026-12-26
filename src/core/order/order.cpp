@@ -158,35 +158,58 @@ std::vector<std::uint32_t> nodes_in(std::span<const std::uint32_t> placed,
   return nodes;
 }
 
-using Relays =
-    std::map<std::tuple<std::uint32_t, std::size_t, std::size_t, std::size_t>, std::uint32_t>;
+using Span = std::tuple<std::uint32_t, std::size_t, std::size_t, std::size_t>;
+using Sets = std::map<std::vector<std::uint32_t>, std::uint32_t>;
 
-std::uint32_t node_of(std::span<const PathKey> range, Relays& relays, Graph& next) {
-  const PathKey& first = range.front();
-  if (first.path == range.back().path) {
-    return first.path;
+struct Side {
+  std::vector<std::string> paths{};
+  std::vector<std::span<const Import>> imports{};
+};
+
+Side side_of(std::span<const ChangedFile> files, bool old) {
+  Side side;
+  for (const ChangedFile& file : files) {
+    const bool gone = old ? plan_detail::added(file.diff) : plan_detail::deleted(file.diff);
+    side.paths.push_back(gone ? std::string{} : old ? file.diff.old_path : file.diff.new_path);
+    side.imports.emplace_back(old ? file.old_imports : file.imports);
   }
-  const auto [relay, added] =
-      relays.try_emplace(std::tuple{first.path, first.from, first.size, range.size()},
-                         static_cast<std::uint32_t>(next.size()));
-  if (added) {
-    std::vector<std::uint32_t>& members = next.emplace_back();
-    for (const PathKey& key : range) {
-      members.push_back(key.path);
-    }
-  }
-  return relay->second;
+  return side;
 }
 
-Graph relayed(std::span<const std::string> paths, std::span<const std::span<const Import>> imports,
-              Graph& next) {
-  const PathIndex index = index_paths(paths);
-  Relays relays;
-  Graph uses(paths.size());
-  for (const std::uint32_t at : indexes(paths.size())) {
-    for (const Import& import : imports[at]) {
+std::vector<std::uint32_t> members_of(std::span<const PathKey> range) {
+  std::set<std::uint32_t> members;
+  for (const PathKey& key : range) {
+    members.insert(key.path);
+  }
+  return {members.begin(), members.end()};
+}
+
+std::uint32_t set_node(std::vector<std::uint32_t> members, Sets& sets, Graph& next) {
+  const auto [set, added] = sets.try_emplace(members, static_cast<std::uint32_t>(next.size()));
+  if (added) {
+    next.push_back(std::move(members));
+  }
+  return set->second;
+}
+
+Graph resolved(const Side& side, Sets& sets, Graph& next) {
+  const PathIndex index = index_paths(side.paths);
+  std::map<Span, std::uint32_t> spans;
+  Graph uses(side.paths.size());
+  for (const std::uint32_t at : indexes(side.paths.size())) {
+    for (const Import& import : side.imports[at]) {
       for (const std::span<const PathKey> range : ranges_of(index, import)) {
-        uses[at].push_back(node_of(range, relays, next));
+        const PathKey& first = range.front();
+        if (first.path == range.back().path) {
+          uses[at].push_back(first.path);
+        } else {
+          const auto [span, fresh] =
+              spans.try_emplace(Span{first.path, first.from, first.size, range.size()});
+          if (fresh) {
+            span->second = set_node(members_of(range), sets, next);
+          }
+          uses[at].push_back(span->second);
+        }
       }
     }
   }
@@ -194,28 +217,33 @@ Graph relayed(std::span<const std::string> paths, std::span<const std::span<cons
 }
 }
 
-Graph import_edges(std::span<const ChangedFile> files) {
-  std::vector<std::string> paths;
-  std::vector<std::span<const Import>> imports;
-  for (const ChangedFile& file : files) {
-    paths.push_back(plan_detail::deleted(file.diff) ? std::string{} : file.diff.new_path);
-    imports.emplace_back(file.imports);
+Imports import_edges(std::span<const ChangedFile> files) {
+  Imports found{.added = Graph(files.size()), .kept = Graph(files.size())};
+  Sets sets;
+  const Graph now = resolved(side_of(files, false), sets, found.added);
+  Graph old_only(found.added.size());
+  Graph old = resolved(side_of(files, true), sets, old_only);
+  for (const std::uint32_t at : indexes(files.size())) {
+    std::ranges::sort(old[at]);
+    for (const std::uint32_t node : now[at]) {
+      (std::ranges::binary_search(old[at], node) ? found.kept : found.added)[at].push_back(node);
+    }
   }
-  Graph next(files.size());
-  Graph uses = relayed(paths, imports, next);
-  std::ranges::move(uses, next.begin());
+  return found;
+}
+
+Graph all_edges(const Imports& imports) {
+  Graph next = imports.added;
+  for (const std::uint32_t at : indexes(imports.kept.size())) {
+    next[at].insert(next[at].end(), imports.kept[at].begin(), imports.kept[at].end());
+  }
   return next;
 }
 
 void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
-  std::vector<std::string> paths;
-  std::vector<std::span<const Import>> imports;
-  for (const ChangedFile& file : files) {
-    paths.push_back(plan_detail::added(file.diff) ? std::string{} : file.diff.old_path);
-    imports.emplace_back(file.old_imports);
-  }
   const auto first = static_cast<std::uint32_t>(next.size());
-  const Graph uses = relayed(paths, imports, next);
+  Sets sets;
+  const Graph uses = resolved(side_of(files, true), sets, next);
   std::vector<bool> waits(next.size(), true);
   for (const std::uint32_t at : indexes(files.size())) {
     waits[at] = plan_detail::deleted(files[at].diff);

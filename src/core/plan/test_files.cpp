@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/group/group.hpp"
 #include "core/order/order.hpp"
 #include "core/plan/plan.hpp"
 
@@ -21,7 +22,7 @@ std::vector<bool> tests_only(std::span<const ChangedFile> files,
                              std::span<const std::uint32_t> group) {
   std::vector<bool> only(group.size(), true);
   for (const std::uint32_t at : indexes(files.size())) {
-    if (!is_test(files[at])) {
+    if (!is_test(files[at]) || content_file(files[at])) {
       only[group[at]] = false;
     }
   }

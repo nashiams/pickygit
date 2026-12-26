@@ -1,13 +1,13 @@
-repo	set	file split	pickygit
-tigerbeetle	quick	0.273	0.273
-tigerbeetle	heavy	0.150	0.149
-ripgrep	quick	0.675	0.675
-ripgrep	heavy	0.437	0.439
-fmt	quick	0.721	0.253
-fmt	heavy	0.181	0.150
-flask	quick	0.390	0.126
-flask	heavy	0.312	0.155
-cobra	quick	0.509	0.509
-cobra	heavy	0.001	0.002
-hono	quick	0.976	0.977
-hono	heavy	0.000	-0.000
+repo	set	file split	pickygit	below file split because
+tigerbeetle	quick	0.273	0.316	
+tigerbeetle	heavy	0.150	0.229	
+ripgrep	quick	0.675	0.675	
+ripgrep	heavy	0.437	0.568	
+fmt	quick	0.721	0.721	
+fmt	heavy	0.181	0.413	
+flask	quick	0.390	0.350	flask 1 holds two fixes that add the same rare words, urlsplit and hostname, to src/flask/app.py and src/flask/testing.py; pickygit joins the two files and the authors kept one fix per commit
+flask	heavy	0.312	0.455	
+cobra	quick	0.509	0.549	
+cobra	heavy	0.001	0.011	
+hono	quick	0.976	0.977	
+hono	heavy	0.000	-0.000	

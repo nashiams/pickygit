@@ -117,6 +117,15 @@ class Change {
     return *this;
   }
 
+  Change& used_tails(const std::vector<std::string>& suffixes) {
+    Import import;
+    for (const std::string& suffix : suffixes) {
+      import.push_back(Candidate{.match = Match::suffix, .text = suffix});
+    }
+    file_.old_imports.push_back(import);
+    return *this;
+  }
+
   Change& bytes(std::uint64_t count) {
     file_.new_bytes = count;
     return *this;

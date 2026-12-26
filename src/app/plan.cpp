@@ -148,8 +148,12 @@ Result<Planned> plan_diff(const Repo& repo, const Uncommitted& change) {
     planned.plan = *std::move(saved);
     return planned;
   }
-  planned.plan = plan(planned.files);
-  return app_detail::save_plan(repo, planned).transform([&planned] { return std::move(planned); });
+  return read_sample(repo, change)
+      .and_then([&](const std::vector<std::string>& sample) {
+        planned.plan = plan(planned.files, sample);
+        return app_detail::save_plan(repo, planned);
+      })
+      .transform([&planned] { return std::move(planned); });
 }
 
 Result<Planned> plan_uncommitted(const std::string& folder) {

@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/group/group.hpp"
 #include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
@@ -36,6 +37,15 @@ void join_asset_folders(std::span<const ChangedFile> files, std::span<std::uint3
   std::uint32_t at = 0;
   for (const std::optional<std::uint32_t>& asset : assets_of(files)) {
     unite(group, at, asset.value_or(at));
+    ++at;
+  }
+}
+
+void join_content(std::span<const ChangedFile> files, std::span<const std::string> sample,
+                  std::span<std::uint32_t> group) {
+  std::uint32_t at = 0;
+  for (const std::uint32_t leader : content_groups(files, sample)) {
+    unite(group, at, leader);
     ++at;
   }
   flatten(group);
@@ -96,13 +106,17 @@ Place place_of(const ChangedFile& file) {
   return Place::middle;
 }
 
-std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files) {
-  const Graph imports = order_detail::import_edges(files);
-  Graph next = imports;
+std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
+                                          std::span<const std::string> sample) {
+  const order_detail::Imports imports = order_detail::import_edges(files);
+  const Graph imported = order_detail::all_edges(imports);
+  Graph next = imported;
   order_detail::add_deletion_edges(files, next);
   std::vector<std::uint32_t> group = path_groups(files, next.size());
   join_asset_folders(files, group);
-  const Joins joins = joins_of(files, group, imports, next);
+  join_content(files, sample, group);
+  order_detail::drop_cycle_closers(imports, next, group);
+  const Joins joins = joins_of(files, group, imported, next);
   reroute(joins, next, group);
   order_detail::merge_cycles(next, group);
   split_hubs(next, group, files.size());

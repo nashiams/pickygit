@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
@@ -93,5 +94,18 @@ void merge_cycles(const Graph& next, std::span<std::uint32_t> group) {
     }
   }
   plan_detail::flatten(group);
+}
+
+void drop_cycle_closers(const Imports& imports, Graph& next, std::span<const std::uint32_t> group) {
+  std::vector<std::uint32_t> cycle(group.begin(), group.end());
+  merge_cycles(next, cycle);
+  for (const std::uint32_t from : indexes(imports.kept.size())) {
+    std::vector<std::uint32_t>& out = next[from];
+    const auto kept = out.begin() + static_cast<std::ptrdiff_t>(imports.added[from].size());
+    const auto closers =
+        std::ranges::remove_if(kept, kept + static_cast<std::ptrdiff_t>(imports.kept[from].size()),
+                               [&](std::uint32_t to) { return cycle[to] == cycle[from]; });
+    out.erase(closers.begin(), closers.end());
+  }
 }
 }
