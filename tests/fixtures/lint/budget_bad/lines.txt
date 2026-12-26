@@ -15,7 +15,8 @@ src/core/y/c.txt 1
 src/core/z/a.txt 400
 src/core/z/b.txt 400
 src/git/a.txt 400
-src/git/b.txt 351
+src/git/b.txt 400
+src/git/c.txt 51
 src/lang/a.txt 400
 src/lang/b.txt 351
 src/tui/a.txt 400
@@ -23,4 +24,5 @@ src/tui/b.txt 400
 src/tui/x/a.txt 400
 src/tui/x/b.txt 400
 src/tui/y/a.txt 400
-src/tui/y/b.txt 1
+src/tui/y/b.txt 400
+src/tui/z/a.txt 101
