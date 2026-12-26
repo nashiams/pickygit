@@ -21,6 +21,7 @@ WINDOWS = ["-DCMAKE_CXX_CLANG_TIDY="]
 LAX = (WINDOWS, {"_CL_": "/WX-"}) if os.name == "nt" else (FAST[:2] + ["-DCMAKE_CXX_FLAGS_DEBUG=-g -O1 -w"], {})
 MALFORMED = "does not build with warnings allowed"
 GATE = ("tools/gate/", "tests/gate/")
+UNIT = "pickygit_unit"
 CAPPED = [sys.executable, str(Path(__file__).resolve().parents[1] / "capped.py"), os.environ.get("GATE_MEMORY_MB", "4096" if os.name == "nt" else "3072")]
 
 
@@ -86,7 +87,7 @@ def named(selection):
 
 
 def ctest(d, selection, limit, stop):
-    capped = [] if selection[:1] == ("-R",) else CAPPED
+    capped = [] if selection in {("-R", rf"^{kind}\.") for kind in ("lint", "gate")} else CAPPED
     return run([*capped, "ctest", "--test-dir", "build/check", "--timeout", str(limit), "-j", "2", "--output-on-failure",
                 *(["--stop-on-failure"] if stop else []), *selection], cwd=d, timeout=3600)
 
@@ -113,9 +114,26 @@ def lax_build(d, exes):
     return run(["ninja", "-C", "build/lax", "-k", "0", *exes], cwd=d, timeout=3600, env=env)
 
 
+def own_unit(d, exes, edits):
+    parts = Path(edits[0][0]).parts if len(edits) == 1 else ()
+    module = parts[1] if len(parts) > 2 and parts[0] == "src" else ""
+    return module if module and UNIT in exes and (d / "tests" / "unit" / module).is_dir() else ""
+
+
+def first_try(d, exes, edits, limit):
+    module = own_unit(d, exes, edits)
+    if not module or run(["ninja", "-C", "build/check", "-k", "0", UNIT], cwd=d, timeout=1800)[0] != 0:
+        return None
+    rc, out, err = ctest(d, ("-R", rf"^unit\.{module}$"), limit, True)
+    return (rc, out, err) if rc != 0 else None
+
+
 def attempt(d, exes, edits, limits, stop, proof=False):
     selection = tests_for(edits)
     with edited(d, edits):
+        early = None if proof else first_try(d, exes, edits, limits[selection][0])
+        if early:
+            return verdict(*early)
         if any(rel != LINT for rel, _, _ in edits):
             rc, out, err = run(["ninja", "-C", "build/check", "-k", "0", *exes], cwd=d, timeout=1800)
             if rc != 0 and proof:
@@ -124,6 +142,10 @@ def attempt(d, exes, edits, limits, stop, proof=False):
             if rc != 0:
                 return "killed by build", out + err
         rc, out, err = ctest(d, selection, limits[selection][0], stop)
+    return verdict(rc, out, err)
+
+
+def verdict(rc, out, err):
     if rc == 124 or "***Timeout" in out:
         return "killed by timeout", out + err
     return ("killed by tests" if rc != 0 else "SURVIVED"), out + err

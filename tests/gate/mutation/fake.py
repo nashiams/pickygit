@@ -3,7 +3,8 @@ import re
 import time
 from pathlib import Path
 
-NAMES = ["unit", "nap", "gate.probe", "lint.loop", "grow"]
+EXES = ["calc_test", "grow_test", "pickygit_unit"]
+NAMES = ["unit", "unit.twin", "nap", "gate.probe", "lint.loop", "grow"]
 WARNINGS = ["maybe-uninitialized", "array-bounds", "stringop-overflow", "stringop-overread", "stringop-truncation", "dangling-pointer",
             "use-after-free", "restrict", "free-nonheap-object", "null-dereference"]
 POSIX = ["-DCMAKE_CXX_CLANG_TIDY=", "-DPICKYGIT_SANITIZE=OFF", "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1 "]
@@ -27,15 +28,19 @@ def compiled(d):
 
 
 def snapshot(d):
-    for rel in ("src/calc.cpp", "tests/calc_test.cpp", "tests/grow_test.cpp"):
+    for rel in ("src/calc.cpp", "src/twin/half.cpp", "tests/calc_test.cpp", "tests/grow_test.cpp"):
         (d / "build/check" / Path(rel).name).write_text(text(d, rel), encoding="utf-8")
 
 
 def outcome(d, name, limit):
     calc = [x.strip() for x in text(d, "build/check/calc.cpp").split("\n")]
     step = [x.strip() for x in text(d, "tools/lint.cmake").split("\n") if x.strip().startswith("math(")]
+    half = [x.strip() for x in text(d, "build/check/half.cpp").split("\n")]
+    if name == "unit.twin":
+        return "Passed" if half[1:2] == ["return a / 2;"] else "Failed"
     if name == "unit":
-        return "Passed" if calc[1:2] in (["return a + b;"], ["return b + a;"]) and "== 5" in text(d, "build/check/calc_test.cpp") else "Failed"
+        tested = "== 5" in text(d, "build/check/calc_test.cpp") and half[4:5] == ["return a / 3;"]
+        return "Passed" if calc[1:2] in (["return a + b;"], ["return b + a;"]) and tested else "Failed"
     if name == "nap":
         time.sleep(1.05)
         return "Passed" if limit > 1.05 else "***Timeout"
@@ -70,9 +75,9 @@ def cmake(d, args, env):
 
 def ninja(d, args, env):
     if args == ["-C", "build/check", "-t", "targets", "all"]:
-        return 0, "calc_test: CXX_EXECUTABLE_LINKER__calc_test_Debug\ngrow_test: CXX_EXECUTABLE_LINKER__grow_test_Debug\nall: phony\n", ""
+        return 0, "".join(f"{exe}: CXX_EXECUTABLE_LINKER__{exe}_Debug\n" for exe in EXES) + "all: phony\n", ""
     lax = args[:2] == ["-C", "build/lax"]
-    if args[2:] != ["-k", "0", "calc_test", "grow_test"] or not (d / args[1] / "build.ninja").is_file() or broken(d):
+    if args[2:] not in (["-k", "0", *EXES], ["-k", "0", EXES[-1]]) or not (d / args[1] / "build.ninja").is_file() or broken(d):
         return 1, f"ninja: cannot {args}", ""
     error, warning = compiled(d)
     if error or (warning and not (lax and (os.name != "nt" or (env or {}).get("_CL_") == "/WX-"))):
