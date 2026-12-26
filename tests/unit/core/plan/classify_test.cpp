@@ -35,6 +35,16 @@ TEST_CASE("an asset folder holding a readme makes one mechanical commit") {
         Shown{"mechanical: icon.png logo.png notes.txt"});
 }
 
+TEST_CASE("a test in an import cycle with a chained asset folder joins its commit last") {
+  CHECK(shown({Change("m").code(false),
+               Change("g/a.png").from("tests/k/a.png").code(false).binary(true),
+               Change("tests/k").uses({"a_test.go"}),
+               Change("g/readme.txt").from("m/readme.txt").code(false),
+               Change("a_test.go").uses({"tests/k"}), Change("b.go"), Change("h.go"),
+               Change("n.go"), Change("z.go")}) ==
+        Shown{"b.go", "h.go", "n.go", "z.go", "a_test.go g/a.png g/readme.txt m tests/k"});
+}
+
 TEST_CASE("a config file outside asset folders is its own commit, before code") {
   CHECK(shown({Change("a.cpp"), Change("docs/b.txt").code(false),
                Change("img/x.png").code(false).binary(true), Change("docs/a.txt").code(false)}) ==
