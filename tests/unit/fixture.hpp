@@ -63,6 +63,7 @@ void write_file(const std::string& path, std::string_view text);
 void remove_file(const std::string& path);
 void move_file(const std::string& from, const std::string& to);
 std::string file_text(const std::string& path);
+void set_read_only(const std::string& path, bool read_only);
 bool path_exists(const std::string& path);
 bool holds_non_utf8_names();
 std::vector<std::string> path_without_git();

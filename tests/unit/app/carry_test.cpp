@@ -1,0 +1,151 @@
+#include <doctest/doctest.h>
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "app/session.hpp"
+#include "core/edit/edit.hpp"
+#include "core/json/plan_json.hpp"
+#include "core/plan/pieces.hpp"
+#include "core/plan/plan.hpp"
+#include "corpus.hpp"
+#include "edits.hpp"
+#include "fixture.hpp"
+#include "session/sessions.hpp"
+
+namespace pickygit {
+namespace {
+using Laid = std::vector<std::string>;
+
+Session arranged(const std::string& folder, const std::vector<std::string>& own) {
+  Session session = opened(folder);
+  const std::vector<Slot> slots = slots_of(session.files);
+  std::vector<Piece> all;
+  for (std::uint32_t slot = 0; slot < slots.size(); ++slot) {
+    all.push_back(Piece{.slot = slot});
+  }
+  took(session, Edit{Move{.pieces = all, .to = in(0)}});
+  took(session, Edit{MoveToNew{.pieces = named(session.files, own), .below = 1}});
+  took(session, Edit{MarkReviewed{.commit = 0, .reviewed = true}});
+  took(session, Edit{MarkReviewed{.commit = 1, .reviewed = true}});
+  return session;
+}
+
+void replace_text(const std::string& path, std::string_view from, std::string_view to) {
+  std::string text = file_text(path);
+  const std::size_t at = text.find(from);
+  REQUIRE(at != std::string::npos);
+  write_file(path, text.replace(at, from.size(), to));
+}
+
+Laid laid(const Session& session) { return laid_out(session.files, session.history.now.plan); }
+
+Session carried_over(const Folder& repo, const Session& before) {
+  Session after = opened(repo.path());
+  CHECK(after.history.now.version == before.history.now.version + 1);
+  CHECK(after.history.now.tree != before.history.now.tree);
+  CHECK(file_text(repo.path() + "/.git/pickygit/ops.jsonl") ==
+        write_plan_json(after.files, after.history.now));
+  return after;
+}
+
+const std::string app = "src/flask/app.py";
+const std::string rest =
+    " src/flask/app.py:745 src/flask/testing.py:177 tests/test_basic.py:1910 "
+    "tests/test_testing.py:171";
+const Laid flask_start{"#1 src/flask/app.py:12 src/flask/app.py:721" + rest,
+                       "#2 src/flask/app.py:731"};
+
+Session flask_session(const Folder& repo) {
+  const Session session = arranged(repo.path(), {"src/flask/app.py:731"});
+  REQUIRE(laid(session) == flask_start);
+  REQUIRE(marks_of(session) == std::vector<bool>{true, true});
+  return session;
+}
+}
+
+TEST_CASE("a line added to a hunk is unplaced, and the commit holding the hunk loses its mark") {
+  const Folder repo = real_change("flask", 1);
+  const Session before = flask_session(repo);
+  replace_text(repo.path() + "/" + app, "            sn_port = server_url.port\n",
+               "            sn_port = server_url.port\n            sn_path = server_url.path\n");
+  const Session after = carried_over(repo, before);
+  CHECK(laid(after) == Laid{"#1 src/flask/app.py:12 src/flask/app.py:721/1-4" + rest,
+                            "#2 src/flask/app.py:731", "unplaced src/flask/app.py:721/5"});
+  CHECK(marks_of(after) == std::vector<bool>{false, true});
+}
+
+TEST_CASE("two hunks joined by an edit keep their lines, and the new lines are unplaced") {
+  const Folder repo = real_change("flask", 1);
+  const Session before = flask_session(repo);
+  replace_text(repo.path() + "/" + app, "host = \"127.0.0.1\"", "host = \"localhost\"");
+  const Session after = carried_over(repo, before);
+  CHECK(laid(after) == Laid{"#1 src/flask/app.py:12 src/flask/app.py:721/1-4" + rest,
+                            "#2 src/flask/app.py:721/7-10", "unplaced src/flask/app.py:721/5-6"});
+  CHECK(marks_of(after) == std::vector<bool>{false, false});
+}
+
+TEST_CASE("a hunk that only moved keeps its place and its mark") {
+  const Folder repo = real_change("flask", 1);
+  const Session before = flask_session(repo);
+  replace_text(repo.path() + "/" + app, "from __future__ import annotations\n",
+               "from __future__ import annotations\n# moved\n");
+  const Session after = carried_over(repo, before);
+  CHECK(laid(after) == Laid{flask_start[0], flask_start[1], "unplaced src/flask/app.py:1"});
+  CHECK(marks_of(after) == std::vector<bool>{true, true});
+}
+
+TEST_CASE("a renamed file keeps its place") {
+  const Folder repo = real_change("flask", 1);
+  const Session before = flask_session(repo);
+  move_file(repo.path() + "/tests/test_testing.py", repo.path() + "/tests/test_client.py");
+  const Session after = carried_over(repo, before);
+  CHECK(laid(after) ==
+        Laid{"#1 src/flask/app.py:12 src/flask/app.py:721 src/flask/app.py:745 "
+             "src/flask/testing.py:177 tests/test_basic.py:1910 tests/test_client.py:171",
+             "#2 src/flask/app.py:731"});
+  CHECK(marks_of(after) == std::vector<bool>{true, true});
+}
+
+TEST_CASE("one line fixed in a new file is unplaced, and only that line") {
+  const Folder repo = real_change("hono", 1);
+  const std::string path = "src/adapter/aws-lambda/conninfo.ts";
+  const Session before = arranged(repo.path(), {path + ":0"});
+  REQUIRE(laid(before)[1] == "#2 " + path + ":0");
+  replace_text(repo.path() + "/" + path,
+               " * @returns Connection information including remote address",
+               " * @returns The connection information");
+  const Session after = carried_over(repo, before);
+  const Laid shown = laid(after);
+  REQUIRE(shown.size() == 3);
+  CHECK(shown[0] == laid(before)[0]);
+  CHECK(shown[1] == "#2 " + path + ":0/1-28,30-72");
+  CHECK(shown[2] == "unplaced " + path + ":0/29");
+  CHECK(marks_of(after) == std::vector<bool>{true, false});
+}
+
+TEST_CASE("twin hunks: the first reverted takes its lines away, the second keeps its place") {
+  std::string same;
+  std::string twins;
+  for (int line = 1; line <= 30; ++line) {
+    const bool twin = line == 5 || line == 25;
+    same += twin ? "same\n" : "line " + std::to_string(line) + "\n";
+    twins += twin ? "twin\n" : "line " + std::to_string(line) + "\n";
+  }
+  const auto commit = [](const std::string& other, const std::string& text) {
+    return "commit refs/heads/main\ncommitter Pickygit <pickygit@example.com> 1700000000 +0000\n"
+           "data 4\nbase\nM 100644 inline other.txt\ndata " +
+           std::to_string(other.size()) + "\n" + other + "\nM 100644 inline twins.txt\ndata " +
+           std::to_string(text.size()) + "\n" + text + "\n";
+  };
+  const Folder repo = fixture_from(commit("a\nb\nc\n", same) + "\n" + commit("a\nB\nc\n", twins));
+  const Session before = arranged(repo.path(), {"twins.txt:22"});
+  REQUIRE(laid(before) == Laid{"#1 other.txt:1 twins.txt:2", "#2 twins.txt:22"});
+  replace_text(repo.path() + "/twins.txt", "twin", "same");
+  const Session after = carried_over(repo, before);
+  CHECK(laid(after) == Laid{"#1 other.txt:1", "#2 twins.txt:22"});
+  CHECK(marks_of(after) == std::vector<bool>{false, true});
+}
+}

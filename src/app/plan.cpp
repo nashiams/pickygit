@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "app/plan.hpp"
+#include "app/session.hpp"
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/diff/utf8.hpp"
@@ -18,7 +19,6 @@
 #include "git/git.hpp"
 #include "git/repo.hpp"
 #include "lang/lang.hpp"
-#include "plan_file.hpp"
 namespace pickygit {
 namespace {
 constexpr std::string_view lfs_pointer = "version https://git-lfs.github.com/spec/v1\n";
@@ -121,7 +121,7 @@ ChangedFile changed(FileDiff diff, const FileText& text, const Kind& kind) {
 }
 }
 
-Result<Planned> plan_diff(const Repo& repo, const Uncommitted& change) {
+Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& change) {
   Result<std::vector<FileDiff>> diffs = parsed(change.diff);
   if (!diffs) {
     return std::unexpected(diffs.error());
@@ -137,28 +137,21 @@ Result<Planned> plan_diff(const Repo& repo, const Uncommitted& change) {
     return std::unexpected(listed.error());
   }
   std::map<std::string, Kind> kinds = kinds_of(*listed);
-  Planned planned{
-      .base = change.base, .tree = change.tree, .branch = change.branch, .files = {}, .plan = {}};
+  std::vector<ChangedFile> files;
   for (std::size_t at = 0; at < diffs->size(); ++at) {
     const Kind kind = kinds[(*diffs)[at].new_path];
-    planned.files.push_back(changed(std::move((*diffs)[at]), (*texts)[at], kind));
+    files.push_back(changed(std::move((*diffs)[at]), (*texts)[at], kind));
   }
-  std::optional<Plan> saved = app_detail::saved_plan(repo, planned);
-  if (saved) {
-    planned.plan = *std::move(saved);
-    return planned;
-  }
-  planned.plan = plan(planned.files);
-  return app_detail::save_plan(repo, planned).transform([&planned] { return std::move(planned); });
+  return files;
 }
 
 Result<Planned> plan_uncommitted(const std::string& folder) {
-  const Result<Repo> repo =
-      find_git(folder).and_then([](const Git& git) { return find_repo(git); });
-  if (!repo) {
-    return std::unexpected(repo.error());
-  }
-  return read_change(*repo).and_then(
-      [&repo](const Uncommitted& change) { return plan_diff(*repo, change); });
+  return open_session(folder).transform([](Session session) {
+    return Planned{.base = session.history.now.base,
+                   .tree = session.history.now.tree,
+                   .branch = std::move(session.branch),
+                   .files = std::move(session.files),
+                   .plan = std::move(session.history.now.plan)};
+  });
 }
 }

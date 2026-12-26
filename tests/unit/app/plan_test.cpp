@@ -246,7 +246,7 @@ TEST_CASE("diff text that can't be read, or a path that isn't UTF-8, is refused"
   const Folder folder = fixture("states/clean");
   const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
   const std::string base = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-  CHECK(usage_error(plan_diff(
+  CHECK(usage_error(files_of(
             repo,
             Uncommitted{.base = base, .tree = base, .diff = "not a diff\n", .branch = "main"})) ==
         "cannot read git's diff output");
@@ -256,7 +256,7 @@ TEST_CASE("diff text that can't be read, or a path that isn't UTF-8, is refused"
       "e.txt\n"
       "new file mode 100644\n"
       "index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\n";
-  CHECK(usage_error(plan_diff(
+  CHECK(usage_error(files_of(
             repo, Uncommitted{.base = base, .tree = base, .diff = diff, .branch = "main"})) ==
         "path is not UTF-8: caf\\xFFe.txt");
   const std::string bad = std::string("caf") + '\xFF' + "e.txt";
@@ -265,7 +265,7 @@ TEST_CASE("diff text that can't be read, or a path that isn't UTF-8, is refused"
     const std::string renamed = "diff --git a/" + from + " b/" + to +
                                 "\nsimilarity index 100%\nrename from " + from + "\nrename to " +
                                 to + "\n";
-    CHECK(usage_error(plan_diff(
+    CHECK(usage_error(files_of(
               repo, Uncommitted{.base = base, .tree = base, .diff = renamed, .branch = "main"})) ==
           "path is not UTF-8: caf\\xFFe.txt");
   }

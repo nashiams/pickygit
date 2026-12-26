@@ -248,6 +248,17 @@ void move_file(const std::string& from, const std::string& to) {
 
 std::string file_text(const std::string& path) { return read_file(native(path)); }
 
+void set_read_only(const std::string& path, bool read_only) {
+  std::error_code error{};
+  std::filesystem::permissions(
+      native(path),
+      std::filesystem::perms::owner_write | std::filesystem::perms::group_write |
+          std::filesystem::perms::others_write,
+      read_only ? std::filesystem::perm_options::remove : std::filesystem::perm_options::add,
+      error);
+  CHECK(!error);
+}
+
 bool path_exists(const std::string& path) {
   std::error_code error;
   return std::filesystem::exists(native(path), error);
