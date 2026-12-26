@@ -184,7 +184,7 @@ Ran run_program(const std::vector<std::string>& command, const std::string& fold
   }
   options.working_directory = folder.c_str();
   reproc::process process{};
-  CHECK(!process.start(command, options));
+  CHECK(process.start(command, options) == std::error_code{});
   send(process, input);
   Ran ran{};
   CHECK(!reproc::drain(process, reproc::sink::string(ran.out), reproc::sink::string(ran.err)));
