@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "changes.hpp"
 #include "core/diff/diff.hpp"
 
 namespace pickygit {
@@ -83,14 +84,6 @@ McmZQb&(BK*00b`qssI20
 
 )";
 
-std::optional<FileDiff> one_file(std::string_view text) {
-  const auto files = parse_diff(text);
-  if (!files || files->size() != 1) {
-    return std::nullopt;
-  }
-  return files->front();
-}
-
 std::string data(char tag, std::size_t size) {
   return std::string(1, tag) + std::string(size, '0');
 }
@@ -128,11 +121,7 @@ TEST_CASE("a rename with edits has both paths, the ids and the hunk") {
                  .old_id = "71ac1b5791204c80666ab1a4f9886b79e982739c",
                  .new_id = "b9a82af054004ae75bdcf37f94b0215ab84fae9f",
                  .binary = false,
-                 .hunks = {{.old_start = 5,
-                            .old_count = 4,
-                            .new_start = 5,
-                            .new_count = 4,
-                            .lines = {" e", " f", " g", "-h", "+H"}}}});
+                 .hunks = {hunk(5, 4, 5, 4, {" e", " f", " g", "-h", "+H"})}});
 }
 
 TEST_CASE("a mode change has both modes and no hunk") {
@@ -151,25 +140,17 @@ TEST_CASE("a symlink and a submodule keep their modes") {
                  .new_mode = "120000",
                  .old_id = "0000000000000000000000000000000000000000",
                  .new_id = "27fa34919ae70aa0d7eaccdfbf393cfc440e7d25",
-                 .hunks = {{.old_start = 0,
-                            .old_count = 0,
-                            .new_start = 1,
-                            .new_count = 1,
-                            .lines = {"+other", "\\ No newline at end of file"}}}});
+                 .hunks = {hunk(0, 0, 1, 1, {"+other", "\\ No newline at end of file"})}});
   CHECK(one_file(submodule) ==
-        FileDiff{
-            .old_path = "sub",
-            .new_path = "sub",
-            .old_mode = "160000",
-            .new_mode = "160000",
-            .old_id = "098c8e15a574d5a2f84e596daeb8ac3913bde079",
-            .new_id = "00ca5215eed540958c2755c1f15df6af49e02c8e",
-            .hunks = {{.old_start = 1,
-                       .old_count = 1,
-                       .new_start = 1,
-                       .new_count = 1,
-                       .lines = {"-Subproject commit 098c8e15a574d5a2f84e596daeb8ac3913bde079",
-                                 "+Subproject commit 00ca5215eed540958c2755c1f15df6af49e02c8e"}}}});
+        FileDiff{.old_path = "sub",
+                 .new_path = "sub",
+                 .old_mode = "160000",
+                 .new_mode = "160000",
+                 .old_id = "098c8e15a574d5a2f84e596daeb8ac3913bde079",
+                 .new_id = "00ca5215eed540958c2755c1f15df6af49e02c8e",
+                 .hunks = {hunk(1, 1, 1, 1,
+                                {"-Subproject commit 098c8e15a574d5a2f84e596daeb8ac3913bde079",
+                                 "+Subproject commit 00ca5215eed540958c2755c1f15df6af49e02c8e"})}});
 }
 
 TEST_CASE("a new, an edited and a deleted binary are marked binary and have no hunk") {
@@ -206,8 +187,8 @@ TEST_CASE("a binary between two text files ends at its second block") {
 }
 
 TEST_CASE("each data line tag stands for its byte count") {
-  const std::string full = data('z', 65);
-  const std::string tail = data('H', 10);
+  const std::string wide = data('z', 65);
+  const std::string rest = data('H', 10);
   const FileDiff readable{
       .old_path = "b.bin", .new_path = "b.bin", .new_mode = "100644", .binary = true, .hunks = {}};
   for (std::size_t bytes = 1; bytes <= 52; ++bytes) {
@@ -219,31 +200,31 @@ TEST_CASE("each data line tag stands for its byte count") {
       const std::string line = data(tag, length);
       const std::optional<FileDiff> expected =
           length == size ? std::optional{readable} : std::nullopt;
-      CHECK(binary_with({"literal 1", full, line, "", "literal 0", tail, ""}) == expected);
-      CHECK(binary_with({"literal 1", line, full, "", "literal 0", tail, ""}) == expected);
-      CHECK(binary_with({"delta 1", full, line, full, "", "literal 0", tail, ""}) == expected);
-      CHECK(binary_with({"literal 1", tail, "", "literal 0", full, line, full, ""}) == expected);
-      CHECK(binary_with({"literal 1", tail, "", "delta 0", full, line, full, ""}) == expected);
+      CHECK(binary_with({"literal 1", wide, line, "", "literal 0", rest, ""}) == expected);
+      CHECK(binary_with({"literal 1", line, wide, "", "literal 0", rest, ""}) == expected);
+      CHECK(binary_with({"delta 1", wide, line, wide, "", "literal 0", rest, ""}) == expected);
+      CHECK(binary_with({"literal 1", rest, "", "literal 0", wide, line, wide, ""}) == expected);
+      CHECK(binary_with({"literal 1", rest, "", "delta 0", wide, line, wide, ""}) == expected);
     }
   }
 }
 
 TEST_CASE("a broken binary block is unreadable") {
-  const std::string tail = data('H', 10);
-  CHECK(binary_with({"literal 1", data('A', 4), "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 4", data('D', 10), "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 9", data('z', 70), "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 9", "~", "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 9", data('{', 70), "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 9", data('0', 5), "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal x", tail, "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"copy 8", tail, "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 8", tail, "", "literal 0", tail}) == std::nullopt);
-  CHECK(binary_with({"literal 8", tail, "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 8", tail, " ", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"literal 8", tail, ""}) == std::nullopt);
-  CHECK(binary_with({"", "literal 8", tail, "", "literal 0", tail, ""}) == std::nullopt);
-  CHECK(binary_with({tail, "", "literal 0", tail, ""}) == std::nullopt);
+  const std::string rest = data('H', 10);
+  CHECK(binary_with({"literal 1", data('A', 4), "", "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"literal 4", data('D', 10), "", "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"literal 9", data('z', 70), "", "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"literal 9", "~", "", "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"literal 9", data('{', 70), "", "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"literal 9", data('0', 5), "", "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"literal x", rest, "", "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"copy 8", rest, "", "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"literal 8", rest, "", "literal 0", rest}) == std::nullopt);
+  CHECK(binary_with({"literal 8", rest, "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"literal 8", rest, " ", "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"literal 8", rest, ""}) == std::nullopt);
+  CHECK(binary_with({"", "literal 8", rest, "", "literal 0", rest, ""}) == std::nullopt);
+  CHECK(binary_with({rest, "", "literal 0", rest, ""}) == std::nullopt);
   CHECK(binary_with({}) == std::nullopt);
 }
 
@@ -259,6 +240,8 @@ TEST_CASE("rename paths can be quoted, and a rename needs both paths") {
   const std::string quoted = "rename from \"tab\\tname\"\nrename to \"new\\tname\"\n";
   CHECK(with_header("\"a/tab\\tname\" \"b/new\\tname\"", quoted) ==
         FileDiff{.old_path = "tab\tname", .new_path = "new\tname", .hunks = {}});
+  CHECK(with_header("\"a/tab\\tname\" \"b/new\\tname\"",
+                    "rename from \"tab\\tname\"\nrename to \"new\\qname\"\n") == std::nullopt);
   CHECK(with_header("a/a b/bb", "rename from a\n") == std::nullopt);
   CHECK(with_header("a/aa b/b", "rename to b\n") == std::nullopt);
   CHECK(with_header("a/a b/b", "rename from \nrename to b\n") == std::nullopt);

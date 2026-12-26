@@ -6,14 +6,11 @@
 #include <string>
 #include <vector>
 
+#include "changes.hpp"
 #include "core/imports/imports.hpp"
 
 namespace pickygit {
 namespace {
-Candidate full(const std::string& text) { return Candidate{.match = Match::path, .text = text}; }
-
-Candidate tail(const std::string& text) { return Candidate{.match = Match::suffix, .text = text}; }
-
 std::vector<std::uint32_t> matches(const std::vector<std::string>& paths, const Import& import) {
   const PathIndex index = index_paths(paths);
   std::set<std::uint32_t> found;

@@ -37,16 +37,15 @@ TEST_CASE("a mode-only change is an edit with a commit of its own") {
 }
 
 TEST_CASE("a file that becomes a folder, or a folder that becomes a file, is one commit") {
-  CHECK(shown({Change("a/y/z").old_mode(""), Change("ab"), Change("a").new_mode(""),
-               Change("a.txt"), Change("q/old").new_mode(""), Change("a-b"),
-               Change("q").old_mode(""), Change("a/x").old_mode(""), Change("b"), Change("a0")}) ==
+  CHECK(shown({added("a/y/z"), Change("ab"), deleted("a"), Change("a.txt"), deleted("q/old"),
+               Change("a-b"), added("q"), added("a/x"), Change("b"), Change("a0")}) ==
         Shown{"a a/x a/y/z", "a-b", "a.txt", "a0", "ab", "b", "q q/old"});
 }
 
 TEST_CASE("a renamed file joins the files under its old or its new path") {
-  CHECK(shown({Change("r/x").old_mode(""), Change("t").from("u").old_mode("").new_mode(""),
-               Change("m"), Change("s").from("r").old_mode("").new_mode(""),
-               Change("t/old").new_mode("")}) == Shown{"m", "t t/old", "r/x s"});
+  CHECK(shown({added("r/x"), added("t").from("u").new_mode(""), Change("m"),
+               added("s").from("r").new_mode(""), deleted("t/old")}) ==
+        Shown{"m", "t t/old", "r/x s"});
 }
 
 TEST_CASE("the same input gives the same plan") {
@@ -54,8 +53,9 @@ TEST_CASE("the same input gives the same plan") {
                                        Change("src/a.cpp").hunk(10, 10),
                                        Change("lib/c.cpp").hunk(10, 10)};
   const std::vector<ChangedFile> shuffled{files[2], files[0], files[1]};
-  CHECK(plan(files) == plan(files));
-  CHECK(shown(files) == shown(shuffled));
+  CHECK(plan(files) == placed({2, 2, 1, 0}));
+  CHECK(plan(shuffled) == placed({0, 2, 2, 1}));
   CHECK(shown(files) == Shown{"lib/c.cpp", "src/a.cpp", "src/b.cpp"});
+  CHECK(shown(shuffled) == Shown{"lib/c.cpp", "src/a.cpp", "src/b.cpp"});
 }
 }

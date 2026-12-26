@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "changes.hpp"
 #include "core/diff/diff.hpp"
 
 namespace pickygit {
@@ -19,7 +20,7 @@ index 4cb29ea38f70d7c61b2a3a25b02e3bdf44905402..ddc897f039f57aa91e16efa6dfde386c
 +TWO
  three
 )";
-constexpr std::string_view added = R"(diff --git a/new.txt b/new.txt
+constexpr std::string_view added_text = R"(diff --git a/new.txt b/new.txt
 new file mode 100755
 index 0000000000000000000000000000000000000000..3e757656cf36eca53338e520d134963a44f793f8
 --- /dev/null
@@ -27,7 +28,7 @@ index 0000000000000000000000000000000000000000..3e757656cf36eca53338e520d134963a
 @@ -0,0 +1 @@
 +new
 )";
-constexpr std::string_view deleted = R"(diff --git a/del.txt b/del.txt
+constexpr std::string_view deleted_text = R"(diff --git a/del.txt b/del.txt
 deleted file mode 100644
 index 286c5f5776916d7d7d5849988ca9d83e722cf9c2..0000000000000000000000000000000000000000
 --- a/del.txt
@@ -73,14 +74,6 @@ std::string text_file(std::string_view labels, std::string_view hunks) {
       "a/f b/f", index_line(old_id, new_id, " 100644") + std::string(labels) + std::string(hunks));
 }
 
-std::optional<FileDiff> one_file(std::string_view text) {
-  const auto files = parse_diff(text);
-  if (!files || files->size() != 1) {
-    return std::nullopt;
-  }
-  return files->front();
-}
-
 std::optional<std::string> path_of(std::string_view names) {
   const auto file = one_file(file_with(names, "new file mode 100644\n"));
   if (!file) {
@@ -103,42 +96,31 @@ std::optional<std::vector<Hunk>> hunks_of(std::string_view hunks) {
 }
 
 TEST_CASE("an edit gives its paths, modes, blob ids and hunk") {
-  CHECK(one_file(edit) == FileDiff{.old_path = "edit.txt",
-                                   .new_path = "edit.txt",
-                                   .old_mode = "100644",
-                                   .new_mode = "100644",
-                                   .old_id = "4cb29ea38f70d7c61b2a3a25b02e3bdf44905402",
-                                   .new_id = "ddc897f039f57aa91e16efa6dfde386c4255206f",
-                                   .hunks = {{.old_start = 1,
-                                              .old_count = 3,
-                                              .new_start = 1,
-                                              .new_count = 3,
-                                              .lines = {" one", "-two", "+TWO", " three"}}}});
+  CHECK(one_file(edit) ==
+        FileDiff{.old_path = "edit.txt",
+                 .new_path = "edit.txt",
+                 .old_mode = "100644",
+                 .new_mode = "100644",
+                 .old_id = "4cb29ea38f70d7c61b2a3a25b02e3bdf44905402",
+                 .new_id = "ddc897f039f57aa91e16efa6dfde386c4255206f",
+                 .hunks = {hunk(1, 3, 1, 3, {" one", "-two", "+TWO", " three"})}});
 }
 
 TEST_CASE("a new file has no old mode, and a deleted file no new mode") {
-  CHECK(one_file(added) == FileDiff{.old_path = "new.txt",
-                                    .new_path = "new.txt",
-                                    .old_mode = "",
-                                    .new_mode = "100755",
-                                    .old_id = "0000000000000000000000000000000000000000",
-                                    .new_id = "3e757656cf36eca53338e520d134963a44f793f8",
-                                    .hunks = {{.old_start = 0,
-                                               .old_count = 0,
-                                               .new_start = 1,
-                                               .new_count = 1,
-                                               .lines = {"+new"}}}});
-  CHECK(one_file(deleted) == FileDiff{.old_path = "del.txt",
-                                      .new_path = "del.txt",
-                                      .old_mode = "100644",
-                                      .new_mode = "",
-                                      .old_id = "286c5f5776916d7d7d5849988ca9d83e722cf9c2",
-                                      .new_id = "0000000000000000000000000000000000000000",
-                                      .hunks = {{.old_start = 1,
-                                                 .old_count = 1,
-                                                 .new_start = 0,
-                                                 .new_count = 0,
-                                                 .lines = {"-gone"}}}});
+  CHECK(one_file(added_text) == FileDiff{.old_path = "new.txt",
+                                         .new_path = "new.txt",
+                                         .old_mode = "",
+                                         .new_mode = "100755",
+                                         .old_id = "0000000000000000000000000000000000000000",
+                                         .new_id = "3e757656cf36eca53338e520d134963a44f793f8",
+                                         .hunks = {hunk(0, 0, 1, 1, {"+new"})}});
+  CHECK(one_file(deleted_text) == FileDiff{.old_path = "del.txt",
+                                           .new_path = "del.txt",
+                                           .old_mode = "100644",
+                                           .new_mode = "",
+                                           .old_id = "286c5f5776916d7d7d5849988ca9d83e722cf9c2",
+                                           .new_id = "0000000000000000000000000000000000000000",
+                                           .hunks = {hunk(1, 1, 0, 0, {"-gone"})}});
 }
 
 TEST_CASE("an empty new file takes its path from the diff --git line and has no hunk") {
@@ -159,37 +141,24 @@ TEST_CASE("a no-newline marker stays in the hunk and counts on neither side") {
                  .new_mode = "100644",
                  .old_id = "1a9d148bf98de813bde551440c93d0af108af1b3",
                  .new_id = "7adf2e50d93981ee83810afbd3ab196550ea123c",
-                 .hunks = {{.old_start = 1,
-                            .old_count = 1,
-                            .new_start = 1,
-                            .new_count = 1,
-                            .lines = {"-nonl", "\\ No newline at end of file", "+nonl2",
-                                      "\\ No newline at end of file"}}}});
+                 .hunks = {hunk(1, 1, 1, 1,
+                                {"-nonl", "\\ No newline at end of file", "+nonl2",
+                                 "\\ No newline at end of file"})}});
 }
 
 TEST_CASE("a count left out of a hunk header means 1, and each hunk keeps its own counts") {
-  CHECK(
-      hunks_of("@@ -1,2 +1,3 @@\n-a\n+A\n+B\n b\n@@ -9 +10,0 @@\n-i\n") ==
-      std::vector{
-          Hunk{.old_start = 1,
-               .old_count = 2,
-               .new_start = 1,
-               .new_count = 3,
-               .lines = {"-a", "+A", "+B", " b"}},
-          Hunk{.old_start = 9, .old_count = 1, .new_start = 10, .new_count = 0, .lines = {"-i"}}});
+  CHECK(hunks_of("@@ -1,2 +1,3 @@\n-a\n+A\n+B\n b\n@@ -9 +10,0 @@\n-i\n") ==
+        std::vector{hunk(1, 2, 1, 3, {"-a", "+A", "+B", " b"}), hunk(9, 1, 10, 0, {"-i"})});
   CHECK(hunks_of("@@ -4294967295 +4294967295 @@\n-a\n+b\n") ==
-        std::vector{Hunk{.old_start = 4294967295,
-                         .old_count = 1,
-                         .new_start = 4294967295,
-                         .new_count = 1,
-                         .lines = {"-a", "+b"}}});
+        std::vector{hunk(4294967295U, 1, 4294967295U, 1, {"-a", "+b"})});
 }
 
 TEST_CASE("several files come back in the order of the diff") {
-  CHECK(parse_diff(std::string(deleted) + std::string(edit) + std::string(added) +
-                   std::string(empty)) ==
-        std::vector{one_file(deleted).value_or(FileDiff{}), one_file(edit).value_or(FileDiff{}),
-                    one_file(added).value_or(FileDiff{}), one_file(empty).value_or(FileDiff{})});
+  CHECK(parse_diff(std::string(deleted_text) + std::string(edit) + std::string(added_text) +
+                   std::string(empty)) == std::vector{one_file(deleted_text).value_or(FileDiff{}),
+                                                      one_file(edit).value_or(FileDiff{}),
+                                                      one_file(added_text).value_or(FileDiff{}),
+                                                      one_file(empty).value_or(FileDiff{})});
 }
 
 TEST_CASE("no text is an empty diff") { CHECK(parse_diff("") == std::vector<FileDiff>{}); }
@@ -201,11 +170,7 @@ TEST_CASE("a path git quotes is unquoted") {
                                      .new_mode = "100644",
                                      .old_id = "bca70f35318f31dd1d1d1d2d2e64c19b880899ff",
                                      .new_id = "8a08eba85c872cd83776ed37dd9c6de453c789c2",
-                                     .hunks = {{.old_start = 1,
-                                                .old_count = 1,
-                                                .new_start = 1,
-                                                .new_count = 2,
-                                                .lines = {" q", "+r"}}}});
+                                     .hunks = {hunk(1, 1, 1, 2, {" q", "+r"})}});
   const std::string_view quote = R"(quo\"te)";
   const std::string_view backslash = R"(back\\slash)";
   const std::string_view letters = R"(\a\b\t\n\v\f\r)";
@@ -248,31 +213,27 @@ TEST_CASE("the diff --git line names a file only when both halves name the same 
 }
 
 TEST_CASE("--- and +++ name the paths, with a tab after a name that has a space") {
-  const std::string hunk = "@@ -1 +1 @@\n-a\n+b\n";
+  const std::string hunk_text = "@@ -1 +1 @@\n-a\n+b\n";
   CHECK(one_file(file_with("a/x y b/z w", index_line(old_id, new_id, " 100644") +
-                                              "--- a/x y\t\n+++ b/z w\t\n" + hunk)) ==
+                                              "--- a/x y\t\n+++ b/z w\t\n" + hunk_text)) ==
         FileDiff{.old_path = "x y",
                  .new_path = "z w",
                  .old_mode = "100644",
                  .new_mode = "100644",
                  .old_id = std::string(old_id),
                  .new_id = std::string(new_id),
-                 .hunks = {{.old_start = 1,
-                            .old_count = 1,
-                            .new_start = 1,
-                            .new_count = 1,
-                            .lines = {"-a", "+b"}}}});
+                 .hunks = {hunk(1, 1, 1, 1, {"-a", "+b"})}});
   CHECK(one_file(file_with("a/x b/yy", "new file mode 100644\n" + index_line(old_id, new_id, "") +
                                            "--- /dev/null\n+++ b/yy\n@@ -0,0 +1 @@\n+b\n")) ==
         std::nullopt);
 }
 
 TEST_CASE("bad --- and +++ lines are unreadable") {
-  const std::string hunk = "@@ -1 +1 @@\n-a\n+b\n";
-  CHECK(one_file(text_file("--- b/f\n+++ b/f\n", hunk)) == std::nullopt);
-  CHECK(one_file(text_file("--- a/f\n+++ a/f\n", hunk)) == std::nullopt);
-  CHECK(one_file(text_file("--- a/\n+++ b/f\n", hunk)) == std::nullopt);
-  CHECK(one_file(text_file("--- a/f\n", hunk)) == std::nullopt);
+  const std::string hunk_text = "@@ -1 +1 @@\n-a\n+b\n";
+  CHECK(one_file(text_file("--- b/f\n+++ b/f\n", hunk_text)) == std::nullopt);
+  CHECK(one_file(text_file("--- a/f\n+++ a/f\n", hunk_text)) == std::nullopt);
+  CHECK(one_file(text_file("--- a/\n+++ b/f\n", hunk_text)) == std::nullopt);
+  CHECK(one_file(text_file("--- a/f\n", hunk_text)) == std::nullopt);
   CHECK(one_file(text_file("--- a/f\n", "")) == std::nullopt);
   CHECK(one_file(text_file("--- a/f\n+++ b/f\n", "")) == std::nullopt);
 }

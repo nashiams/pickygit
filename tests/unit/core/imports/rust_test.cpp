@@ -14,8 +14,6 @@ Paths found(const Paths& changed, const std::string& importer, const std::string
   return matched(Language::rust, changed, importer, text);
 }
 
-Candidate full(const std::string& text) { return Candidate{.match = Match::path, .text = text}; }
-
 using Imports = std::vector<Import>;
 }
 

@@ -90,8 +90,7 @@ TEST_CASE("a split file is out of order only when all of it comes before all of 
 }
 
 TEST_CASE("a file deleted before the commit that stops importing it is out of order") {
-  const std::vector<ChangedFile> files{Change("main.cpp").used({"util.hpp"}),
-                                       Change("util.hpp").new_mode("")};
+  const std::vector<ChangedFile> files{Change("main.cpp").used({"util.hpp"}), deleted("util.hpp")};
   CHECK(problems(files, placed({0, 1})) == Problems{});
   CHECK(problems(files, placed({1, 0})) == Problems{.order = {{.n = 1, .needs = 2}}});
 }
@@ -100,7 +99,7 @@ TEST_CASE("a commit with a migration is never out of order, unless it only delet
   const std::string first = "db/migrations/1.py";
   const std::vector<ChangedFile> live{Change(first).uses({"lib.py"}), Change("lib.py")};
   CHECK(problems(live, placed({0, 1})) == Problems{});
-  const std::vector<ChangedFile> dead{Change(first).new_mode(""), Change("lib.py").used({first})};
+  const std::vector<ChangedFile> dead{deleted(first), Change("lib.py").used({first})};
   CHECK(problems(dead, placed({0, 1})) == Problems{.order = {{.n = 1, .needs = 2}}});
   const std::vector<ChangedFile> beside{Change("a.py").uses({"lib.py"}), Change(first),
                                         Change("lib.py")};
@@ -120,7 +119,7 @@ TEST_CASE("each unplaced piece is a problem, by its id") {
 TEST_CASE("a commit that imports a new or renamed file left out is a problem") {
   const std::vector<ChangedFile> files{
       Change("a.cpp").uses({"new.cpp", "moved.cpp", "edited.cpp"}),
-      Change("b.cpp").uses({"new.cpp"}), Change("new.cpp").old_mode("").hunk(0, 1, {"+a", "+b"}),
+      Change("b.cpp").uses({"new.cpp"}), added("new.cpp").hunk(0, 1, {"+a", "+b"}),
       Change("moved.cpp").from("old.cpp").hunk(5, 5), Change("edited.cpp")};
   Plan planned = placed({0, 1, 1, 1, 1});
   planned.spots[4] = left_out;
@@ -140,7 +139,7 @@ TEST_CASE("a commit that imports a new or renamed file left out is a problem") {
 
 TEST_CASE("a commit with a migration still needs a new file that is left out") {
   const std::vector<ChangedFile> files{Change("db/migrations/1.py").uses({"lib.py"}),
-                                       Change("lib.py").old_mode("")};
+                                       added("lib.py")};
   Plan planned = placed({0, 0});
   planned.spots[1] = left_out;
   CHECK(problems(files, planned) == Problems{.left_out = {{.n = 1, .hunk = "lib.py:0"}}});
