@@ -60,6 +60,16 @@ constexpr std::string_view typescript_query = R"query(
     (parenthesized_expression . [(string) @string ((comment)+ . (string) @string)]))
   (#eq? @_call "require") (#not-eq? @_end ";")))query";
 
+constexpr std::array tsx_tests{TestName{.suffix = ".spec.tsx"}, TestName{.suffix = ".test.tsx"}};
+
+constexpr std::array module_tests{TestName{.suffix = ".spec.mts"}, TestName{.suffix = ".test.mts"},
+                                  TestName{.suffix = ".spec.cts"}, TestName{.suffix = ".test.cts"}};
+
+constexpr std::array js_tests{TestName{.suffix = ".spec.js"},  TestName{.suffix = ".test.js"},
+                              TestName{.suffix = ".spec.jsx"}, TestName{.suffix = ".test.jsx"},
+                              TestName{.suffix = ".spec.mjs"}, TestName{.suffix = ".test.mjs"},
+                              TestName{.suffix = ".spec.cjs"}, TestName{.suffix = ".test.cjs"}};
+
 std::string_view extension_of(std::string_view path) {
   return path.substr(std::min(path.rfind('.'), path.size()));
 }
@@ -130,16 +140,19 @@ std::span<const Row> language_rows() {
           .defused = true},
       Row{.modules = Modules::script,
           .extensions = {".tsx"},
+          .tests = {tsx_tests.begin(), tsx_tests.end()},
           .grammar = *tree_sitter_tsx(),
           .query = typescript_query,
           .defused = true},
       Row{.modules = Modules::script,
           .extensions = {".mts", ".cts"},
+          .tests = {module_tests.begin(), module_tests.end()},
           .grammar = *tree_sitter_typescript(),
           .query = typescript_query,
           .defused = true},
       Row{.modules = Modules::script,
           .extensions = {".js", ".jsx", ".mjs", ".cjs"},
+          .tests = {js_tests.begin(), js_tests.end()},
           .grammar = *tree_sitter_tsx(),
           .query = typescript_query,
           .defused = true},

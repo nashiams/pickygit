@@ -20,6 +20,7 @@ struct Problems {
   std::vector<OutOfOrder> order{};
   std::vector<std::string> unplaced{};
   std::vector<NeedsLeftOut> left_out{};
+  std::vector<std::string> left_out_ids{};
   bool operator==(const Problems&) const = default;
 };
 Problems problems(std::span<const ChangedFile> files, const Plan& planned);

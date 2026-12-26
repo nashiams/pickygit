@@ -124,10 +124,17 @@ TEST_CASE("each naming convention is recognized, and so is a test folder") {
   }
   for (const std::string path :
        {"xspec.ts", "latest.ts", "xtest.go", "xtest.py", "xtest.cpp", "testing.py", "test_happy",
-        "test_x.ts", "x.spec.js", "unittests/x.cpp", "testsuite/x.cpp", "latest/x.cpp",
+        "test_x.ts", "x.spec.py", "unittests/x.cpp", "testsuite/x.cpp", "latest/x.cpp",
         "testing/x.cpp", "test_dir/x.py", "tests/migrations/x_test.py"}) {
     CAPTURE(path);
     CHECK_FALSE(joins(path));
+  }
+  for (const std::string extension : {"tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"}) {
+    CAPTURE(extension);
+    CHECK(joins("a/card.test." + extension));
+    CHECK(joins("card.spec." + extension));
+    CHECK_FALSE(joins("latest." + extension));
+    CHECK_FALSE(joins("xspec." + extension));
   }
   CHECK(shown({Change("src/helpers.cpp").from("test/helpers.cpp").uses({"src/core.cpp"}),
                Change("src/core.cpp")}) == Shown{"src/core.cpp", "src/helpers.cpp"});

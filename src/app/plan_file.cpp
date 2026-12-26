@@ -16,7 +16,7 @@
 #include "git/repo.hpp"
 #include "plan_file.hpp"
 namespace pickygit::app_detail {
-std::optional<Plan> saved_plan(const Repo& repo, const Planned& planned) {
+std::optional<SavedPlan> saved_plan(const Repo& repo, const Planned& planned) {
   const std::ifstream in(git_path(repo, "pickygit/plan.json"), std::ios::binary);
   std::ostringstream text;
   text << in.rdbuf();
@@ -24,12 +24,14 @@ std::optional<Plan> saved_plan(const Repo& repo, const Planned& planned) {
   if (saved.base != planned.base || saved.tree != planned.tree) {
     return std::nullopt;
   }
-  return saved.plan;
+  return saved;
 }
 
 Result<void> save_plan(const Repo& repo, const Planned& planned) {
-  const std::string text = write_plan_json(
-      planned.files, SavedPlan{.base = planned.base, .tree = planned.tree, .plan = planned.plan});
+  const std::string text = write_plan_json(planned.files, SavedPlan{.base = planned.base,
+                                                                    .tree = planned.tree,
+                                                                    .version = planned.version,
+                                                                    .plan = planned.plan});
   const std::error_code error = replaced(git_path(repo, "pickygit/plan.json"), text);
   if (error) {
     return std::unexpected(Error{
