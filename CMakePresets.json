@@ -56,7 +56,7 @@
       "configurePreset": "check",
       "output": { "outputOnFailure": true },
       "filter": { "include": { "label": "^quick$" } },
-      "execution": { "noTestsAction": "error", "jobs": 4 }
+      "execution": { "noTestsAction": "error" }
     },
     {
       "name": "release",

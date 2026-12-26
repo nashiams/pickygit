@@ -20,7 +20,8 @@ build/check/pickygit --version
 ```
 
 The first command configures, builds and runs the quick tests. Every build also runs the lint and
-clang-tidy, and the quick tests run under AddressSanitizer and UndefinedBehaviorSanitizer.
+clang-tidy, and the quick tests run under AddressSanitizer and UndefinedBehaviorSanitizer. Set
+`CTEST_PARALLEL_LEVEL=4` to run the quick tests four at a time.
 `cmake --workflow --preset heavy` makes a release build and runs, without sanitizers, the slow tests,
 the ones with very large inputs, and the tests of the mutation gate in `tools/gate`.
 

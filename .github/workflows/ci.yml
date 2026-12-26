@@ -18,21 +18,26 @@ jobs:
             os: windows-2022
             cc: cl
             cxx: cl
+            jobs: 3
           - name: linux gcc 14
             os: ubuntu-24.04
             cc: gcc-14
             cxx: g++-14
+            jobs: 4
           - name: linux clang 21
             os: ubuntu-24.04
             cc: clang-21
             cxx: clang++-21
+            jobs: 4
           - name: macos apple clang
             os: macos-15
             cc: clang
             cxx: clang++
+            jobs: 4
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
+      CTEST_PARALLEL_LEVEL: ${{ matrix.jobs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -94,6 +99,7 @@ jobs:
       CXX: g++-14
       PR_BASE: ${{ github.event.pull_request.base.sha }}
       BEFORE: ${{ github.event.before }}
+      CTEST_PARALLEL_LEVEL: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -185,6 +191,7 @@ jobs:
     env:
       CC: gcc-14
       CXX: g++-14
+      CTEST_PARALLEL_LEVEL: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
