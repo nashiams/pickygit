@@ -4,18 +4,22 @@ on:
     branches: ['**']
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: '17 2 * * *'
 permissions:
   contents: read
 concurrency:
   group: gate-${{ github.ref }}
   cancel-in-progress: true
 env:
-  MODE: ${{ github.event_name == 'pull_request' && 'full' || 'changed' }}
-  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  MODE: ${{ github.event_name != 'push' && 'full' || 'changed' }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event_name == 'schedule' && 'alpha' || github.sha }}
   CCACHE_NOHASHDIR: 'true'
   CCACHE_MAXSIZE: 2G
 jobs:
   plan:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     outputs:
       proofs: ${{ steps.plan.outputs.proofs }}
