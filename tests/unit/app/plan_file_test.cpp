@@ -36,7 +36,7 @@ void save(const std::string& folder, const Planned& planned, const SavedPlan& sa
 }
 
 TEST_CASE("the plan is kept in plan.json, with no temp file left and git status unchanged") {
-  const Folder repo = real_change("flask", 1);
+  const Folder repo = real_change("flask", "514fc6b3e8..7203feabf7");
   const std::string status = run_git(repo.path(), {"status", "--porcelain"}).out;
   const Planned planned = planned_in(repo.path());
   CHECK(saved_in(repo.path(), planned) ==
@@ -47,7 +47,7 @@ TEST_CASE("the plan is kept in plan.json, with no temp file left and git status 
 }
 
 TEST_CASE("a saved plan for the same base and tree is returned as saved") {
-  const Folder repo = real_change("cobra", 2);
+  const Folder repo = real_change("cobra", "d671d98363..5da98880f3");
   const Planned planned = planned_in(repo.path());
   const SavedPlan saved = reversed(planned);
   REQUIRE(saved.plan != planned.plan);
@@ -64,7 +64,7 @@ TEST_CASE("a saved plan for the same base and tree is returned as saved") {
 }
 
 TEST_CASE("a change to a working file plans again and replaces the saved plan") {
-  const Folder repo = real_change("cobra", 2);
+  const Folder repo = real_change("cobra", "d671d98363..5da98880f3");
   const Planned planned = planned_in(repo.path());
   save(repo.path(), planned, reversed(planned));
   constexpr std::string_view call = "\t_, err := fmt.Fprintf(w, format, name)";
@@ -81,7 +81,7 @@ TEST_CASE("a change to a working file plans again and replaces the saved plan") 
 }
 
 TEST_CASE("a corrupt plan.json is replaced") {
-  const Folder repo = real_change("flask", 1);
+  const Folder repo = real_change("flask", "514fc6b3e8..7203feabf7");
   const Planned planned = planned_in(repo.path());
   write_file(repo.path() + "/.git/pickygit/plan.json", "{");
   CHECK(planned_in(repo.path()).plan == planned.plan);
@@ -93,7 +93,7 @@ TEST_CASE("a plan.json or temp file that can't be written gives the path and the
   constexpr std::string_view prefix = "cannot write .git/pickygit/plan.json: ";
   for (const std::string name : {"plan.json", "plan.json.tmp"}) {
     CAPTURE(name);
-    const Folder repo = real_change("flask", 1);
+    const Folder repo = real_change("flask", "514fc6b3e8..7203feabf7");
     write_file(repo.path() + "/.git/pickygit/" + name + "/keep", "x");
     const std::string message = usage_error(plan_uncommitted(repo.path()));
     CHECK(message.starts_with(prefix));
@@ -104,7 +104,7 @@ TEST_CASE("a plan.json or temp file that can't be written gives the path and the
 }
 
 TEST_CASE("from a subfolder, the message names the git dir as git prints it there") {
-  const Folder repo = real_change("flask", 1);
+  const Folder repo = real_change("flask", "514fc6b3e8..7203feabf7");
   write_file(repo.path() + "/.git/pickygit/plan.json/keep", "x");
   const std::string folder = repo.path() + "/src";
   const std::string git_dir = run_git(folder, {"rev-parse", "--git-dir"}).out;

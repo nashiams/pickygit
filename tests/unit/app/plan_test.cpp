@@ -59,7 +59,7 @@ TEST_CASE("rules/mixed plans assets, config, code with its test, a deletion and 
 }
 
 TEST_CASE("two runs give the same plan and leave git status as it was") {
-  const Folder repo = real_change("flask", 1);
+  const Folder repo = real_change("flask", "514fc6b3e8..7203feabf7");
   const std::string status = run_git(repo.path(), {"status", "--porcelain"}).out;
   const Planned first = planned_in(repo.path());
   const Planned second = planned_in(repo.path());

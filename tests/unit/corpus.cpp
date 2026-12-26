@@ -21,20 +21,25 @@ const std::string& corpus_folder(const std::vector<std::string>& given) {
   return saved;
 }
 
-Folder real_change(std::string_view repo, std::size_t number) {
+Folder real_change(std::string_view repo, std::string_view range) {
+  constexpr std::string_view dots = "..";
+  const std::size_t at = range.find(dots);
+  REQUIRE(at != std::string_view::npos);
+  const std::string_view base = range.substr(0, at);
+  const std::string_view tip = range.substr(at + dots.size());
   const std::string rows = file_text("tests/corpus/changes.tsv");
   std::vector<std::string> row;
-  std::size_t seen = 0;
   for (const auto line : std::views::split(rows, '\n')) {
     std::vector<std::string> fields;
     for (const auto field : std::views::split(line, '\t')) {
       fields.emplace_back(field.begin(), field.end());
     }
-    if (fields.size() == 5 && fields[0] == repo && ++seen == number) {
+    if (fields.size() == 5 && fields[0] == repo && fields[1].starts_with(base) &&
+        fields[2].starts_with(tip)) {
       row = fields;
     }
   }
-  REQUIRE(row.size() == 5);
+  REQUIRE_MESSAGE(row.size() == 5, "tests/corpus/changes.tsv has no " << repo << " row " << range);
   Folder folder = temp_folder();
   CHECK(run_git(folder.path(),
                 {"clone", "-q", "--shared", "--no-checkout", "-c", "core.autocrlf=false",
