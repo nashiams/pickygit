@@ -214,6 +214,8 @@ if(PICKYGIT_HEAVY)
     add_test(NAME heavy.crafted.${shape} COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/crafted/crafted.py
       $<TARGET_FILE:pickygit> ${shape} ${PROJECT_BINARY_DIR}/crafted)
   endforeach()
+  add_test(NAME heavy.crafted.base-sample COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/crafted/base_sample.py
+    $<TARGET_FILE:pickygit> ${PROJECT_BINARY_DIR}/crafted)
 endif()
 get_property(tests DIRECTORY PROPERTY TESTS)
 foreach(label IN ITEMS heavy gate)
