@@ -241,10 +241,19 @@ def mirrored(pickygit, cache, work, row, number):
 def scored(name, chosen, scores):
     got = [round(sum(each[at] for each in scores) / len(scores), 3) for at in (0, 1)]
     print(f"scores: {name}\t{chosen}\t{got[0]:.3f}\t{got[1]:.3f}", flush=True)
-    floors = [row[3] for row in corpus.rows("scores.tsv") if row[:2] == [name, chosen]]
-    if floors and got[1] >= float(floors[0]):
-        return []
-    return [f"{name}: pickygit scores {got[1]:.3f}; its {chosen} row in scores.tsv is {floors}"]
+    rows = [row for row in corpus.rows("scores.tsv") if row[:2] == [name, chosen]]
+    if len(rows) != 1 or len(rows[0]) != 5:
+        return [f"{name}: scores.tsv needs one {chosen} row of five columns, it has {rows}"]
+    floor, reason = float(rows[0][3]), rows[0][4]
+    failed = [] if got[1] >= floor else [f"{name}: pickygit scores {got[1]:.3f}; its {chosen} row in scores.tsv is "
+                                         f"{floor}"]
+    if got[1] < got[0] and not reason:
+        failed.append(f"{name}: pickygit scores {got[1]:.3f}, below file split's {got[0]:.3f}, and its {chosen} "
+                      f"row in scores.tsv gives no reason")
+    if got[1] >= got[0] and reason:
+        failed.append(f"{name}: pickygit scores {got[1]:.3f}, not below file split's {got[0]:.3f}; drop the reason "
+                      f"from its {chosen} row in scores.tsv")
+    return failed
 
 
 def main():

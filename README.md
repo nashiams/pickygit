@@ -29,7 +29,8 @@ The tests plan real changes from the repositories in `tests/corpus/repos.tsv`, e
 its pinned commit into `~/.cache/pickygit-corpus`. For each change in `tests/corpus/changes.tsv`
 the printed plan and the saved plan must match their approved files in `tests/corpus/approved/`,
 and how closely the plan's commits group the changed lines the way the authors' own commits did
-must not fall below the repository's row in `tests/corpus/scores.tsv`. `python tools/corpus.py pick <folder>` picks the
+must not fall below the repository's row in `tests/corpus/scores.tsv`, nor below the score of one
+commit per file unless that row gives the reason. `python tools/corpus.py pick <folder>` picks the
 changes again from the repositories fetched into that folder and writes `tests/corpus/changes.tsv`.
 
 ## Download
