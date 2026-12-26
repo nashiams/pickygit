@@ -113,6 +113,11 @@ TEST_CASE("an include path that holds an error gives no import") {
   CHECK(code_of("a/m.cpp", "#include \"a.hp\np\"\n#include \"b.hpp\"\n") == cpp({"\"b.hpp\""}));
 }
 
+TEST_CASE("an include in a struct body keeps its place before the includes after it") {
+  CHECK(code_of("a/m.cpp", "struct S {\n#include \"a.h\"\n};\n#include \"b.h\"\n") ==
+        cpp({"\"a.h\"", "\"b.h\""}));
+}
+
 TEST_CASE("an include after an unclosed /* is found") {
   CHECK(code_of("a/m.cpp", "f() /** doc\n#include <b.h>\n") == cpp({"<b.h>"}));
 }

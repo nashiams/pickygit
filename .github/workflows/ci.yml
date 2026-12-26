@@ -48,8 +48,50 @@ jobs:
       - run: python tools/dogfood.py build/check/pickygit dogfood
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ${{ matrix.name }}
+          name: dogfood ${{ matrix.name }}
           path: dogfood
+          if-no-files-found: error
+  heavy:
+    name: heavy (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows msvc
+            os: windows-2022
+            cc: cl
+            cxx: cl
+          - name: linux gcc 14
+            os: ubuntu-24.04
+            cc: gcc-14
+            cxx: g++-14
+          - name: linux clang 21
+            os: ubuntu-24.04
+            cc: clang-21
+            cxx: clang++-21
+          - name: macos apple clang
+            os: macos-15
+            cc: clang
+            cxx: clang++
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+      - if: matrix.cc == 'clang-21'
+        run: curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
+      - uses: ./.github/actions/toolchain
+      - run: cmake --workflow --preset heavy
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pickygit-windows
+          path: build/heavy/pickygit.exe
           if-no-files-found: error
   dogfood-same:
     needs: check
@@ -57,6 +99,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
+          pattern: dogfood *
           path: dogfood
       - name: every system plans every row the same
         run: |
@@ -72,7 +115,6 @@ jobs:
       CC: gcc-14
       CXX: g++-14
       PR_BASE: ${{ github.event.pull_request.base.sha }}
-      PICKYGIT_UNIT_EXCLUDE: two hundred and twenty-five thousand files importing one file follow it in path order
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -9,6 +10,7 @@ namespace pickygit {
 struct SavedPlan {
   std::string base{};
   std::string tree{};
+  std::uint64_t version{1};
   Plan plan{};
   bool operator==(const SavedPlan&) const = default;
 };

@@ -1,36 +1,33 @@
-#include <algorithm>
 #include <cstdint>
 #include <span>
-#include <string>
+#include <vector>
 
-#include "core/diff/diff.hpp"
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
 namespace {
-std::uint64_t lines_of(const ChangedFile& file) {
-  std::uint64_t lines{};
-  if (!file.binary) {
-    for (const Hunk& hunk : file.diff.hunks) {
-      lines +=
-          static_cast<std::uint64_t>(std::ranges::count_if(hunk.lines, [](const std::string& line) {
-            return line.starts_with('+') || line.starts_with('-');
-          }));
-    }
+Count counted(std::span<const Slot> slots, std::span<const Piece> pieces) {
+  Count count{.files = files_in(slots, pieces).size(), .lines = {}};
+  for (const Piece& piece : pieces) {
+    count.lines += piece.lines.empty() ? slots[piece.slot].lines : piece.lines.size();
   }
-  return lines;
+  return count;
 }
 }
 
 Counts count(std::span<const ChangedFile> files, const Plan& planned) {
+  const std::vector<Slot> slots = slots_of(files);
   Counts counts;
-  for (const Commit& commit : planned.commits) {
-    Count& counted = counts.commits.emplace_back(Count{.files = commit.files.size(), .lines = {}});
-    for (const std::uint32_t at : commit.files) {
-      counted.lines += lines_of(files[at]);
+  counts.total.files = files.size();
+  for (const Slot& slot : slots) {
+    counts.total.lines += slot.lines;
+  }
+  counts.commits.resize(planned.commits.size());
+  for (const auto& [spot, pieces] : pieces_of(planned)) {
+    if (spot.held == Held::commit) {
+      counts.commits[spot.commit] = counted(slots, pieces);
     }
-    counts.total.files += counted.files;
-    counts.total.lines += counted.lines;
   }
   for (const ChangedFile& file : files) {
     if (file.binary) {

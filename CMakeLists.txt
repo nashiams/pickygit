@@ -81,15 +81,10 @@ target_include_directories(pickygit_unit PRIVATE tests/unit)
 target_compile_definitions(pickygit_unit PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_unit PRIVATE pickygit_core pickygit_lang pickygit_git pickygit_app
   reproc++ doctest::doctest)
-if(DEFINED ENV{PICKYGIT_UNIT_EXCLUDE})
-  message(STATUS "pickygit_unit leaves out: $ENV{PICKYGIT_UNIT_EXCLUDE}")
-  set(unit_exclude "--test-case-exclude=$ENV{PICKYGIT_UNIT_EXCLUDE}")
-  add_test(NAME unit_exclude_matches_one
-    COMMAND pickygit_unit --count "--test-case=$ENV{PICKYGIT_UNIT_EXCLUDE}")
-  set_tests_properties(unit_exclude_matches_one PROPERTIES
-    PASS_REGULAR_EXPRESSION "current filters: 1(\r|\n|$)")
+add_test(NAME unit COMMAND pickygit_unit --test-suite-exclude=heavy WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+if(PICKYGIT_HEAVY)
+  add_test(NAME heavy.unit COMMAND pickygit_unit --test-suite=heavy WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 endif()
-add_test(NAME unit COMMAND pickygit_unit ${unit_exclude} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
 foreach(probe IN ITEMS assert bug)
   add_executable(pickygit_${probe}_probe tests/probe/${probe}_probe.cpp ${streams})
@@ -161,3 +156,9 @@ foreach(gate_mode IN ITEMS stub build)
   add_test(NAME gate.mutants.${gate_mode} COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/gate/mutation/mutants.py
     ${PROJECT_SOURCE_DIR}/tools/gate ${PROJECT_BINARY_DIR}/gate/mutants-${gate_mode} ${gate_mode})
 endforeach()
+get_property(tests DIRECTORY PROPERTY TESTS)
+list(FILTER tests EXCLUDE REGEX "^heavy\\.")
+set_tests_properties(${tests} PROPERTIES LABELS quick)
+if(PICKYGIT_HEAVY)
+  set_tests_properties(heavy.unit PROPERTIES LABELS heavy)
+endif()

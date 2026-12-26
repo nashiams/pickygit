@@ -1,0 +1,26 @@
+#pragma once
+#include <cstdint>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "core/plan/plan.hpp"
+namespace pickygit {
+struct OutOfOrder {
+  std::uint32_t n{};
+  std::uint32_t needs{};
+  bool operator==(const OutOfOrder&) const = default;
+};
+struct NeedsLeftOut {
+  std::uint32_t n{};
+  std::string hunk{};
+  bool operator==(const NeedsLeftOut&) const = default;
+};
+struct Problems {
+  std::vector<OutOfOrder> order{};
+  std::vector<std::string> unplaced{};
+  std::vector<NeedsLeftOut> left_out{};
+  bool operator==(const Problems&) const = default;
+};
+Problems problems(std::span<const ChangedFile> files, const Plan& planned);
+}

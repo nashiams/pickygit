@@ -21,8 +21,7 @@ TEST_CASE("card-fonts.spec.ts joins card-fonts.ts") {
   const std::vector<ChangedFile> files{
       Change(lib + "card-fonts.spec.ts").uses({lib + "card-fonts.ts"}).hunk(1, 2),
       Change(lib + "card-fonts.ts").hunk(1, 2), Change(lib + "a.ts").hunk(1, 2)};
-  CHECK(plan(files) ==
-        Plan{.commits = {{.files = {2}}, {.files = {0, 1}}}, .hunk_commit = {1, 1, 0}});
+  CHECK(plan(files) == placed({1, 1, 0}));
 }
 
 TEST_CASE("a test importing two changed files joins the one placed later") {
@@ -116,9 +115,9 @@ TEST_CASE("a test that joins a commit never takes a turn of its own") {
 TEST_CASE("a test that joins an asset commit takes its kind away") {
   std::vector<ChangedFile> files{Change("assets/logo.png").code(false).binary(true),
                                  Change("assets/icon.png").code(false).binary(true)};
-  CHECK(plan(files) == Plan{.commits = {{.files = {1, 0}, .mechanical = true}}});
+  CHECK(shown(files) == Shown{"mechanical: assets/icon.png assets/logo.png"});
   files.push_back(Change("assets/logo.test.ts").uses({"assets/logo.png"}));
-  CHECK(plan(files) == Plan{.commits = {{.files = {1, 0, 2}, .mechanical = false}}});
+  CHECK(shown(files) == Shown{"assets/icon.png assets/logo.png assets/logo.test.ts"});
 }
 
 TEST_CASE("each naming convention is recognized, and so is a test folder") {
@@ -280,7 +279,7 @@ TEST_CASE("a file importing a joined test counts once as a dependent of the test
 }
 
 TEST_CASE("a chain of thirty thousand tests, each importing its own file, joins those files" *
-          doctest::timeout(120)) {
+          doctest::timeout(60) * doctest::test_suite("heavy")) {
   std::vector<ChangedFile> files{Change("src/a.go")};
   Shown expected{"src/a.go"};
   for (const std::uint32_t at : std::views::iota(std::uint32_t{100001}, std::uint32_t{130001})) {

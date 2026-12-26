@@ -18,7 +18,7 @@ Import either(const std::string& path, const std::string& other) {
 TEST_CASE("a deletion comes after the edited file that used to import it") {
   const std::vector<ChangedFile> files{Change("a/util.hpp").new_mode("").hunk(1, 0),
                                        Change("b/main.cpp").used({"a/util.hpp"}).hunk(1, 2)};
-  CHECK(plan(files) == Plan{.commits = {{.files = {1}}, {.files = {0}}}, .hunk_commit = {1, 0}});
+  CHECK(plan(files) == placed({1, 0}));
   CHECK(shown({Change("b/main.cpp").used({"a/util.hpp"}), Change("a/util.hpp").new_mode("")}) ==
         Shown{"b/main.cpp", "a/util.hpp"});
   CHECK(shown({Change("z/util.hpp").new_mode(""), Change("b/main.cpp").used({"z/util.hpp"})}) ==
@@ -129,7 +129,7 @@ TEST_CASE("a deleted migration stays among the migrations, after its old importe
                Change("db/migrations/1.sql").code(false).new_mode(""),
                Change("x.ts").used({"db/migrations/1.sql"}).uses({"z/migrations/2.sql"}),
                Change("z/migrations/2.sql").code(false)}) ==
-        Shown{"z/migrations/2.sql", "x.ts", "db/migrations/1.sql db/migrations"});
+        Shown{"z/migrations/2.sql", "x.ts", "db/migrations db/migrations/1.sql"});
 }
 
 TEST_CASE("a deleted file's commit takes the latest of its own and its old importers' places") {
@@ -186,14 +186,14 @@ TEST_CASE("a commit whose only migrations are deleted waits for what its code im
                Change("p/x.ts").old_mode("").uses({"db/migrations/3.py"}),
                Change("b.ts").uses({"p/x.ts"}).used({"db/migrations/1.py"}),
                Change("db/migrations/3.py")}) ==
-        Shown{"db/migrations/3.py", "db/migrations/1.py b.ts p p/x.ts"});
+        Shown{"db/migrations/3.py", "b.ts db/migrations/1.py p p/x.ts"});
   CHECK(shown({Change("a.ts"), Change("cfg/x.json").code(false).uses({"a.ts"}),
                Change("db/migrations/1.py").new_mode("").used({"p"}),
                Change("p").code(false).new_mode(""),
                Change("p/x.ts").old_mode("").uses({"db/migrations/3.py"}),
                Change("b.ts").uses({"p/x.ts"}).used({"db/migrations/1.py"}),
                Change("db/migrations/3.py")}) ==
-        Shown{"cfg/x.json", "a.ts", "db/migrations/3.py", "db/migrations/1.py b.ts p p/x.ts"});
+        Shown{"cfg/x.json", "a.ts", "db/migrations/3.py", "b.ts db/migrations/1.py p p/x.ts"});
 }
 
 TEST_CASE("a migration keeps its base-name order when a deletion moves what it imports after it") {
@@ -215,7 +215,7 @@ TEST_CASE(
            Change("fixtures/old_seed.json").code(false).new_mode(""),
            Change("migrations/1.ts").uses({"fixtures/seed.json"}).used({"fixtures/old_seed.json"}),
            Change("migrations/2.ts").used({"fixtures/old_seed.json"})}) ==
-      Shown{"migrations/1.ts fixtures/logo.png fixtures/old_seed.json fixtures/seed.json",
+      Shown{"fixtures/logo.png fixtures/old_seed.json fixtures/seed.json migrations/1.ts",
             "migrations/2.ts"});
   CHECK(shown({Change("fixtures/logo.png").code(false).binary(true),
                Change("fixtures/seed.json").code(false),
@@ -227,7 +227,7 @@ TEST_CASE(
                    .uses({"fixtures/seed.json"})
                    .used({"fixtures/old_seed.json"}),
                Change("migrations/2.ts").used({"fixtures/old_seed.json"})}) ==
-        Shown{"migrations/1.ts fixtures/logo.png fixtures/old_seed.json fixtures/seed.json",
+        Shown{"fixtures/logo.png fixtures/old_seed.json fixtures/seed.json migrations/1.ts",
               "migrations/2.ts"});
 }
 

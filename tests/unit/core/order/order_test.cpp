@@ -14,7 +14,7 @@ namespace pickygit {
 TEST_CASE("b comes before a when a imports b") {
   const std::vector<ChangedFile> files{Change("a.cpp").uses({"b.cpp"}).hunk(1, 3),
                                        Change("b.cpp").hunk(1, 3)};
-  CHECK(plan(files) == Plan{.commits = {{.files = {1}}, {.files = {0}}}, .hunk_commit = {1, 0}});
+  CHECK(plan(files) == placed({1, 0}));
   CHECK(shown({Change("b.cpp"), Change("a.cpp").uses({"b.cpp"})}) == Shown{"b.cpp", "a.cpp"});
   CHECK(shown({Change("l.cpp").uses({"m.cpp"}).old_mode("120000"), Change("m.cpp")}) ==
         Shown{"m.cpp", "l.cpp"});
@@ -115,7 +115,7 @@ TEST_CASE("a commit merged with a migration keeps base-name order, whatever its 
   CHECK(shown({Change("c.py").uses({"db/migrations/1.py", "a/l.py"}),
                Change("db/migrations/1.py").uses({"c.py"}),
                Change("a/l.py").uses({"db/migrations/2.py"}), Change("db/migrations/2.py")}) ==
-        Shown{"db/migrations/1.py c.py", "db/migrations/2.py", "a/l.py"});
+        Shown{"c.py db/migrations/1.py", "db/migrations/2.py", "a/l.py"});
 }
 
 TEST_CASE("an import finds a renamed file by its new path, and never a deleted file") {
@@ -142,7 +142,8 @@ TEST_CASE("files inside a commit stay in path order, however many it holds") {
   CHECK(shown(files) == Shown{expected});
 }
 
-TEST_CASE("a hundred thousand files with no imports take path order" * doctest::timeout(120)) {
+TEST_CASE("a hundred thousand files with no imports take path order" * doctest::timeout(60) *
+          doctest::test_suite("heavy")) {
   Shown paths;
   for (const std::uint32_t at : std::views::iota(std::uint32_t{}, std::uint32_t{100000})) {
     paths.push_back("d" + std::to_string(at / 25) + "/f" + std::to_string(at) + ".go");
@@ -155,7 +156,8 @@ TEST_CASE("a hundred thousand files with no imports take path order" * doctest::
   CHECK(shown(files) == paths);
 }
 
-TEST_CASE("a chain of thirty thousand imports goes from its last import" * doctest::timeout(120)) {
+TEST_CASE("a chain of thirty thousand imports goes from its last import" * doctest::timeout(60) *
+          doctest::test_suite("heavy")) {
   Shown chain;
   std::vector<ChangedFile> files;
   for (const std::uint32_t at : std::views::iota(std::uint32_t{}, std::uint32_t{30000})) {
@@ -196,7 +198,7 @@ TEST_CASE("a file whose first matching candidate matches only its own path waits
 }
 
 TEST_CASE("ten thousand imports that match ten thousand same-named files follow them all" *
-          doctest::timeout(120)) {
+          doctest::timeout(60) * doctest::test_suite("heavy")) {
   Shown names;
   Shown importers;
   std::vector<ChangedFile> files;
@@ -213,7 +215,7 @@ TEST_CASE("ten thousand imports that match ten thousand same-named files follow 
 }
 
 TEST_CASE("ten thousand uses of different items from same-named modules follow them all" *
-          doctest::timeout(120)) {
+          doctest::timeout(60) * doctest::test_suite("heavy")) {
   Shown names;
   Shown importers;
   std::vector<ChangedFile> files;

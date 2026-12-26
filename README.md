@@ -19,8 +19,10 @@ cmake --workflow --preset check
 build/check/pickygit --version
 ```
 
-The first command configures, builds and tests. Every build also runs the lint and clang-tidy, and
-the tests run under AddressSanitizer and UndefinedBehaviorSanitizer.
+The first command configures, builds and runs the quick tests. Every build also runs the lint and
+clang-tidy, and the quick tests run under AddressSanitizer and UndefinedBehaviorSanitizer.
+`cmake --workflow --preset heavy` makes a release build and runs the slow tests, the ones with very
+large inputs, without sanitizers.
 
 ## Download
 

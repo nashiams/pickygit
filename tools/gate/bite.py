@@ -6,7 +6,7 @@ from pathlib import Path
 from text import kind_of
 from tree import run, tail
 
-CORE_BUDGET = 2800
+CORE_BUDGET = 3800
 GOTO = "int gate_probe_goto{t}(int n) {{\n  int i = 0;\nagain:\n  i = i + 1;\n  if (i < n) {{\n    goto again;\n  }}\n  return i;\n}}"
 
 

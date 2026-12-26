@@ -23,8 +23,8 @@ std::optional<SavedPlan> saved_in(const std::string& folder, const Planned& plan
 SavedPlan reversed(const Planned& planned) {
   SavedPlan saved{.base = planned.base, .tree = planned.tree, .plan = planned.plan};
   std::ranges::reverse(saved.plan.commits);
-  for (std::uint32_t& commit : saved.plan.hunk_commit) {
-    commit = static_cast<std::uint32_t>(planned.plan.commits.size()) - 1 - commit;
+  for (Spot& spot : saved.plan.spots) {
+    spot.commit = static_cast<std::uint32_t>(planned.plan.commits.size()) - 1 - spot.commit;
   }
   return saved;
 }

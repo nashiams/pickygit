@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/json/plan_json.hpp"
 #include "core/plan/plan.hpp"
@@ -21,6 +22,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   for (const pickygit::FileDiff& diff : diffs.value_or(std::vector<pickygit::FileDiff>{})) {
     files.push_back(pickygit::ChangedFile{.diff = diff});
   }
-  static_cast<void>(pickygit::read_plan_json(diffs ? whole.substr(nul + 1) : whole, files));
+  const std::optional<pickygit::SavedPlan> saved =
+      pickygit::read_plan_json(diffs ? whole.substr(nul + 1) : whole, files);
+  PICKYGIT_ASSERT(
+      !saved || pickygit::read_plan_json(pickygit::write_plan_json(files, *saved), files) == saved);
   return 0;
 }

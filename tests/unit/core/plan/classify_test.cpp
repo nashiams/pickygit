@@ -76,18 +76,18 @@ TEST_CASE("a file that becomes a folder is placed by every file in its commit") 
         Shown{"docs/guide docs/guide/a.png",
               "mechanical: img/logo img/logo/a.png img/logo/b.png img/x.png", "main.cpp",
               "src/util src/util/a.cpp", "db/migrations/0.sql",
-              "db/schema/migrations/1.sql db/schema"});
+              "db/schema db/schema/migrations/1.sql"});
 }
 
 TEST_CASE("a commit with migrations goes by its migrations alone, and its other files follow") {
   CHECK(shown({Change("migrations/V2__b.sql").code(false), Change("A").code(false).new_mode(""),
                Change("A/migrations/V3__c.sql").code(false)}) ==
-        Shown{"migrations/V2__b.sql", "A/migrations/V3__c.sql A"});
+        Shown{"migrations/V2__b.sql", "A A/migrations/V3__c.sql"});
   CHECK(
       shown({Change("db").code(false).new_mode(""), Change("db/migrations/9.sql").code(false),
              Change("db/migrations/z/1.sql").code(false), Change("db/migrations/8.sql").code(false),
              Change("migrations/5.sql").code(false)}) ==
-      Shown{"db/migrations/z/1.sql db/migrations/8.sql db/migrations/9.sql db",
+      Shown{"db db/migrations/8.sql db/migrations/9.sql db/migrations/z/1.sql",
             "migrations/5.sql"});
 }
 

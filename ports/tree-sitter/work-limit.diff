@@ -1,10 +1,15 @@
 diff --git a/lib/include/tree_sitter/api.h b/lib/include/tree_sitter/api.h
-index 334b25f..cc2c242 100644
+index 334b25f..c8d0fcd 100644
 --- a/lib/include/tree_sitter/api.h
 +++ b/lib/include/tree_sitter/api.h
 @@ -381,2 +381,3 @@ TSTree *ts_parser_parse_string_encoding(
  void ts_parser_reset(TSParser *self);
 +void ts_parser_set_work_limit(TSParser *self, uint64_t limit);
+ 
+@@ -1121,2 +1122,4 @@ uint32_t ts_query_cursor_match_limit(const TSQueryCursor *self);
+ void ts_query_cursor_set_match_limit(TSQueryCursor *self, uint32_t limit);
++void ts_query_cursor_set_work_limit(TSQueryCursor *self, uint64_t limit);
++bool ts_query_cursor_did_exceed_work_limit(const TSQueryCursor *self);
  
 diff --git a/lib/src/lexer.c b/lib/src/lexer.c
 index b0ac3b6..ea6e202 100644
@@ -65,6 +70,66 @@ index dd77e5d..df9848c 100644
    ts_assert(self->finished_tree.ptr);
 +  if (self->tree_pool.limit && self->tree_pool.work + self->lexer.work > self->tree_pool.limit) return NULL;
    if (!ts_parser__balance_subtree(self)) {
+diff --git a/lib/src/query.c b/lib/src/query.c
+index 5f6e284..7959158 100644
+--- a/lib/src/query.c
++++ b/lib/src/query.c
+@@ -347,2 +347,4 @@ struct TSQueryCursor {
+   unsigned work_count;
++  uint64_t work;
++  uint64_t work_limit;
+   bool on_visible_node;
+@@ -351,2 +353,3 @@ struct TSQueryCursor {
+   bool did_exceed_match_limit;
++  bool did_exceed_work_limit;
+ };
+@@ -3474,2 +3477,10 @@ void ts_query_cursor_set_match_limit(TSQueryCursor *self, uint32_t limit) {
+ 
++void ts_query_cursor_set_work_limit(TSQueryCursor *self, uint64_t limit) {
++  self->work_limit = limit;
++}
++
++bool ts_query_cursor_did_exceed_work_limit(const TSQueryCursor *self) {
++  return self->did_exceed_work_limit;
++}
++
+ #ifdef DEBUG_EXECUTE_QUERY
+@@ -3525,2 +3536,4 @@ void ts_query_cursor_exec(
+   self->work_count = 0;
++  self->work = 0;
++  self->did_exceed_work_limit = false;
+   self->query_options = NULL;
+@@ -3774,2 +3787,3 @@ static void ts_query_cursor__sort_states_by_capture(TSQueryCursor *self) {
+     do {
++      self->work++;
+       *array_get(states, j) = *array_get(states, j - 1);
+@@ -3944,2 +3958,3 @@ static QueryState *ts_query_cursor__copy_state(
+ 
++  self->work += self->states.size;
+   array_insert(&self->states, state_index + 1, copy);
+@@ -4049,2 +4064,8 @@ static inline bool ts_query_cursor__advance(
+     if (did_match || self->halted) return did_match;
++    self->work += 1 + self->states.size;
++    if ((self->work_limit && self->work > self->work_limit) || self->depth > UINT16_MAX) {
++      self->did_exceed_work_limit = true;
++      self->halted = true;
++      continue;
++    }
+ 
+@@ -4187,3 +4208,4 @@ static inline bool ts_query_cursor__advance(
+           supertypes,
+-          &supertype_count
++          &supertype_count,
++          &self->work
+         );
+@@ -4306,2 +4328,3 @@ static inline bool ts_query_cursor__advance(
+           if (step->negated_field_list_id) {
++            self->work += ts_node_child_count(node);
+             TSFieldId *negated_field_ids = array_get(&self->query->negated_fields, step->negated_field_list_id);
+@@ -4528,2 +4551,3 @@ static inline bool ts_query_cursor__advance(
+           for (unsigned k = j + 1; k < self->states.size; k++) {
++            self->work++;
+             QueryState *other_state = array_get(&self->states, k);
 diff --git a/lib/src/stack.c b/lib/src/stack.c
 index 9142007..1e239f7 100644
 --- a/lib/src/stack.c
@@ -138,3 +203,31 @@ index 5d390c7..def862e 100644
 +  uint64_t limit;
 +  uint64_t live;
  } SubtreePool;
+diff --git a/lib/src/tree_cursor.c b/lib/src/tree_cursor.c
+index fabc9d2..53aabb1 100644
+--- a/lib/src/tree_cursor.c
++++ b/lib/src/tree_cursor.c
+@@ -521,3 +521,4 @@ void ts_tree_cursor_current_status(
+   TSSymbol *supertypes,
+-  unsigned *supertype_count
++  unsigned *supertype_count,
++  uint64_t *work
+ ) {
+@@ -534,2 +535,3 @@ void ts_tree_cursor_current_status(
+   for (unsigned i = self->stack.size - 1; i > 0; i--) {
++    (*work)++;
+     TreeCursorEntry *entry = array_get(&self->stack, i);
+@@ -576,2 +578,3 @@ void ts_tree_cursor_current_status(
+       for (unsigned j = entry->child_index + 1; j < sibling_count; j++) {
++        (*work)++;
+         Subtree sibling = ts_subtree_children(*parent_entry->subtree)[j];
+diff --git a/lib/src/tree_cursor.h b/lib/src/tree_cursor.h
+index 7d4e7ef..fd958fe 100644
+--- a/lib/src/tree_cursor.h
++++ b/lib/src/tree_cursor.h
+@@ -33,3 +33,4 @@ void ts_tree_cursor_current_status(
+   TSSymbol *supertypes,
+-  unsigned *supertype_count
++  unsigned *supertype_count,
++  uint64_t *work
+ );

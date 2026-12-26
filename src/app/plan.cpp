@@ -54,7 +54,7 @@ void record(std::map<std::string, Kind>& kinds, std::string_view header, std::st
   if (header.starts_with(':')) {
     const std::string_view new_mode = header.substr(8, 6);
     const std::string_view mode = new_mode == "000000" ? header.substr(1, 6) : new_mode;
-    kind.link = mode == "120000" || mode == "160000";
+    kind.link = plan_detail::is_link(mode);
   } else {
     kind.binary = header.starts_with('-');
   }
@@ -106,6 +106,7 @@ ChangedFile changed(FileDiff diff, const FileText& text, const Kind& kind) {
                    .code = false,
                    .binary = binary,
                    .link = kind.link,
+                   .whole = text.old_text.starts_with(lfs_pointer),
                    .imports = {},
                    .old_imports = {},
                    .new_bytes = text.new_bytes};

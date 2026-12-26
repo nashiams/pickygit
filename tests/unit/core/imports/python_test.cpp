@@ -42,24 +42,29 @@ TEST_CASE("leading dots climb from the importer's folder into full paths") {
   CHECK(found({"__init__.py", "a.py"}, "a/q.py", "..") == Paths{"__init__.py"});
 }
 
-TEST_CASE("a comma list gives each name's candidates, in order") {
-  CHECK(candidates(Language::python, "p/q.py", "a.b,c") ==
-        Imports{{tail("a/b.py"), tail("a/b/__init__.py")}, {tail("c.py"), tail("c/__init__.py")}});
+TEST_CASE("each module gives its own candidates") {
+  CHECK(candidates(Language::python, "p/q.py", "a.b") ==
+        Imports{{tail("a/b.py"), tail("a/b/__init__.py")}});
+  CHECK(candidates(Language::python, "p/q.py", "c") ==
+        Imports{{tail("c.py"), tail("c/__init__.py")}});
 }
 
-TEST_CASE("a relative comma list climbs once and finds each name") {
-  CHECK(found({"p/m.py", "p/n/o.py", "p/r/m.py", "n/o.py"}, "p/r/q.py", "..m,n.o") ==
-        Paths{"p/m.py", "p/n/o.py"});
-  CHECK(found({"a/m.py", "m.py", "n/__init__.py"}, "q.py", ".m,n") ==
-        Paths{"m.py", "n/__init__.py"});
-  CHECK(found({"p/a.py", "a.py", "p/b.py", "p/c/__init__.py"}, "p/q.py", ".a,b,c,a") ==
-        Paths{"p/a.py", "p/b.py", "p/c/__init__.py"});
+TEST_CASE("a relative module climbs once and finds its name") {
+  const Paths changed{"p/m.py", "p/n/o.py", "p/r/m.py", "n/o.py"};
+  CHECK(found(changed, "p/r/q.py", "..m") == Paths{"p/m.py"});
+  CHECK(found(changed, "p/r/q.py", "..n.o") == Paths{"p/n/o.py"});
+  CHECK(found({"a/m.py", "m.py", "n/__init__.py"}, "q.py", ".m") == Paths{"m.py"});
+  CHECK(found({"a/m.py", "m.py", "n/__init__.py"}, "q.py", ".n") == Paths{"n/__init__.py"});
+  const Paths package{"p/a.py", "a.py", "p/b.py", "p/c/__init__.py"};
+  CHECK(found(package, "p/q.py", ".a") == Paths{"p/a.py"});
+  CHECK(found(package, "p/q.py", ".b") == Paths{"p/b.py"});
+  CHECK(found(package, "p/q.py", ".c") == Paths{"p/c/__init__.py"});
 }
 
 TEST_CASE("climbing above the repo root gives no candidates") {
   CHECK(candidates(Language::python, "p/r/q.py", "....x").empty());
   CHECK(candidates(Language::python, "q.py", "..x").empty());
-  CHECK(candidates(Language::python, "q.py", "..x,y").empty());
+  CHECK(candidates(Language::python, "q.py", "..y").empty());
 }
 
 TEST_CASE("import a.b finds src/a/b.py, and else src/a/b/__init__.py") {
@@ -75,8 +80,9 @@ TEST_CASE("from .a import b in p/q.py finds p/a.py") {
 
 TEST_CASE("from .. import x in p/r/q.py finds p/x.py") {
   CHECK(found({"p/x.py", "p/r/x.py", "x.py"}, "p/r/q.py", "..x") == Paths{"p/x.py"});
-  CHECK(found({"p/x.py", "p/y/__init__.py", "p/r/y.py"}, "p/r/q.py", "..x,y") ==
-        Paths{"p/x.py", "p/y/__init__.py"});
+  CHECK(found({"p/x.py", "p/y/__init__.py", "p/r/y.py"}, "p/r/q.py", "..x") == Paths{"p/x.py"});
+  CHECK(found({"p/x.py", "p/y/__init__.py", "p/r/y.py"}, "p/r/q.py", "..y") ==
+        Paths{"p/y/__init__.py"});
   CHECK(found({"p/x/__init__.py", "p/r/x.py"}, "p/r/q.py", "..x") == Paths{"p/x/__init__.py"});
 }
 }

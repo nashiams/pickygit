@@ -13,36 +13,27 @@ TEST_CASE("each changed file is one commit, in byte order of its path within a f
       Change("a/z.cpp").hunk(10, 10), Change("\xC3\xA9.cpp").hunk(10, 10),
       Change("a.cpp").hunk(10, 10),   Change("B.cpp").hunk(10, 10),
       Change("a-b.cpp").hunk(10, 10), Change("z.cpp").hunk(10, 10)};
-  CHECK(plan(files) == Plan{.commits = {{.files = {3}},
-                                        {.files = {4}},
-                                        {.files = {2}},
-                                        {.files = {5}},
-                                        {.files = {1}},
-                                        {.files = {0}}},
-                            .hunk_commit = {5, 4, 2, 0, 1, 3}});
+  CHECK(plan(files) == placed({5, 4, 2, 0, 1, 3}));
 }
 
 TEST_CASE("every hunk sits in exactly one commit, with the other hunks of its file") {
   const std::vector<ChangedFile> files{Change("m.cpp").hunk(10, 10).hunk(20, 20).hunk(30, 30),
                                        Change("a.cpp"), Change("b.cpp").hunk(10, 10).hunk(20, 20),
                                        Change("c.cpp").hunk(10, 10)};
-  CHECK(plan(files) ==
-        Plan{.commits = {{.files = {1}}, {.files = {2}}, {.files = {3}}, {.files = {0}}},
-             .hunk_commit = {3, 3, 3, 1, 1, 2}});
+  CHECK(plan(files) == placed({3, 3, 3, 0, 1, 1, 2}));
 }
 
 TEST_CASE("a rename is an edit of the new path") {
   const std::vector<ChangedFile> files{Change("m.cpp").hunk(10, 10),
                                        Change("a_new.cpp").from("z_old.cpp").hunk(10, 10)};
-  CHECK(plan(files) == Plan{.commits = {{.files = {1}}, {.files = {0}}}, .hunk_commit = {1, 0}});
+  CHECK(plan(files) == placed({1, 0}));
 }
 
 TEST_CASE("a mode-only change is an edit with a commit of its own") {
   const std::vector<ChangedFile> files{Change("z.cpp").hunk(10, 10),
                                        Change("run.sh").new_mode("100755"),
                                        Change("a.cpp").hunk(10, 10)};
-  CHECK(plan(files) ==
-        Plan{.commits = {{.files = {2}}, {.files = {1}}, {.files = {0}}}, .hunk_commit = {2, 0}});
+  CHECK(plan(files) == placed({2, 1, 0}));
 }
 
 TEST_CASE("a file that becomes a folder, or a folder that becomes a file, is one commit") {
