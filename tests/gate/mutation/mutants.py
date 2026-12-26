@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fixture import commit as commit_text
-from fixture import Errors, fresh, stubbed
+from fixture import Errors, fresh, git, stubbed
 
 GATE = Path(sys.argv[1]) / "gate.py"
 SCRATCH = Path(sys.argv[2])
@@ -149,6 +149,13 @@ for count in range(1, 6):
     merged = [m for part in parts for m in part]
     if sorted(merged) != sorted(every):
         errors.append(f"{count} shards: {parts} do not cover {every} exactly once")
+DEAD = "src/calc.cpp\treturn gone;\treturn 0;\tequivalent: nothing reads it"
+STALE = "- stale allow row, it excuses no surviving mutant: src/calc.cpp | return gone; -> return 0;"
+(SCRATCH / "rows.txt").write_text(DEAD + "\n", encoding="utf-8")
+for extra, want in ((["--mutants", "full"], True), (["--mutants", "full", "--shard", "1/2"], False), (["--base", base], False)):
+    run = gate("--only", "mutants", *extra, "--allow", str(SCRATCH / "rows.txt"), "--time-floor", "2", "--workers", "1")
+    if (STALE in run.stdout.split("\n")) != want:
+        errors.append(f"a row that matches no mutant, run with {extra}: stale line shown is {not want}\n{run.stdout}{run.stderr}")
 (SCRATCH / "rows.txt").write_text(WINDOWS_ROW + "\n", encoding="utf-8")
 run = gate("--only", "mutants", "--windows", "--mutants", "full", "--allow", str(SCRATCH / "rows.txt"), "--time-floor", "2")
 if run.returncode != 1 or "- SURVIVED (a windows: row, which this job must kill) tools/lint.cmake:7" not in run.stdout.split("\n"):
@@ -160,6 +167,21 @@ done = json.loads(results.read_text(encoding="utf-8"))["results"] if results.is_
 if run.returncode != 0 or [(x["file"], x["line"], x["new"], x["outcome"], x["row"]) for x in done] != [
         ("tools/lint.cmake", 4, "  math(EXPR n ${n}+2)", "killed by tests", True)]:
     errors.append(f"a windows: row that a lint test kills: exit {run.returncode}, want 0, results {done}\n{run.stdout}{run.stderr}")
+if MODE == "stub":
+    (SCRATCH / "crlf.txt").write_text(KILLED[0] + "\n", encoding="utf-8")
+    lone = "int add(int a, int b) {\r\n  return a + b;\r\n}\rint twice(int a) {\r\n  return a + a;\r\n}\r\n"
+    (REPO / "src/calc.cpp").write_bytes(lone.encode())
+    git(REPO, "commit", "-q", "-a", "-m", "carriage returns")
+    gate("--proofs", str(SCRATCH / "crlf.txt"), "--time-floor", "2")
+    left = (SCRATCH / "work" / "proofs" / "src/calc.cpp").read_bytes()
+    if left != lone.encode():
+        errors.append(f"after a proofs run the edited file holds {left!r}, want {lone.encode()!r}")
+    commit({"CMakeLists.txt": [*FILES["CMakeLists.txt"], "set(NOTARGETS 1)"]}, "no targets")
+    run = gate("--proofs", str(SCRATCH / "crlf.txt"), "--time-floor", "2")
+    want = "- gate error: RuntimeError: ninja cannot list the targets:"
+    if run.returncode != 1 or want not in run.stdout.split("\n"):
+        errors.append(f"a failing ninja: exit {run.returncode}, want 1 and the line {want}\n{run.stdout}{run.stderr}")
+    commit({"CMakeLists.txt": FILES["CMakeLists.txt"], "src/calc.cpp": CHANGES["src/calc.cpp"]}, "targets again")
 commit({"tests/calc_test.cpp": ["int add(int a, int b);", "int main() {", "  return add(2, 3) == 6 ? 0 : 1;", "}"]}, "broken")
 run = gate("--only", "mutants", "--base", base, "--time-floor", "2", "--workers", "1")
 broken = "- gate error: RuntimeError: the unmutated tests fail (-E ^(lint|gate)\\.), so no mutant can be judged:"

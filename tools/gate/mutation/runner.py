@@ -9,12 +9,14 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
-from mutation.listing import LINT
-from tree import export, run, tail
+from mutation.listing import LINT, Mutant
+from tree import export, read, run, tail
 
-OPTIMIZER_WARNINGS = ("maybe-uninitialized", "array-bounds", "stringop-overflow", "stringop-overread", "stringop-truncation",
-                      "dangling-pointer", "use-after-free", "restrict", "free-nonheap-object", "null-dereference")
+OPTIMIZER_WARNINGS = ("maybe-uninitialized", "array-bounds", "stringop-overflow", "stringop-overread",
+                      "stringop-truncation", "dangling-pointer", "use-after-free", "restrict", "free-nonheap-object",
+                      "null-dereference")
 FAST = ["-DCMAKE_CXX_CLANG_TIDY=", "-DPICKYGIT_SANITIZE=OFF",
         "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1 " + " ".join(f"-Wno-error={w}" for w in OPTIMIZER_WARNINGS)]
 WINDOWS = ["-DCMAKE_CXX_CLANG_TIDY="]
@@ -22,7 +24,18 @@ LAX = (WINDOWS, {"_CL_": "/WX-"}) if os.name == "nt" else (FAST[:2] + ["-DCMAKE_
 MALFORMED = "does not build with warnings allowed"
 GATE = ("tools/gate/", "tests/gate/")
 UNIT = "pickygit_unit"
-CAPPED = [sys.executable, str(Path(__file__).resolve().parents[1] / "capped.py"), os.environ.get("GATE_MEMORY_MB", "4096" if os.name == "nt" else "3072")]
+MEMORY_MB = os.environ.get("GATE_MEMORY_MB", "4096" if os.name == "nt" else "3072")
+CAPPED = [sys.executable, str(Path(__file__).resolve().parents[1] / "capped.py"), MEMORY_MB]
+
+
+class Result(NamedTuple):
+    file: str
+    line: int
+    old: str
+    new: str | None
+    outcome: str
+    limit: int
+    clean: float
 
 
 def prepare(d):
@@ -31,8 +44,13 @@ def prepare(d):
         rc, out, err = run(["cmake", "--build", "--preset", "check"], cwd=d, timeout=3600)
     if rc != 0:
         raise RuntimeError("the mutation build failed:\n" + tail(out + err, 30))
-    rc, out, _ = run(["ninja", "-C", "build/check", "-t", "targets", "all"], cwd=d)
-    return [t.split(":")[0] for t in out.split("\n") if "_EXECUTABLE_LINKER" in t]
+    rc, out, err = run(["ninja", "-C", "build/check", "-t", "targets", "all"], cwd=d)
+    if rc != 0:
+        raise RuntimeError("ninja cannot list the targets:\n" + tail(out + err, 30))
+    exes = [t.split(":")[0] for t in out.split("\n") if "_EXECUTABLE_LINKER" in t]
+    if not exes:
+        raise RuntimeError("no executables in build/check")
+    return exes
 
 
 def resolve(root, rows):
@@ -41,7 +59,7 @@ def resolve(root, rows):
         if rel not in files:
             if not (root / rel).is_file():
                 raise ValueError(f"{rel}: no such file")
-            lines = (root / rel).read_text(encoding="utf-8", errors="replace").split("\n")
+            lines = read(root / rel).split("\n")
             spots = {}
             for i, x in enumerate(lines):
                 spots.setdefault(x.strip(), []).append(i)
@@ -51,7 +69,8 @@ def resolve(root, rows):
         if len(at) != 1:
             raise ValueError(f"{rel}: a row must match exactly one line, it matches {len(at)}: {old}")
         line = lines[at[0]]
-        found.append((rel, at[0], line[:len(line) - len(line.lstrip())] + new if new else None))
+        end = "\r" if line.endswith("\r") else ""
+        found.append(Mutant(rel, at[0], line[:len(line) - len(line.lstrip())] + new + end if new else None))
     return found
 
 
@@ -61,17 +80,17 @@ def edited(d, edits):
     try:
         for rel, no, new in sorted(edits, key=lambda e: (e[0], -e[1])):
             p = d / rel
-            originals.setdefault(rel, p.read_text(encoding="utf-8", errors="replace"))
-            lines = p.read_text(encoding="utf-8", errors="replace").split("\n")
+            originals.setdefault(rel, p.read_bytes())
+            lines = read(p).split("\n")
             if new is None:
                 del lines[no]
             else:
                 lines[no] = new
-            p.write_text(encoding="utf-8", newline="", data="\n".join(lines))
+            p.write_bytes("\n".join(lines).encode())
         yield
     finally:
-        for rel, text in originals.items():
-            (d / rel).write_text(encoding="utf-8", newline="", data=text)
+        for rel, data in originals.items():
+            (d / rel).write_bytes(data)
 
 
 def tests_for(edits):
@@ -88,8 +107,8 @@ def named(selection):
 
 def ctest(d, selection, limit, stop):
     capped = [] if selection in {("-R", rf"^{kind}\.") for kind in ("lint", "gate")} else CAPPED
-    return run([*capped, "ctest", "--test-dir", "build/check", "--timeout", str(limit), "-j", "2", "--output-on-failure",
-                *(["--stop-on-failure"] if stop else []), *selection], cwd=d, timeout=3600)
+    return run([*capped, "ctest", "--test-dir", "build/check", "--timeout", str(limit), "-j", "2",
+                "--output-on-failure", *(["--stop-on-failure"] if stop else []), *selection], cwd=d, timeout=3600)
 
 
 def calibrate(d, selections, floor):
@@ -99,7 +118,8 @@ def calibrate(d, selections, floor):
         rc, out, err = ctest(d, selection, 3600, False)
         clean = round(time.monotonic() - t0, 1)
         if rc != 0:
-            raise RuntimeError(f"the unmutated tests fail ({named(selection)}), so no mutant can be judged:\n" + tail(out + err, 30))
+            failed = f"the unmutated tests fail ({named(selection)}), so no mutant can be judged:\n"
+            raise RuntimeError(failed + tail(out + err, 30))
         limits[selection] = (max(floor, math.ceil(3 * clean)), clean)
     return limits
 
@@ -146,7 +166,7 @@ def attempt(d, exes, edits, limits, stop, proof=False):
 
 
 def verdict(rc, out, err):
-    if rc == 124 or "***Timeout" in out:
+    if rc == 124 or "***Timeout" in out or re.search(r"pickygit ran over \d+ s", out):
         return "killed by timeout", out + err
     return ("killed by tests" if rc != 0 else "SURVIVED"), out + err
 
@@ -159,8 +179,6 @@ def run_mutants(repo, work, mutants, workers, floor):
         export(repo, "HEAD", d)
     with ThreadPoolExecutor(len(dirs)) as pool:
         exes = list(pool.map(prepare, dirs))[0]
-    if not exes:
-        raise RuntimeError("no executables in build/check")
     limits = calibrate(dirs[0], {tests_for([m]) for m in mutants}, floor)
     todo = queue.Queue()
     for m in mutants:
@@ -173,14 +191,14 @@ def run_mutants(repo, work, mutants, workers, floor):
                 rel, no, new = todo.get_nowait()
             except queue.Empty:
                 return
-            old = (d / rel).read_text(encoding="utf-8", errors="replace").split("\n")[no]
-            outcome = attempt(d, exes, [(rel, no, new)], limits, True)[0]
+            old = read(d / rel).split("\n")[no]
+            outcome = attempt(d, exes, [(rel, no, new)], limits, stop=True)[0]
             with lock:
-                results.append([rel, no + 1, old, new, outcome, *limits[tests_for([(rel, no, new)])]])
+                results.append(Result(rel, no + 1, old, new, outcome, *limits[tests_for([(rel, no, new)])]))
 
     with ThreadPoolExecutor(len(dirs)) as pool:
         list(pool.map(worker, dirs))
-    return sorted(results, key=lambda r: (r[0], r[1], r[3] or "")), limits
+    return sorted(results, key=lambda r: (r.file, r.line, r.new or "")), limits
 
 
 def failures(d, log):
@@ -198,7 +216,7 @@ def malformed(d, work, program):
         return f"two rows edit {twice[0][0]}:{twice[0][1] + 1}", ""
     with edited(d, program):
         for rel in dict.fromkeys(rel for rel, _, _ in program):
-            text = (d / rel).read_text(encoding="utf-8", errors="replace")
+            text = read(d / rel)
             if rel.endswith(".py"):
                 try:
                     compile(text, rel, "exec")
@@ -213,13 +231,15 @@ def malformed(d, work, program):
 
 
 def judged(d, exes, name, program, limits):
-    outcome, log = attempt(d, exes, program, limits, False, True)
+    outcome, log = attempt(d, exes, program, limits, stop=False, proof=True)
     if outcome in ("SURVIVED", MALFORMED):
-        return False, f"{name}: {outcome}" + ("" if outcome == "SURVIVED" else ", so it proves nothing\n" + tail(log, 15))
+        why = "" if outcome == "SURVIVED" else ", so it proves nothing\n" + tail(log, 15)
+        return False, f"{name}: {outcome}{why}"
     tests, at, cases = failures(d, log)
     limit = f" after {limits[tests_for(program)][0]} s per test" if outcome == "killed by timeout" else ""
     return True, (f"{name}: {outcome}{limit}" + (f"; failed {', '.join(tests)}" if tests else "")
-                  + (f"; test lines {', '.join(at)}" if at else "") + (f"; test cases {', '.join(cases)}" if cases else "")
+                  + (f"; test lines {', '.join(at)}" if at else "")
+                  + (f"; test cases {', '.join(cases)}" if cases else "")
                   + ("\n" + tail(log, 15) if outcome.startswith("killed by build") else ""))
 
 
@@ -231,11 +251,13 @@ def run_proofs(repo, work, programs, floor):
     for name, program in edits.items():
         bad = malformed(d, work, program)
         if bad:
-            verdicts[name] = (False, f"{name}: {bad[0]}, so it proves nothing" + (f"\n{tail(bad[1], 15)}" if bad[1] else ""))
+            log = f"\n{tail(bad[1], 15)}" if bad[1] else ""
+            verdicts[name] = (False, f"{name}: {bad[0]}, so it proves nothing{log}")
     todo = {name: program for name, program in edits.items() if name not in verdicts}
     if todo:
         exes = prepare(d)
         limits = calibrate(d, {tests_for(e) for e in todo.values()}, floor)
-        lines = [f"clean run of {named(s)}: {clean} s, so each test may take {limit} s" for s, (limit, clean) in limits.items()]
+        lines = [f"clean run of {named(s)}: {clean} s, so each test may take {limit} s"
+                 for s, (limit, clean) in limits.items()]
         verdicts.update({name: judged(d, exes, name, program, limits) for name, program in todo.items()})
     return all(ok for ok, _ in verdicts.values()), lines + [verdicts[name][1] for name in edits]

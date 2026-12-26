@@ -15,9 +15,17 @@ def run(cmd, cwd=None, timeout=3600, env=None):
         return 124, out, f"timeout after {timeout}s"
 
 
-def git(repo, *args):
-    return run(["git", "-c", "safe.directory=*", "-c", "core.quotePath=false", "-C", str(repo), *args],
-               env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
+def git(repo, *args, ok=(0,)):
+    rc, out, err = run(["git", "-c", "safe.directory=*", "-c", "core.quotePath=false", "-C", str(repo), *args],
+                       env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
+    if rc not in ok:
+        raise RuntimeError(f"git {' '.join(args)} failed with {rc} in {repo}: {err.strip()}")
+    return out
+
+
+def read(path):
+    with open(path, encoding="utf-8", newline="") as f:
+        return f.read()
 
 
 def export(repo, rev, dest):
@@ -38,8 +46,9 @@ def tail(text, n=60):
 
 
 def tracked_files(repo, root):
-    tracked = [p for p in git(repo, "ls-tree", "-r", "-z", "--name-only", "HEAD")[1].split("\0") if p]
+    tracked = [p for p in git(repo, "ls-tree", "-r", "-z", "--name-only", "HEAD").split("\0") if p]
     missing = [p for p in tracked if not os.path.lexists(root / p)]
     if missing:
-        raise RuntimeError("tracked files missing from the export, so nothing would scan or mutate them: " + ", ".join(missing))
+        raise RuntimeError("tracked files missing from the export, so nothing would scan or mutate them: "
+                           + ", ".join(missing))
     return [p for p in tracked if (root / p).is_file()]

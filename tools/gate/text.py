@@ -3,8 +3,13 @@ import bisect
 import io
 import re
 import tokenize
+from pathlib import Path
 
-CPP_EXT = (".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp")
+from tree import read
+
+LINT_RULES = Path(__file__).resolve().parents[1] / "lint.cmake"
+CPP_EXT = tuple("." + e for e in re.search(r'set\(cpp "([^"]+)"\)', read(LINT_RULES)).group(1).split("|"))
+STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
 
 
 def kind_of(path):
@@ -89,6 +94,14 @@ def masked(text, kinds):
     return "".join(ch if k == "c" or ch == "\n" else " " for ch, k in zip(text, kinds))
 
 
+def blank(match):
+    return " " * len(match.group(0))
+
+
+def line_count(data):
+    return data.count("\n") + (1 if data and not data.endswith("\n") else 0)
+
+
 def hash_comment_lines(text, kind):
     found = []
     if kind == "cmake":
@@ -100,9 +113,9 @@ def hash_comment_lines(text, kind):
             if line.lstrip().startswith("#"):
                 found.append(no)
             continue
-        stripped = re.sub(r'"(?:[^"\\]|\\.)*"', lambda m: " " * len(m.group(0)), line)
+        stripped = STRING.sub(blank, line)
         if kind in ("yaml", "sh"):
-            stripped = re.sub(r"'[^']*'", lambda m: " " * len(m.group(0)), stripped)
+            stripped = re.sub(r"'[^']*'", blank, stripped)
             if re.search(r"(^|\s)#", stripped):
                 found.append(no)
         elif "#" in stripped:
@@ -115,7 +128,9 @@ def python_comments(text):
         tree = ast.parse(text)
     except (SyntaxError, ValueError) as e:
         return [(getattr(e, "lineno", None) or 0, f"does not parse: {getattr(e, 'msg', e)}")]
-    found = [(t.start[0], "comment") for t in tokenize.generate_tokens(io.StringIO(text).readline) if t.type == tokenize.COMMENT]
+    tokens = tokenize.generate_tokens(io.StringIO(text).readline)
+    found = [(t.start[0], "comment") for t in tokens if t.type == tokenize.COMMENT]
     found += [(n.lineno, "docstring") for n in ast.walk(tree) if isinstance(n, ast.Expr) and (
-        isinstance(n.value, ast.JoinedStr) or isinstance(n.value, ast.Constant) and isinstance(n.value.value, (str, bytes)))]
+        isinstance(n.value, ast.JoinedStr)
+        or isinstance(n.value, ast.Constant) and isinstance(n.value.value, (str, bytes)))]
     return sorted(found)

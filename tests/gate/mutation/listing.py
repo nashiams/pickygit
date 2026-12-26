@@ -48,6 +48,7 @@ FAM = [
              "  return v.front() <= v.back() ? a <= b : a >= b;", SORTS.replace("front", "back"), SORTS.replace("back", "front")]),
     ("}", []),
     ('extern "C" int g();', []),
+    ("  s(x, '\"' + \"t\");", ["  s(x, '\"' - \"t\");", "  s(x, '\"' + \"xt\");", "  s(x, '\"' + \"\");", DELETED]),
 ]
 MATCHES = 'if(t MATCHES "^a+$" OR n GREATER_EQUAL 2)'
 REGEX = '  string(REGEX MATCH "a\\\\.b" v "${x}")'

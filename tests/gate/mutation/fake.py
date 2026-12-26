@@ -75,6 +75,8 @@ def cmake(d, args, env):
 
 def ninja(d, args, env):
     if args == ["-C", "build/check", "-t", "targets", "all"]:
+        if "NOTARGETS" in text(d, "CMakeLists.txt"):
+            return 1, "", "ninja: error: no targets"
         return 0, "".join(f"{exe}: CXX_EXECUTABLE_LINKER__{exe}_Debug\n" for exe in EXES) + "all: phony\n", ""
     lax = args[:2] == ["-C", "build/lax"]
     if args[2:] not in (["-k", "0", *EXES], ["-k", "0", EXES[-1]]) or not (d / args[1] / "build.ninja").is_file() or broken(d):

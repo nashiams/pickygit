@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 
 from text import kind_of
+from tree import read as read_text
 from tree import run
 
 TIDY_CHECKS = {
@@ -41,7 +42,8 @@ def tidy_and_format(read):
         block = re.search(r"(?ms)^Checks:\s*(?:>-?|\|)?\s*(.*?)(?=^\S)", tidy + "\nEND:")
         checks = set(re.findall(r"[-\w.*]+", block.group(1).replace("'", " ").replace('"', " ") if block else ""))
         if checks != TIDY_CHECKS:
-            errs.append(f".clang-tidy checks differ: extra {sorted(checks - TIDY_CHECKS)} missing {sorted(TIDY_CHECKS - checks)}")
+            extra, missing = sorted(checks - TIDY_CHECKS), sorted(TIDY_CHECKS - checks)
+            errs.append(f".clang-tidy checks differ: extra {extra} missing {missing}")
         if not re.search(r"(?m)^WarningsAsErrors:\s*'\*'", tidy):
             errs.append(".clang-tidy: WarningsAsErrors is not '*'")
         opts = dict(re.findall(r"(?m)^\s+([\w-]+\.[\w]+):\s*'?([^'\n]*?)'?\s*$", tidy))
@@ -75,13 +77,15 @@ def presets(read):
         errs.append("CMakePresets.json: check preset does not turn PICKYGIT_SANITIZE on")
     tidy_cmd = str(value(cache, "CMAKE_CXX_CLANG_TIDY")).split(";")
     if tidy_cmd[0] != "clang-tidy" or "--config-file=${sourceDir}/.clang-tidy" not in tidy_cmd:
-        errs.append("CMakePresets.json: check preset must set CMAKE_CXX_CLANG_TIDY with --config-file= the root .clang-tidy")
+        errs.append("CMakePresets.json: check preset must set CMAKE_CXX_CLANG_TIDY "
+                    "with --config-file= the root .clang-tidy")
     return errs
 
 
 def versions(read, files):
     errs = []
-    m = re.search(r"project\(\s*pickygit\s+VERSION\s+([\d.]+)(?:\s+LANGUAGES\s+([A-Z ]+?))?\s*\)", read("CMakeLists.txt"))
+    project = r"project\(\s*pickygit\s+VERSION\s+([\d.]+)(?:\s+LANGUAGES\s+([A-Z ]+?))?\s*\)"
+    m = re.search(project, read("CMakeLists.txt"))
     if not m:
         return ["CMakeLists.txt: no project(pickygit VERSION <version> ...)"]
     if (m.group(2) or "") != "CXX":
@@ -125,11 +129,14 @@ def landed(read):
     ci = read(".github/workflows/ci.yml")
     parts = re.split(r"(?m)^  ([A-Za-z0-9_-]+):\s*$", ci.split("\njobs:", 1)[1]) if "\njobs:" in ci else [""]
     jobs = dict(zip(parts[1::2], parts[2::2]))
-    if "commits" not in jobs or re.search(r"(?m)^    if:", jobs["commits"]) or "git merge-base origin/main HEAD" not in jobs["commits"]:
-        errs.append("ci.yml: the commits job is skipped on some events, or does not find a push's base with git merge-base origin/main HEAD")
+    commits = jobs.get("commits", "")
+    if re.search(r"(?m)^    if:", commits) or "git merge-base origin/main HEAD" not in commits:
+        errs.append("ci.yml: the commits job is skipped on some events, or does not find a push's base "
+                    "with git merge-base origin/main HEAD")
     if "cmake==3.29.6" not in jobs.get("lint-cmake-3-29", ""):
         errs.append("ci.yml: no lint-cmake-3-29 job that installs cmake==3.29.6")
-    if not re.search(r"if\s*\(\s*MSVC\s*\)[^\n]*\n\s*add_link_options\s*\(\s*binmode\.obj\s*\)", read("CMakeLists.txt")):
+    binmode = r"if\s*\(\s*MSVC\s*\)[^\n]*\n\s*add_link_options\s*\(\s*binmode\.obj\s*\)"
+    if not re.search(binmode, read("CMakeLists.txt")):
         errs.append("CMakeLists.txt does not link binmode.obj under if(MSVC)")
     steps = re.findall(r"(?m)^\s*-?\s*name:\s*['\"]?([^'\"\n]+?)['\"]?\s*$", read(".github/workflows/release.yml"))
     if "only system libraries" not in steps or (
@@ -182,7 +189,7 @@ def owners(read, files):
 def scan_config(root, files):
     def read(rel):
         p = root / rel
-        return p.read_text(encoding="utf-8", errors="replace") if p.is_file() else ""
+        return read_text(p) if p.is_file() else ""
 
     return (tidy_and_format(read) + presets(read) + versions(read, files) + pinned(read, files) + landed(read)
             + workflows(root, read, files) + owners(read, files))
