@@ -93,6 +93,7 @@ jobs:
       CC: gcc-14
       CXX: g++-14
       PR_BASE: ${{ github.event.pull_request.base.sha }}
+      BEFORE: ${{ github.event.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -102,9 +103,18 @@ jobs:
       - name: subjects, trailers and sizes
         run: |
           base=${PR_BASE:-$(git merge-base origin/main HEAD)}
-          range=$base..$(git rev-parse HEAD)
-          shas=$(git rev-list --reverse "$range")
-          echo "RANGE=$range" >> "$GITHUB_ENV"
+          head=$(git rev-parse HEAD)
+          shas=$(git rev-list --reverse "$base..$head")
+          from=$base
+          if [ -z "$PR_BASE" ] && [ "$GITHUB_REF" = refs/heads/alpha ]; then
+            if git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git merge-base --is-ancestor "$BEFORE" "$head"; then
+              from=$BEFORE
+            fi
+          elif [ -z "$PR_BASE" ] && git rev-parse -q --verify origin/alpha > /dev/null; then
+            from=origin/alpha
+          fi
+          echo "RANGE=$from..$head" >> "$GITHUB_ENV"
+          echo "checking $(git rev-list --count "$from..$head") of $(git rev-list --count "$base..$head") commits: $from..$head"
           status=0
           for sha in $shas; do
             subject=$(git log -1 --format=%s "$sha")
@@ -125,11 +135,18 @@ jobs:
           done
           exit "$status"
       - uses: ./.github/actions/toolchain
-      - name: every commit passes the check
+      - name: every new commit passes the check
         run: |
+          built=
           for sha in $(git rev-list --reverse "$RANGE"); do
             git checkout --quiet "$sha"
-            rm -rf build
+            if [ -z "$built" ] || ! git diff --quiet "$built" "$sha" -- .clang-tidy; then
+              rm -rf build
+            elif ! git diff --quiet "$built" "$sha" -- CMakeLists.txt CMakePresets.json cmake vcpkg.json \
+              vcpkg-configuration.json ports triplets; then
+              cmake --preset check --fresh || { echo "::error::$sha does not configure"; exit 1; }
+            fi
+            built=$sha
             cmake --workflow --preset check || { echo "::error::$sha does not pass the check"; exit 1; }
           done
   fuzz:
