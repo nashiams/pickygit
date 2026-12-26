@@ -23,7 +23,7 @@ bool written(const std::filesystem::path& path, const std::string& text) {
 }
 }
 
-std::optional<Plan> saved_plan(const Repo& repo, const Planned& planned) {
+std::optional<SavedPlan> saved_plan(const Repo& repo, const Planned& planned) {
   const std::ifstream in(git_path(repo, "pickygit/plan.json"), std::ios::binary);
   std::ostringstream text;
   text << in.rdbuf();
@@ -31,14 +31,16 @@ std::optional<Plan> saved_plan(const Repo& repo, const Planned& planned) {
   if (saved.base != planned.base || saved.tree != planned.tree) {
     return std::nullopt;
   }
-  return saved.plan;
+  return saved;
 }
 
 Result<void> save_plan(const Repo& repo, const Planned& planned) {
   const std::filesystem::path path = git_path(repo, "pickygit/plan.json");
   const std::filesystem::path temp = git_path(repo, "pickygit/plan.json.tmp");
-  const std::string text = write_plan_json(
-      planned.files, SavedPlan{.base = planned.base, .tree = planned.tree, .plan = planned.plan});
+  const std::string text = write_plan_json(planned.files, SavedPlan{.base = planned.base,
+                                                                    .tree = planned.tree,
+                                                                    .version = planned.version,
+                                                                    .plan = planned.plan});
   std::error_code error;
   if (written(temp, text)) {
     std::filesystem::rename(temp, path, error);

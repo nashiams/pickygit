@@ -1,0 +1,123 @@
+name: probe
+on:
+  push:
+    branches: ['wip/v0.2.0-3-implementor-probe-*']
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: probe (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-gcc
+            os: ubuntu-24.04
+            cc: gcc-14
+            cxx: g++-14
+          - name: linux-clang
+            os: ubuntu-24.04
+            cc: clang-21
+            cxx: clang++-21
+          - name: windows
+            os: windows-2022
+            cc: cl
+            cxx: cl
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      CTEST_PARALLEL_LEVEL: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+      - if: matrix.cc == 'clang-21'
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
+          sudo apt-get install -y libclang-rt-21-dev
+      - uses: ./.github/actions/toolchain
+      - name: build
+        shell: bash
+        run: |
+          set +e
+          mkdir -p out
+          cmake --preset check > out/configure.log 2>&1 || { tail -40 out/configure.log; echo "probe: configure failed"; exit 0; }
+          timeout 3600 cmake --build --preset check > out/build.log 2>&1 && echo "probe: build ok" || { grep -E "error|warning:" out/build.log | head -120; echo "probe: build failed"; }
+          exit 0
+      - name: quick tests
+        shell: bash
+        run: |
+          set +e
+          [ -f build/check/build.ninja ] || exit 0
+          start=$(date +%s)
+          timeout 3000 ctest --preset check --output-on-failure > out/test.log 2>&1; echo "probe: ctest exit $? in $(( $(date +%s) - start )) s"
+          grep -E "tests passed|tests failed|Failed|Timeout|Total Test time|Test +#" out/test.log | head -80
+          find tests/bin -name '*.received.*' -exec cp --parents {} out/ \;
+          exit 0
+      - name: heavy mirror
+        if: matrix.name == 'linux-gcc'
+        shell: bash
+        run: |
+          set +e
+          [ -x build/check/pickygit ] || exit 0
+          for repo in tigerbeetle ripgrep fmt flask cobra hono; do
+            timeout 1200 python tools/../tests/corpus/mirror.py build/check/pickygit heavy $repo ~/.cache/pickygit-corpus build/check/mirror/heavy 2>&1 | tail -5
+          done
+          exit 0
+      - name: collect
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          mkdir -p out
+          for set in quick heavy; do
+            [ -d build/check/mirror/$set/received ] && mkdir -p out/received-$set && cp -r build/check/mirror/$set/received/. out/received-$set/
+          done
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: probe-${{ matrix.name }}
+          path: out
+  mutants:
+    name: mutants (${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_NOHASHDIR: 'true'
+      CCACHE_MAXSIZE: 2G
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+      - name: mutants
+        shell: bash
+        env:
+          CCACHE_BASEDIR: ${{ runner.temp }}
+        run: |
+          set +e
+          mkdir -p out
+          timeout 16000 python tools/gate/gate.py --only mutants --mutants changed --base 722aa4c31defa9b12d8880d15607528a34135b8a --shard "${{ matrix.shard }}/16" --out "$RUNNER_TEMP/gate" > out/gate.log 2>&1
+          echo "probe: gate exit $?"
+          grep -E "mutants:|SURVIVED|allowed equivalent|killed by timeout" -A2 out/gate.log | head -150
+          cp "$RUNNER_TEMP/gate/mutants.json" out/ 2>/dev/null
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: out

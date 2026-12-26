@@ -1,1 +1,1 @@
-{"schema":1,"plan":1,"branch":"main","base":"560419757b578cca2f5528e376e2ee33a296ea63","files":1,"lines":2,"binary":{"files":0,"bytes":0},"problems":[],"commits":[{"n":1,"files":1,"lines":2}]}
+{"schema":2,"plan":1,"branch":"main","base":"560419757b578cca2f5528e376e2ee33a296ea63","files":1,"lines":2,"binary":{"files":0,"bytes":0},"problems":[],"left_out":[],"commits":[{"n":1,"title":"update a","draft":true,"files":1,"lines":2,"facts":["changes 1 existing line · nothing later depends on it"]}]}

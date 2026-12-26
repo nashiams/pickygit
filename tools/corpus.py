@@ -21,7 +21,7 @@ def removed(folder):
 
 def rows(name):
     lines = (CORPUS / name).read_text(encoding="utf-8").splitlines()
-    return [line.split("\t") for line in lines[1:]]
+    return [line.split("\t") for line in lines[1:] if line.strip()]
 
 
 def git(repo, *args):
@@ -44,7 +44,7 @@ def fetch_one(cache, name, url, commit):
     fetched = [subprocess.run(["git", "-C", str(part), "fetch", "-q", "--no-tags", url, commit]).returncode == 0
                for _ in range(TRIES)]
     if not any(fetched) or git(part, "rev-parse", "FETCH_HEAD").strip() != commit:
-        sys.exit(f"corpus: {url} did not give {commit}")
+        sys.exit(f"corpus: {name}: {url} did not give {commit}")
     git(part, "update-ref", "refs/heads/pinned", commit)
     removed(repo)
     try:
