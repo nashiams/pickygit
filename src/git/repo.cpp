@@ -22,10 +22,6 @@ std::unexpected<Error> refuse(std::string_view message) {
   return std::unexpected(Error{Exit::usage, std::string(message)});
 }
 
-std::filesystem::path native(std::string_view text) {
-  return {std::u8string(text.begin(), text.end())};
-}
-
 Result<Repo> top_level(const Git& git) {
   return git.run({"rev-parse", "--show-toplevel"}).and_then([&git](const std::string& top) {
     return git.run({"rev-parse", "--git-dir"}).transform([&](const std::string& dir) {
@@ -53,6 +49,10 @@ Result<Repo> settled(const Repo& repo) {
         return repo;
       });
 }
+}
+
+std::filesystem::path native(std::string_view text) {
+  return {std::u8string(text.begin(), text.end())};
 }
 
 Result<Repo> find_repo(const Git& git) {

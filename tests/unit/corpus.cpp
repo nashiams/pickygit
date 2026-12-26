@@ -9,9 +9,14 @@
 #include <utility>
 #include <vector>
 
+#include "core/base.hpp"
 #include "core/diff/diff.hpp"
+#include "core/title/title.hpp"
 #include "corpus.hpp"
 #include "fixture.hpp"
+#include "git/change.hpp"
+#include "git/history.hpp"
+#include "git/repo.hpp"
 
 namespace pickygit {
 namespace {
@@ -119,5 +124,14 @@ std::vector<FileDiff> real_diff(std::string_view repo, std::string_view range,
 std::vector<FileDiff> real_commit(std::string_view repo, std::string_view commit,
                                   const std::vector<std::string>& paths) {
   return diffed(repo, std::string(commit) + "^", std::string(commit), paths);
+}
+
+History real_history(std::string_view repo, std::string_view range, const std::string& folder) {
+  const std::vector<std::string> row = change_row(repo, range);
+  const Result<History> history =
+      read_history(Repo{.git = git_in(folder), .git_dir = {}},
+                   Uncommitted{.base = row[1], .tree = row[2], .diff = {}, .branch = {}});
+  CHECK(history);
+  return history.value_or(History{});
 }
 }

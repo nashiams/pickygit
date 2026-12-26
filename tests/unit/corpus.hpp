@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/diff/diff.hpp"
+#include "core/title/title.hpp"
 #include "fixture.hpp"
 namespace pickygit {
 const std::string& corpus_folder(const std::vector<std::string>& given = {});
@@ -17,4 +18,5 @@ std::vector<FileDiff> real_diff(std::string_view repo, std::string_view range,
                                 const std::vector<std::string>& paths);
 std::vector<FileDiff> real_commit(std::string_view repo, std::string_view commit,
                                   const std::vector<std::string>& paths);
+History real_history(std::string_view repo, std::string_view range, const std::string& folder);
 }

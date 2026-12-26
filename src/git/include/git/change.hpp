@@ -14,6 +14,7 @@ struct Uncommitted {
   std::string tree{};
   std::string diff{};
   std::optional<std::string> branch{};
+  bool unborn{};
 };
 struct FileText {
   std::string old_text{};

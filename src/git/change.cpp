@@ -112,6 +112,7 @@ Result<Uncommitted> read_change(const Repo& repo) {
       .and_then([&](const std::string& tree) {
         change.tree = line(tree);
         return repo.git.run({"rev-parse", "--verify", "HEAD"}).or_else([&](const Error&) {
+          change.unborn = true;
           return repo.git.run({"hash-object", "-t", "tree", "--stdin"});
         });
       })
