@@ -143,13 +143,20 @@ jobs:
       - uses: ./.github/actions/toolchain
       - name: every new commit passes the check
         run: |
+          head=$(git rev-parse HEAD)
+          presets() { git show "$1:CMakePresets.json" | jq -S .configurePresets; }
           built=
           for sha in $(git rev-list --reverse "$RANGE"); do
+            if [ "$GITHUB_EVENT_NAME" = push ] && [ "$sha" = "$head" ]; then
+              echo "$sha is the pushed head, which the check jobs build from scratch"
+              continue
+            fi
             git checkout --quiet "$sha"
             if [ -z "$built" ] || ! git diff --quiet "$built" "$sha" -- .clang-tidy; then
               rm -rf build
-            elif ! git diff --quiet "$built" "$sha" -- CMakeLists.txt CMakePresets.json cmake vcpkg.json \
-              vcpkg-configuration.json ports triplets; then
+            elif ! git diff --quiet "$built" "$sha" -- cmake vcpkg.json vcpkg-configuration.json ports triplets \
+              || [ "$(presets "$built")" != "$(presets "$sha")" ] \
+              || git diff "$built" "$sha" -- CMakeLists.txt | grep -Eq '^[-+].*(option\(|CACHE)'; then
               cmake --preset check --fresh || { echo "::error::$sha does not configure"; exit 1; }
             fi
             built=$sha
