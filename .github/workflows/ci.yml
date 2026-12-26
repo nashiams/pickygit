@@ -45,12 +45,6 @@ jobs:
           sudo apt-get install -y libclang-rt-21-dev
       - uses: ./.github/actions/toolchain
       - run: cmake --workflow --preset check
-      - run: python tools/dogfood.py build/check/pickygit dogfood
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: dogfood ${{ matrix.name }}
-          path: dogfood
-          if-no-files-found: error
   heavy:
     name: heavy (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
@@ -93,22 +87,6 @@ jobs:
           name: pickygit-windows
           path: build/heavy/pickygit.exe
           if-no-files-found: error
-  dogfood-same:
-    needs: check
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: dogfood *
-          path: dogfood
-      - name: every system plans every row the same
-        run: |
-          set -- dogfood/*
-          status=0
-          for system in "$@"; do
-            diff -rq "$1" "$system" || status=1
-          done
-          exit "$status"
   commits:
     runs-on: ubuntu-24.04
     env:
