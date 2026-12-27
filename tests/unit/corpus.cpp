@@ -36,6 +36,37 @@ std::vector<std::string> change_row(std::string_view repo, std::string_view rang
   REQUIRE_MESSAGE(row.size() == 5, "tests/corpus/changes.tsv has no " << repo << " row " << range);
   return row;
 }
+
+std::vector<FileDiff> diffed(std::string_view repo, const std::string& base, const std::string& tip,
+                             const std::vector<std::string>& paths) {
+  std::vector<std::string> args{"-c",
+                                "core.quotePath=false",
+                                "-c",
+                                "diff.suppressBlankEmpty=false",
+                                "diff",
+                                "--no-color",
+                                "--no-ext-diff",
+                                "--no-textconv",
+                                "--binary",
+                                "--full-index",
+                                "--src-prefix=a/",
+                                "--dst-prefix=b/",
+                                "--histogram",
+                                "--indent-heuristic",
+                                "-U3",
+                                "--inter-hunk-context=0",
+                                "-M",
+                                "-l1000",
+                                base,
+                                tip,
+                                "--"};
+  args.insert(args.end(), paths.begin(), paths.end());
+  const Ran ran = run_git(corpus_folder() + "/" + std::string(repo) + ".git", args);
+  CHECK(ran.status == 0);
+  std::optional<std::vector<FileDiff>> files = parse_diff(ran.out);
+  REQUIRE(files.has_value());
+  return std::move(*files);
+}
 }
 
 const std::string& corpus_folder(const std::vector<std::string>& given) {
@@ -82,32 +113,11 @@ Folder real_conflict() {
 std::vector<FileDiff> real_diff(std::string_view repo, std::string_view range,
                                 const std::vector<std::string>& paths) {
   const std::vector<std::string> row = change_row(repo, range);
-  std::vector<std::string> args{"-c",
-                                "core.quotePath=false",
-                                "-c",
-                                "diff.suppressBlankEmpty=false",
-                                "diff",
-                                "--no-color",
-                                "--no-ext-diff",
-                                "--no-textconv",
-                                "--binary",
-                                "--full-index",
-                                "--src-prefix=a/",
-                                "--dst-prefix=b/",
-                                "--histogram",
-                                "--indent-heuristic",
-                                "-U3",
-                                "--inter-hunk-context=0",
-                                "-M",
-                                "-l1000",
-                                row[1],
-                                row[2],
-                                "--"};
-  args.insert(args.end(), paths.begin(), paths.end());
-  const Ran ran = run_git(corpus_folder() + "/" + std::string(repo) + ".git", args);
-  CHECK(ran.status == 0);
-  std::optional<std::vector<FileDiff>> files = parse_diff(ran.out);
-  REQUIRE(files.has_value());
-  return std::move(*files);
+  return diffed(repo, row[1], row[2], paths);
+}
+
+std::vector<FileDiff> real_commit(std::string_view repo, std::string_view commit,
+                                  const std::vector<std::string>& paths) {
+  return diffed(repo, std::string(commit) + "^", std::string(commit), paths);
 }
 }

@@ -15,4 +15,6 @@ Folder real_tip(std::string_view repo, std::string_view range);
 Folder real_conflict();
 std::vector<FileDiff> real_diff(std::string_view repo, std::string_view range,
                                 const std::vector<std::string>& paths);
+std::vector<FileDiff> real_commit(std::string_view repo, std::string_view commit,
+                                  const std::vector<std::string>& paths);
 }

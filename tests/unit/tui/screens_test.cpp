@@ -47,4 +47,10 @@ TEST_CASE("a last line without a newline") {
                  {real_diff("hono", "a3dfe0f87a..ca6f365110", {"src/jsx/jsx-runtime.test.tsx"}), 0,
                   View::full}));
 }
+
+TEST_CASE("a last line that changes, with no newline on either side") {
+  CHECK(approved(
+      "no-newline-edit",
+      {real_commit("tigerbeetle", "795dab3dc2", {"src/clients/go/.gitignore"}), 0, View::full}));
+}
 }
