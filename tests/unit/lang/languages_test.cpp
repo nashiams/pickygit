@@ -174,7 +174,7 @@ TEST_CASE("a file with a syntax error keeps the imports outside the error") {
   for (const Read& row : syntax_errors) {
     CAPTURE(row.path);
     CAPTURE(row.text);
-    CHECK(code_of(row.path, row.text) == wanted(row));
+    CHECK(languages().code_of(row.path, row.text) == wanted(row));
   }
 }
 
@@ -182,7 +182,7 @@ TEST_CASE("a file that is all one error keeps the imports outside the errors ins
   for (const Read& row : whole_errors) {
     CAPTURE(row.path);
     CAPTURE(row.text);
-    CHECK(code_of(row.path, row.text) == wanted(row));
+    CHECK(languages().code_of(row.path, row.text) == wanted(row));
   }
 }
 
@@ -190,7 +190,7 @@ TEST_CASE("an import path that holds an error gives no import") {
   for (const Read& row : broken_paths) {
     CAPTURE(row.path);
     CAPTURE(row.text);
-    CHECK(code_of(row.path, row.text) == wanted(row));
+    CHECK(languages().code_of(row.path, row.text) == wanted(row));
   }
 }
 
@@ -198,7 +198,7 @@ TEST_CASE("a file with no imports is still code") {
   for (const Read& row : no_imports) {
     CAPTURE(row.path);
     CAPTURE(row.text);
-    CHECK(code_of(row.path, row.text) == wanted(row));
+    CHECK(languages().code_of(row.path, row.text) == wanted(row));
   }
 }
 
@@ -206,7 +206,7 @@ TEST_CASE("names that only end like a language's extension are not parsed") {
   for (const Unparsed& row : unparsed) {
     for (const std::string& path : row.paths) {
       CAPTURE(path);
-      CHECK(code_of(path, row.text) == std::nullopt);
+      CHECK(languages().code_of(path, row.text) == std::nullopt);
     }
   }
 }
@@ -221,7 +221,7 @@ TEST_CASE("a long file keeps every import") {
       imports.push_back(row.quote + name + row.close);
     }
     CAPTURE(row.path);
-    CHECK(code_of(row.path, text) ==
+    CHECK(languages().code_of(row.path, text) ==
           std::optional(Code{.modules = row.modules, .imports = imports}));
   }
 }
@@ -231,9 +231,9 @@ TEST_CASE("imports are kept with just room for the parse's work, and one byte le
     const std::string text = row.head + times(row.unit, row.count) + "\n" + row.comment;
     CAPTURE(row.path);
     CAPTURE(row.unit);
-    CHECK(code_of(row.path, text + std::string(row.room, 'x') + "\n") ==
+    CHECK(languages().code_of(row.path, text + std::string(row.room, 'x') + "\n") ==
           std::optional(Code{.modules = row.modules, .imports = {row.import}}));
-    CHECK(code_of(row.path, text + std::string(row.room - 1, 'x') + "\n") ==
+    CHECK(languages().code_of(row.path, text + std::string(row.room - 1, 'x') + "\n") ==
           std::optional(Code{.modules = row.modules, .imports = {}}));
   }
 }

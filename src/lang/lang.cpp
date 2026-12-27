@@ -175,8 +175,4 @@ const Languages& languages() {
   static const Languages table(language_rows());
   return table;
 }
-
-std::optional<Code> code_of(std::string_view path, std::string_view text) {
-  return languages().code_of(path, text);
-}
 }

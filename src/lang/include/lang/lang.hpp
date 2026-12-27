@@ -43,5 +43,4 @@ class Languages {
 };
 std::span<const Row> language_rows();
 const Languages& languages();
-std::optional<Code> code_of(std::string_view path, std::string_view text);
 }
