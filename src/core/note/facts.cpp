@@ -89,8 +89,9 @@ std::string changed(const Tally& tally) {
 
 Facts stated(const Tally& tally, std::uint64_t later, std::span<const std::uint32_t> imports) {
   const std::string removal = tally.deletes > 0 ? "deletes " + many(tally.deletes, "file") : "";
+  const std::string size = tally.binaries > 0 ? size_of(tally.bytes) : "";
   const std::string binaries =
-      tally.binaries > 0 ? many(tally.binaries, "binary file") + ", " + size_of(tally.bytes) : "";
+      size.empty() ? size : many(tally.binaries, "binary file") + ", " + size;
   const std::string depended =
       later == 0 ? "nothing later depends on it"
                  : many(later, "later commit") + (later == 1 ? " depends on it" : " depend on it");
@@ -103,9 +104,15 @@ Facts stated(const Tally& tally, std::uint64_t later, std::span<const std::uint3
   for (const std::uint32_t number : imports) {
     listed += (listed.empty() ? "imports #" : ", #") + std::to_string(number + 1);
   }
+  const ReadingLevel reading = tally.removed > 0 ? ReadingLevel::closely
+                               : later > 0       ? ReadingLevel::read
+                                                 : ReadingLevel::skim;
   return Facts{.lines = listed.empty() ? std::vector{first} : std::vector{first, listed},
+               .size = size,
                .flag = (tally.removed > 0 && later > 0) || tally.bytes >= mebi || tally.migration ||
-                       tally.deletes > 0};
+                       tally.deletes > 0,
+               .reading = reading,
+               .imports = {imports.begin(), imports.end()}};
 }
 
 Graph imported(std::span<const ChangedFile> files, const std::vector<std::vector<Holding>>& held) {

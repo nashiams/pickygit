@@ -1,13 +1,18 @@
 #pragma once
+#include <cstdint>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "core/plan/plan.hpp"
 namespace pickygit {
+enum class ReadingLevel : std::uint8_t { skim, read, closely };
 struct Facts {
   std::vector<std::string> lines{};
+  std::string size{};
   bool flag{};
+  ReadingLevel reading{};
+  std::vector<std::uint32_t> imports{};
   bool operator==(const Facts&) const = default;
 };
 std::vector<Facts> facts(std::span<const ChangedFile> files, const Plan& planned);

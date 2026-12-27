@@ -9,6 +9,7 @@ namespace pickygit {
 struct OutOfOrder {
   std::uint32_t n{};
   std::uint32_t needs{};
+  std::uint32_t mate{};
   bool operator==(const OutOfOrder&) const = default;
 };
 struct NeedsLeftOut {

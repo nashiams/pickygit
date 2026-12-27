@@ -92,6 +92,70 @@ TEST_CASE("a split file is out of order only when all of it comes before all of 
   CHECK(problems(files, placed({0, 1, 2, 3})) == Problems{.order = {{.n = 2, .needs = 3}}});
 }
 
+TEST_CASE("commits that import each other in a ring need each other, whatever lies between them") {
+  const std::vector<ChangedFile> pair{Change("a.ts").uses({"b.ts"}), Change("b.ts").uses({"a.ts"}),
+                                      Change("c.ts"), Change("d.ts")};
+  CHECK(problems(pair, placed({0, 3, 1, 2})) ==
+        Problems{.order = {{.n = 1, .needs = 4, .mate = 4}}});
+  const std::vector<ChangedFile> three{Change("a.ts").uses({"b.ts"}), Change("b.ts").uses({"c.ts"}),
+                                       Change("c.ts").uses({"a.ts"})};
+  CHECK(problems(three, placed({0, 1, 2})) ==
+        Problems{.order = {{.n = 1, .needs = 2, .mate = 2}, {.n = 2, .needs = 3, .mate = 3}}});
+  CHECK(problems(three, placed({0, 0, 1})) == Problems{.order = {{.n = 1, .needs = 2, .mate = 2}}});
+  CHECK(problems(three, placed({0, 0, 0})) == Problems{});
+  const std::vector<ChangedFile> several{Change("main.cpp").tails({"x.hpp"}), Change("a/x.hpp"),
+                                         Change("b/x.hpp").uses({"main.cpp"})};
+  CHECK(problems(several, placed({0, 1, 2})) ==
+        Problems{.order = {{.n = 1, .needs = 3, .mate = 3}}});
+}
+
+TEST_CASE("a commit in a ring names the nearest later commit of that ring") {
+  const std::vector<ChangedFile> two{Change("a.ts").uses({"b.ts", "c.ts"}),
+                                     Change("b.ts").uses({"a.ts"}), Change("c.ts").uses({"a.ts"})};
+  CHECK(problems(two, placed({0, 1, 2})) == Problems{.order = {{.n = 1, .needs = 3, .mate = 2}}});
+  const std::vector<ChangedFile> outside{Change("a.ts").uses({"b.ts", "c.ts"}),
+                                         Change("b.ts").uses({"a.ts"}), Change("c.ts"),
+                                         Change("d.ts")};
+  CHECK(problems(outside, placed({0, 2, 3, 1})) ==
+        Problems{.order = {{.n = 1, .needs = 4, .mate = 3}}});
+  const std::vector<ChangedFile> apart{Change("a.ts").uses({"d.ts"}), Change("b.ts").uses({"c.ts"}),
+                                       Change("c.ts").uses({"b.ts"}),
+                                       Change("d.ts").uses({"a.ts"})};
+  CHECK(problems(apart, placed({0, 1, 2, 3})) ==
+        Problems{.order = {{.n = 1, .needs = 4, .mate = 4}, {.n = 2, .needs = 3, .mate = 3}}});
+}
+
+TEST_CASE("commits that import each other in a chain can be put in order") {
+  const std::vector<ChangedFile> chain{Change("a.ts").uses({"b.ts"}), Change("b.ts").uses({"c.ts"}),
+                                       Change("c.ts")};
+  CHECK(problems(chain, placed({0, 1, 2})) ==
+        Problems{.order = {{.n = 1, .needs = 2}, {.n = 2, .needs = 3}}});
+  CHECK(problems(chain, placed({2, 1, 0})) == Problems{});
+}
+
+TEST_CASE("an import back that was there before the change makes no ring") {
+  const std::vector<ChangedFile> files{Change("a.ts").uses({"b.ts"}),
+                                       Change("b.ts").uses({"a.ts"}).used({"a.ts"})};
+  CHECK(problems(files, placed({0, 1})) == Problems{.order = {{.n = 1, .needs = 2}}});
+  CHECK(problems(files, placed({1, 0})) == Problems{});
+}
+
+TEST_CASE("an import back of a split file makes no ring when moving one commit is enough") {
+  const std::vector<ChangedFile> files{Change("a.ts").uses({"b.ts"}).hunk(1, 1).hunk(9, 9),
+                                       Change("b.ts").uses({"a.ts"})};
+  CHECK(problems(files, placed({0, 1, 2})) == Problems{.order = {{.n = 2, .needs = 3}}});
+  CHECK(problems(files, placed({0, 2, 1})) == Problems{});
+}
+
+TEST_CASE("a file outside the commits closes no ring") {
+  const std::vector<ChangedFile> files{Change("a.ts").uses({"b.ts"}), Change("b.ts").uses({"c.ts"}),
+                                       Change("c.ts").uses({"a.ts"})};
+  Plan planned = placed({0, 1, 1});
+  planned.spots[2] = {unplaced};
+  CHECK(problems(files, planned) ==
+        Problems{.order = {{.n = 1, .needs = 2}}, .unplaced = {"c.ts:0"}});
+}
+
 TEST_CASE("a file deleted before the commit that stops importing it is out of order") {
   const std::vector<ChangedFile> files{Change("main.cpp").used({"util.hpp"}), deleted("util.hpp")};
   CHECK(problems(files, placed({0, 1})) == Problems{});
