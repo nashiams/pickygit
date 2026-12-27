@@ -9,19 +9,16 @@
 #include <vector>
 
 #include "app/plan.hpp"
+#include "app/session.hpp"
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/diff/utf8.hpp"
 #include "core/imports/imports.hpp"
-#include "core/json/plan_json.hpp"
 #include "core/plan/plan.hpp"
-#include "core/title/title.hpp"
 #include "git/change.hpp"
 #include "git/git.hpp"
-#include "git/history.hpp"
 #include "git/repo.hpp"
 #include "lang/lang.hpp"
-#include "plan_file.hpp"
 namespace pickygit {
 namespace {
 constexpr std::string_view lfs_pointer = "version https://git-lfs.github.com/spec/v1\n";
@@ -115,7 +112,7 @@ ChangedFile changed(FileDiff diff, const FileText& text, const Kind& kind) {
 }
 }
 
-Result<Planned> plan_diff(const Repo& repo, const Uncommitted& change) {
+Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& change) {
   Result<std::vector<FileDiff>> diffs = parsed(change.diff);
   if (!diffs) {
     return std::unexpected(diffs.error());
@@ -130,42 +127,24 @@ Result<Planned> plan_diff(const Repo& repo, const Uncommitted& change) {
   if (!listed) {
     return std::unexpected(listed.error());
   }
-  const Result<History> history = read_history(repo, change);
-  if (!history) {
-    return std::unexpected(history.error());
-  }
   std::map<std::string, Kind> kinds = kinds_of(*listed);
-  Planned planned{.base = change.base,
-                  .tree = change.tree,
-                  .branch = change.branch,
-                  .files = {},
-                  .plan = {},
-                  .style = style_of(*history)};
+  std::vector<ChangedFile> files;
   for (std::size_t at = 0; at < diffs->size(); ++at) {
     const Kind kind = kinds[(*diffs)[at].new_path];
-    planned.files.push_back(changed(std::move((*diffs)[at]), (*texts)[at], kind));
+    files.push_back(changed(std::move((*diffs)[at]), (*texts)[at], kind));
   }
-  std::optional<SavedPlan> saved = app_detail::saved_plan(repo, planned);
-  if (saved) {
-    planned.version = saved->version;
-    planned.plan = std::move(saved->plan);
-    return planned;
-  }
-  return read_sample(repo, change)
-      .and_then([&](const std::vector<std::string>& sample) {
-        planned.plan = plan(planned.files, sample);
-        return app_detail::save_plan(repo, planned);
-      })
-      .transform([&planned] { return std::move(planned); });
+  return files;
 }
 
 Result<Planned> plan_uncommitted(const std::string& folder) {
-  const Result<Repo> repo =
-      find_git(folder).and_then([](const Git& git) { return find_repo(git); });
-  if (!repo) {
-    return std::unexpected(repo.error());
-  }
-  return read_change(*repo).and_then(
-      [&repo](const Uncommitted& change) { return plan_diff(*repo, change); });
+  return open_session(folder).transform([](Session session) {
+    return Planned{.base = session.history.now.base,
+                   .tree = session.history.now.tree,
+                   .branch = std::move(session.branch),
+                   .files = std::move(session.files),
+                   .plan = std::move(session.history.now.plan),
+                   .style = std::move(session.style),
+                   .version = session.history.now.version};
+  });
 }
 }

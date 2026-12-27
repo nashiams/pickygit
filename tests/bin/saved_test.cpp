@@ -20,6 +20,10 @@ ApprovalTests::Options approved_json() {
 
 std::string plan_path(const Folder& repo) { return repo.path() + "/.git/pickygit/plan.json"; }
 
+void write_start(const Folder& repo, const nlohmann::ordered_json& start) {
+  write_file(repo.path() + "/.git/pickygit/ops.jsonl", start.dump() + "\n");
+}
+
 nlohmann::ordered_json saved_after(const Ran& ran, const Folder& repo,
                                    const std::set<std::string>& expected) {
   CHECK(ran.status == 0);
@@ -109,7 +113,7 @@ nlohmann::ordered_json rearranged(nlohmann::ordered_json saved) {
 
 TEST_CASE("saved plan") {
   const Folder repo = cobra_change();
-  write_file(plan_path(repo), rearranged(fresh_plan(repo, change_ids())).dump());
+  write_start(repo, rearranged(fresh_plan(repo, change_ids())));
   const Ran ran = run_program({programs().pickygit}, repo.path());
   CHECK(ran.status == 1);
   CHECK(ran.err == "");
@@ -129,7 +133,7 @@ TEST_CASE("stale plan") {
     CAPTURE(key);
     nlohmann::ordered_json stale = rearranged(fresh);
     stale[key] = std::string(40, '0');
-    write_file(plan_path(repo), stale.dump());
+    write_start(repo, stale);
     CHECK(run_program({programs().pickygit}, repo.path()) == first);
     CHECK(nlohmann::ordered_json::parse(file_text(plan_path(repo)), nullptr, false) == fresh);
   }
@@ -144,7 +148,7 @@ TEST_CASE("plan with problems") {
        nlohmann::ordered_json::object({{"hunks", nlohmann::ordered_json::array({"d.ts:1"})}})});
   saved["unplaced"] = nlohmann::ordered_json::array();
   saved["left_out"] = nlohmann::ordered_json::array({"b.ts:0"});
-  write_file(plan_path(repo), saved.dump());
+  write_start(repo, saved);
   const Ran ran = run_program({programs().pickygit}, repo.path());
   CHECK(ran.status == 1);
   CHECK(ran.err == "");

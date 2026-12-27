@@ -20,5 +20,5 @@ struct Planned {
   std::uint64_t version{1};
 };
 Result<Planned> plan_uncommitted(const std::string& folder);
-Result<Planned> plan_diff(const Repo& repo, const Uncommitted& change);
+Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& change);
 }

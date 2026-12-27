@@ -65,6 +65,14 @@ void apply(const Setting& setting) {
   CHECK((setting.second ? set_environment(setting.first, *setting.second)
                         : remove_environment(setting.first)));
 }
+
+void set_denied(const std::string& path, std::filesystem::perms perms, bool denied) {
+  std::error_code error{};
+  std::filesystem::permissions(
+      native(path), perms,
+      denied ? std::filesystem::perm_options::remove : std::filesystem::perm_options::add, error);
+  CHECK(!error);
+}
 }
 
 std::string joined(const std::vector<std::string>& folders) {
@@ -247,6 +255,20 @@ void move_file(const std::string& from, const std::string& to) {
 }
 
 std::string file_text(const std::string& path) { return read_file(native(path)); }
+
+void set_read_only(const std::string& path, bool read_only) {
+  set_denied(path,
+             std::filesystem::perms::owner_write | std::filesystem::perms::group_write |
+                 std::filesystem::perms::others_write,
+             read_only);
+}
+
+void set_write_only(const std::string& path, bool write_only) {
+  set_denied(path,
+             std::filesystem::perms::owner_read | std::filesystem::perms::group_read |
+                 std::filesystem::perms::others_read,
+             write_only);
+}
 
 bool path_exists(const std::string& path) {
   std::error_code error;
