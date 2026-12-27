@@ -1,0 +1,132 @@
+#include <doctest/doctest.h>
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "screens.hpp"
+#include "tui/tui.hpp"
+
+namespace pickygit {
+namespace {
+std::string repeated(std::string_view piece, std::size_t count) {
+  std::string out{};
+  for (std::size_t at = 0; at < count; ++at) {
+    out += piece;
+  }
+  return out;
+}
+
+State one_file(View view) { return {{made_up("a.txt", {" one", "-two", "+three"})}, 0, view}; }
+
+std::string halves(std::string_view old_side, std::string_view new_side) {
+  return "│" + std::string(old_side) + std::string(58 - old_side.size(), ' ') + "││" +
+         std::string(new_side) + std::string(58 - new_side.size(), ' ') + "│";
+}
+
+std::vector<std::string> side_rows(const std::vector<std::string>& lines) {
+  std::vector<std::string> rows =
+      rows_of(render({{made_up("a.txt", lines)}, 0, View::full}, {120, 16}));
+  REQUIRE(rows.size() == 16);
+  return rows;
+}
+}
+
+TEST_CASE("below 60 x 16 the screen only asks for a bigger window") {
+  const State state = one_file(View::normal);
+  CHECK(render(state, {59, 16}) == "make the window bigger\n" + std::string(15, '\n'));
+  CHECK(looks(state, {59, 16}) == std::string(16, '\n'));
+  CHECK(render(state, {60, 15}) == "make the window bigger\n" + std::string(14, '\n'));
+  CHECK(render(state, {10, 16}) == "make the w\nindow bigg\ner\n" + std::string(13, '\n'));
+  CHECK(render(state, {20, 1}) == "make the window bigg\n");
+  CHECK(render(state, {1, 16}) == "m\na\nk\ne\n\nt\nh\ne\n\nw\ni\nn\nd\no\nw\n\n");
+  CHECK(render(state, {0, 5}) == std::string(5, '\n'));
+  CHECK(render(state, {20, 0}).empty());
+  CHECK(render(state, {0, 0}).empty());
+  CHECK(looks(state, {0, 0}).empty());
+  CHECK(rows_of(render(state, {60, 16})).front() ==
+        std::string(24, ' ') + "╭─Patch" + repeated("─", 28) + "╮");
+}
+
+TEST_CASE("side by side starts at 120 columns, and only in full") {
+  CHECK(rows_of(render(one_file(View::full), {119, 16})).front().starts_with("╭─Patch"));
+  CHECK(rows_of(render(one_file(View::full), {120, 16})).front().starts_with("╭─Old"));
+  CHECK(rows_of(render(one_file(View::half), {160, 16})).front().find("Old") == std::string::npos);
+}
+
+TEST_CASE("a line as wide as the patch takes one row, one more cell takes two") {
+  const State state{
+      {made_up("a.txt", {"+" + std::string(57, 'a'), "+" + std::string(58, 'b')})}, 0, View::full};
+  const std::vector<std::string> rows = rows_of(render(state, {60, 16}));
+  REQUIRE(rows.size() == 16);
+  CHECK(rows[3] == "│+" + std::string(57, 'a') + "│");
+  CHECK(rows[4] == "│+" + std::string(57, 'b') + "│");
+  CHECK(rows[5] == "│ b" + std::string(56, ' ') + "│");
+  CHECK(rows[6] == "│" + std::string(58, ' ') + "│");
+}
+
+TEST_CASE("a file past the end of the change draws an empty patch") {
+  State state = one_file(View::full);
+  state.open = 1;
+  State empty{};
+  empty.view = View::full;
+  CHECK(render(state, {60, 16}) == render(empty, {60, 16}));
+}
+
+TEST_CASE("a mark joins the letter before it, and nothing lands past the last row") {
+  const std::string line = "+" + std::string(57, 'a') + "e" + utf8(0x301) + std::string(624, 'b') +
+                           utf8(0x202E) + utf8(0x301);
+  const State state{{made_up("a.txt", {line})}, 0, View::full};
+  const std::vector<std::string> rows = rows_of(render(state, {60, 16}));
+  REQUIRE(rows.size() == 16);
+  CHECK(rows[3] == "│+" + std::string(57, 'a') + "│");
+  CHECK(rows[4] == "│ e" + utf8(0x301) + std::string(56, 'b') + "│");
+  CHECK(rows[14] == "│ " + std::string(55, 'b') + "<2│");
+}
+
+TEST_CASE("removed lines at the start of a hunk pair with the added lines after them") {
+  const std::vector<std::string> rows = side_rows({"-one", "-two", "+uno"});
+  CHECK(rows[3] == halves("-one", "+uno"));
+  CHECK(rows[4] == halves("-two", ""));
+}
+
+TEST_CASE("a missing newline mark stays under its own line and takes no partner") {
+  const std::string mark = "\\ No newline at end of file";
+  const std::vector<std::string> both = side_rows({"-x = 1", mark, "+x = 2", mark});
+  CHECK(both[3] == halves("-x = 1", "+x = 2"));
+  CHECK(both[4] == halves(mark, mark));
+  const std::vector<std::string> added = side_rows({"-})", mark, "+})"});
+  CHECK(added[3] == halves("-})", "+})"));
+  CHECK(added[4] == halves(mark, ""));
+  const std::vector<std::string> more = side_rows({"-last", mark, "+last", "+more"});
+  CHECK(more[3] == halves("-last", "+last"));
+  CHECK(more[4] == halves(mark, ""));
+  CHECK(more[5] == halves("", "+more"));
+  const std::vector<std::string> fewer = side_rows({"-a", "-b", mark, "+c", mark});
+  CHECK(fewer[3] == halves("-a", "+c"));
+  CHECK(fewer[4] == halves("-b", ""));
+  CHECK(fewer[5] == halves(mark, ""));
+  CHECK(fewer[6] == halves("", mark));
+}
+
+TEST_CASE("words changed next to a missing newline mark are marked in both views") {
+  const std::string mark = "\\ No newline at end of file";
+  const State state{{made_up("a.txt", {"-x = 1", mark, "+x = 2", mark})}, 0, View::full};
+  const std::vector<std::string> side = rows_of(looks(state, {120, 16}));
+  REQUIRE(side.size() == 16);
+  CHECK(side[3] == "mrrrrrR" + std::string(52, ' ') + "mmaaaaaA" + std::string(52, ' ') + "m");
+  const std::vector<std::string> unified = rows_of(looks(state, {119, 16}));
+  REQUIRE(unified.size() == 16);
+  CHECK(unified[3] == "mrrrrrR" + std::string(111, ' ') + "m");
+  CHECK(unified[5] == "maaaaaA" + std::string(111, ' ') + "m");
+}
+
+TEST_CASE("a carriage return ends a word, so an unchanged last word stays unmarked") {
+  const State state{{made_up("a.txt", {"-return foo\r", "+return foo bar\r"})}, 0, View::full};
+  const std::vector<std::string> rows = rows_of(looks(state, {120, 16}));
+  REQUIRE(rows.size() == 16);
+  CHECK(rows[3] == "m" + std::string(13, 'r') + std::string(45, ' ') + "mm" + std::string(11, 'a') +
+                       "AAAAaa" + std::string(41, ' ') + "m");
+}
+}
