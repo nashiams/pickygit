@@ -5,7 +5,6 @@ import queue
 import re
 import sys
 import threading
-import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -26,6 +25,8 @@ GATE = ("tools/gate/", "tests/gate/")
 UNIT = "pickygit_unit"
 MEMORY_MB = os.environ.get("GATE_MEMORY_MB", "4096" if os.name == "nt" else "3072")
 CAPPED = [sys.executable, str(Path(__file__).resolve().parents[1] / "capped.py"), MEMORY_MB]
+PASSED = re.compile(r"Test +#\d+: (\S+) [ .]*Passed +([\d.]+) sec")
+TIMED_OUT = re.compile(r"(?m)^\s*\d+ - (\S+) \(Timeout\)\s*$")
 
 
 class Result(NamedTuple):
@@ -34,6 +35,7 @@ class Result(NamedTuple):
     old: str
     new: str | None
     outcome: str
+    test: str
     limit: int
     clean: float
 
@@ -111,17 +113,46 @@ def ctest(d, selection, limit, stop):
                 "--output-on-failure", *(["--stop-on-failure"] if stop else []), *selection], cwd=d, timeout=3600)
 
 
-def calibrate(d, selections, floor):
+def calibrate(dirs, selections, floor):
     limits = {}
     for selection in sorted(selections):
-        t0 = time.monotonic()
-        rc, out, err = ctest(d, selection, 3600, False)
-        clean = round(time.monotonic() - t0, 1)
+        rc, out, err = ctest(dirs[0], selection, 3600, False)
         if rc != 0:
             failed = f"the unmutated tests fail ({named(selection)}), so no mutant can be judged:\n"
             raise RuntimeError(failed + tail(out + err, 30))
-        limits[selection] = (max(floor, math.ceil(3 * clean)), clean)
+        clean = {name: float(seconds) for name, seconds in PASSED.findall(out)}
+        if not clean:
+            raise RuntimeError(f"ctest printed no test times ({named(selection)}):\n" + tail(out + err, 30))
+        limits[selection] = {name: (max(floor, math.ceil(3 * seconds)), seconds) for name, seconds in clean.items()}
+    bound(dirs, limits)
     return limits
+
+
+def bound(dirs, limits):
+    each = {}
+    for tests in limits.values():
+        for name, (limit, _) in tests.items():
+            each[name] = max(limit, each.get(name, 0))
+    rows = "".join(f"set_tests_properties([==[{name}]==] PROPERTIES TIMEOUT {limit})\n" for name, limit in sorted(each.items()))
+    for d in dirs:
+        with open(d / "build/check/CTestTestfile.cmake", "a", encoding="utf-8") as f:
+            f.write(rows)
+
+
+def longest(tests):
+    return max(tests.values())[0]
+
+
+def blamed(tests, log):
+    over = [name for name in TIMED_OUT.findall(log) if name in tests]
+    name = over[0] if over else max(tests, key=lambda n: tests[n])
+    return (name, *tests[name])
+
+
+def summary(selection, tests, floor):
+    name, limit, clean = blamed(tests, "")
+    return (f"clean run of {named(selection)}: each test may take 3 times its own clean run, at least {floor} s; "
+            f"the slowest, {name}, took {clean} s, so {limit} s")
 
 
 def lax_build(d, exes):
@@ -151,7 +182,7 @@ def first_try(d, exes, edits, limit):
 def attempt(d, exes, edits, limits, stop, proof=False):
     selection = tests_for(edits)
     with edited(d, edits):
-        early = None if proof else first_try(d, exes, edits, limits[selection][0])
+        early = None if proof else first_try(d, exes, edits, longest(limits[selection]))
         if early:
             return verdict(*early)
         if any(rel != LINT for rel, _, _ in edits):
@@ -161,7 +192,7 @@ def attempt(d, exes, edits, limits, stop, proof=False):
                 return ("killed by build (warning)", out + err) if lax[0] == 0 else (MALFORMED, lax[1] + lax[2])
             if rc != 0:
                 return "killed by build", out + err
-        rc, out, err = ctest(d, selection, limits[selection][0], stop)
+        rc, out, err = ctest(d, selection, longest(limits[selection]), stop)
     return verdict(rc, out, err)
 
 
@@ -179,7 +210,7 @@ def run_mutants(repo, work, mutants, workers, floor):
         export(repo, "HEAD", d)
     with ThreadPoolExecutor(len(dirs)) as pool:
         exes = list(pool.map(prepare, dirs))[0]
-    limits = calibrate(dirs[0], {tests_for([m]) for m in mutants}, floor)
+    limits = calibrate(dirs, {tests_for([m]) for m in mutants}, floor)
     todo = queue.Queue()
     for m in mutants:
         todo.put(m)
@@ -192,9 +223,9 @@ def run_mutants(repo, work, mutants, workers, floor):
             except queue.Empty:
                 return
             old = read(d / rel).split("\n")[no]
-            outcome = attempt(d, exes, [(rel, no, new)], limits, stop=True)[0]
+            outcome, log = attempt(d, exes, [(rel, no, new)], limits, stop=True)
             with lock:
-                results.append(Result(rel, no + 1, old, new, outcome, *limits[tests_for([(rel, no, new)])]))
+                results.append(Result(rel, no + 1, old, new, outcome, *blamed(limits[tests_for([(rel, no, new)])], log)))
 
     with ThreadPoolExecutor(len(dirs)) as pool:
         list(pool.map(worker, dirs))
@@ -236,8 +267,9 @@ def judged(d, exes, name, program, limits):
         why = "" if outcome == "SURVIVED" else ", so it proves nothing\n" + tail(log, 15)
         return False, f"{name}: {outcome}{why}"
     tests, at, cases = failures(d, log)
-    limit = f" after {limits[tests_for(program)][0]} s per test" if outcome == "killed by timeout" else ""
-    return True, (f"{name}: {outcome}{limit}" + (f"; failed {', '.join(tests)}" if tests else "")
+    test, limit, _ = blamed(limits[tests_for(program)], log)
+    over = f": {test} ran over {limit} s" if outcome == "killed by timeout" else ""
+    return True, (f"{name}: {outcome}{over}" + (f"; failed {', '.join(tests)}" if tests else "")
                   + (f"; test lines {', '.join(at)}" if at else "")
                   + (f"; test cases {', '.join(cases)}" if cases else "")
                   + ("\n" + tail(log, 15) if outcome.startswith("killed by build") else ""))
@@ -256,8 +288,7 @@ def run_proofs(repo, work, programs, floor):
     todo = {name: program for name, program in edits.items() if name not in verdicts}
     if todo:
         exes = prepare(d)
-        limits = calibrate(d, {tests_for(e) for e in todo.values()}, floor)
-        lines = [f"clean run of {named(s)}: {clean} s, so each test may take {limit} s"
-                 for s, (limit, clean) in limits.items()]
+        limits = calibrate([d], {tests_for(e) for e in todo.values()}, floor)
+        lines = [summary(s, tests, floor) for s, tests in limits.items()]
         verdicts.update({name: judged(d, exes, name, program, limits) for name, program in todo.items()})
     return all(ok for ok, _ in verdicts.values()), lines + [verdicts[name][1] for name in edits]

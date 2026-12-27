@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 EXES = ["calc_test", "grow_test", "pickygit_unit"]
-NAMES = ["unit", "unit.twin", "nap", "gate.probe", "lint.loop", "grow"]
+NAMES = ["unit", "unit.twin", "nap", "gate.probe", "lint.loop", "lint.nap", "grow"]
 WARNINGS = ["maybe-uninitialized", "array-bounds", "stringop-overflow", "stringop-overread", "stringop-truncation", "dangling-pointer",
             "use-after-free", "restrict", "free-nonheap-object", "null-dereference"]
 POSIX = ["-DCMAKE_CXX_CLANG_TIDY=", "-DPICKYGIT_SANITIZE=OFF", "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1 "]
@@ -41,7 +41,7 @@ def outcome(d, name, limit):
     if name == "unit":
         tested = "== 5" in text(d, "build/check/calc_test.cpp") and half[4:5] == ["return a / 3;"]
         return "Passed" if calc[1:2] in (["return a + b;"], ["return b + a;"]) and tested else "Failed"
-    if name == "nap":
+    if name in ("nap", "lint.nap"):
         time.sleep(1.05)
         return "Passed" if limit > 1.05 else "***Timeout"
     if name == "grow":
@@ -49,7 +49,7 @@ def outcome(d, name, limit):
     if name == "gate.probe":
         return "Passed" if "set(ok 1)" in text(d, "tests/gate/probe.cmake") else "Failed"
     if not step or step[0].endswith("+0)"):
-        return "***Timeout"
+        return "***Timeout" if limit < 3 else "Passed"
     return "Passed" if step[0] == "math(EXPR n ${n}+1)" else "Failed"
 
 
@@ -91,17 +91,19 @@ def ninja(d, args, env):
 
 def ctest(d, args, env):
     limit = float(args[args.index("--timeout") + 1])
+    own = re.findall(r"(?m)^set_tests_properties\(\[==\[(\S+)\]==\] PROPERTIES TIMEOUT (\d+)\)$", text(d, "build/check/CTestTestfile.cmake"))
     rest = args[args.index("--output-on-failure") + 1:]
     stop = rest[:1] == ["--stop-on-failure"]
     rest = rest[1:] if stop else rest
     found = []
     for n in [n for n in NAMES if not rest or (re.search(rest[1], n) is not None) == (rest[0] == "-R")]:
-        found.append((n, outcome(d, n, limit)))
+        started = time.monotonic()
+        found.append((n, outcome(d, n, float(dict(own).get(n, limit))), time.monotonic() - started))
         if stop and found[-1][1] != "Passed":
             break
-    out = "".join(f"Test #{NAMES.index(n) + 1}: {n} ... {r}\n" for n, r in found)
-    out += "".join(f"  {NAMES.index(n) + 1} - {n} ({r.strip('*')})\n" for n, r in found if r != "Passed")
-    return (8 if any(r != "Passed" for _, r in found) else 0), out, ""
+    out = "".join(f"Test #{NAMES.index(n) + 1}: {n} ... {r} {s:.2f} sec\n" for n, r, s in found)
+    out += "".join(f"  {NAMES.index(n) + 1} - {n} ({r.strip('*')})\n" for n, r, _ in found if r != "Passed")
+    return (8 if any(r != "Passed" for _, r, _ in found) else 0), out, ""
 
 
 def handle(cmd, cwd, env):

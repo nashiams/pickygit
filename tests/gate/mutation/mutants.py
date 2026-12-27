@@ -30,7 +30,8 @@ FILES = {
                        "add_executable(grow_test tests/grow_test.cpp)", "add_test(NAME grow COMMAND grow_test)",
                        "add_test(NAME nap COMMAND ${CMAKE_COMMAND} -E sleep 1)",
                        "add_test(NAME gate.probe COMMAND ${CMAKE_COMMAND} -P ${PROJECT_SOURCE_DIR}/tests/gate/probe.cmake)",
-                       "add_test(NAME lint.loop COMMAND ${CMAKE_COMMAND} -P ${PROJECT_SOURCE_DIR}/tools/lint.cmake)"],
+                       "add_test(NAME lint.loop COMMAND ${CMAKE_COMMAND} -P ${PROJECT_SOURCE_DIR}/tools/lint.cmake)",
+                       "add_test(NAME lint.nap COMMAND ${CMAKE_COMMAND} -E sleep 1)"],
     "tests/gate/probe.cmake": ["cmake_minimum_required(VERSION 3.29)", "set(ok 1)", "if(NOT ok)", "  message(FATAL_ERROR wrong)",
                                "endif()"],
     "tests/grow_test.cpp": ["#include <vector>", "int main() {", "  std::vector<std::vector<char>> kept;",
@@ -83,7 +84,7 @@ KILLED = ["add subtracts\tsrc/calc.cpp\treturn a + b;\treturn a - b;",
           "gate probe with lint\ttools/lint.cmake\tmessage(FATAL_ERROR wrong)\tmessage(FATAL_ERROR \"wrong\")"]
 if not (MODE == "build" and sys.platform == "darwin"):
     KILLED.insert(3, "unbounded growth\ttests/grow_test.cpp\tfor (int i = 0; i < 4; ++i) {\tfor (int i = 0; i >= 0; ++i) {")
-PROOFS = {"add subtracts": "killed by tests; failed unit", "lint never ends": "killed by timeout after ",
+PROOFS = {"add subtracts": "killed by tests; failed unit", "lint never ends": "killed by timeout: lint.loop ran over 2 s",
           "unused variable": "killed by build (warning)", "gate probe fails": "killed by tests; failed gate.probe",
           "gate probe with src": "killed by tests; failed gate.probe", "gate probe with lint": "killed by tests; failed gate.probe",
           "unbounded growth": "killed by tests; failed grow", "twice is once": "SURVIVED", "no semicolon": "does not build with warnings allowed, so it proves nothing",
@@ -114,19 +115,24 @@ run = gate("--only", "mutants", "--base", base, "--time-floor", "2", "--workers"
 results = SCRATCH / "out" / "mutants.json"
 done = json.loads(results.read_text(encoding="utf-8"))["results"] if results.is_file() else []
 got = [[x["file"], x["line"], x["old"], x["new"], x["outcome"]] for x in done] if done else None
-limits = [(x["file"], x["limit"], x["clean"]) for x in done if x["limit"] != max(2, math.ceil(3 * x["clean"]))
-          or (x["file"] == "src/calc.cpp" and x["clean"] < 1)]
+limits = [(x["file"], x["test"], x["limit"], x["clean"]) for x in done if x["limit"] != max(2, math.ceil(3 * x["clean"]))
+          or (x["outcome"] != "killed by timeout" and x["clean"] < 1)]
 if limits:
-    errors.append(f"per-test limits are not max(2, ceil(3 * clean)) with a clean run over 1 s for src: {limits}")
+    errors.append(f"limits are not max(2, ceil(3 * clean)) of one test, or a verdict without a timeout names a test "
+                  f"other than the slowest, a 1 s nap: {limits}")
+over = [(x["test"], x["limit"]) for x in done if x["outcome"] == "killed by timeout"]
+if over != [("lint.loop", 2)] * 2:
+    errors.append(f"a hung lint.loop must be killed after its own limit of 2 s, not after lint.nap's: got {over}")
 if run.returncode != 1 or got != WANT:
     report = (SCRATCH / "out" / "report.md").read_text(encoding="utf-8") if (SCRATCH / "out" / "report.md").is_file() else ""
     errors.append(f"mutation run: exit {run.returncode}, want 1\n{run.stdout}{run.stderr}{report}\ngot  {got}\nwant {WANT}")
-elif "SURVIVED src/calc.cpp:5" not in run.stdout or "killed by timeout after " not in run.stdout:
+elif "SURVIVED src/calc.cpp:5" not in run.stdout or "killed by timeout: lint.loop ran over 2 s" not in run.stdout:
     errors.append(f"the report does not name the survivor and the timeout kills:\n{run.stdout}")
 else:
-    clean = {x["file"]: (x["clean"], x["limit"]) for x in done}
-    what = (f"changed lines since {base[:7]}, shard 1/1" + "".join(f"; clean run of {s} {clean[rel][0]} s, limit {clean[rel][1]} s per test"
-                                                                for s, rel in ((r"-E ^(lint|gate)\.", "src/calc.cpp"), (r"-R ^lint\.", "tools/lint.cmake"))))
+    slow = {x["file"]: (x["test"], x["clean"], x["limit"]) for x in done if x["outcome"] != "killed by timeout"}
+    what = (f"changed lines since {base[:7]}, shard 1/1" + "".join(
+        f"; clean run of {s}: each test may take 3 times its own clean run, at least 2 s; the slowest, {slow[rel][0]}, "
+        f"took {slow[rel][1]} s, so {slow[rel][2]} s" for s, rel in ((r"-E ^(lint|gate)\.", "src/calc.cpp"), (r"-R ^lint\.", "tools/lint.cmake"))))
     listed = "\n".join(f"{c:17} {f}:{n}\n    - {o.strip()}\n    + {(w or '(line deleted)').strip()}" for f, n, o, w, c in WANT)
     saved = json.loads(results.read_text(encoding="utf-8"))
     if (saved["what"], saved["shard"], saved["windows"]) != (what, [1, 1], False):

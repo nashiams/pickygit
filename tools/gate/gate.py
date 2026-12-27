@@ -9,7 +9,7 @@ from pathlib import Path
 
 from bite import bite
 from mutation.listing import LINT, pick, shard
-from mutation.runner import resolve, run_mutants, run_proofs
+from mutation.runner import resolve, run_mutants, run_proofs, summary
 from scans.scan import scan
 from tree import export, git, read, tracked_files
 
@@ -63,7 +63,7 @@ def verdict(results, allow, what, full):
     lines = [f"{what}; {len(results)} mutants: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items()))]
     lines += [f"allowed equivalent: {r['file']}:{r['line']}: {r['old'].strip()} -> "
               f"{(r['new'] or '').strip() or DELETED}" for r in excused]
-    lines += [f"killed by timeout after {r['limit']} s per test (clean run {r['clean']} s): {shown(r)}"
+    lines += [f"killed by timeout: {r['test']} ran over {r['limit']} s (clean run {r['clean']} s): {shown(r)}"
               for r in results if r["outcome"] == "killed by timeout"]
     must = "(a windows: row, which this job must kill) "
     lines += [f"SURVIVED {must if r['row'] else ''}{shown(r)}" for r in survivors]
@@ -122,8 +122,7 @@ class Gate:
     def mutants(self):
         todo, allow, what, part = self.todo()
         done, limits = run_mutants(self.repo, self.work, [m for m, _ in todo], self.args.workers, self.args.time_floor)
-        what += "".join(f"; clean run of {' '.join(s)} {clean} s, limit {limit} s per test"
-                        for s, (limit, clean) in limits.items())
+        what += "".join(f"; {summary(s, tests, self.args.time_floor)}" for s, tests in limits.items())
         rowset = {(m.rel, m.no + 1, m.new) for m, row in todo if row}
         results = [dict(r._asdict(), row=(r.file, r.line, r.new) in rowset) for r in done]
         full = self.args.mutants == "full"
