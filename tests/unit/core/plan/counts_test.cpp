@@ -13,15 +13,13 @@ const ChangedFile edit =
     Change("src/a.cpp")
         .hunk(1, 1, {" same", "-old", "+new", "+more", "\\ No newline at end of file"})
         .hunk(2, 4, {"--x", "++y", " +z"});
-const ChangedFile created = Change("src/new.cpp").old_mode("").hunk(0, 1, {"+a", "+b", "+c"});
-const ChangedFile gone = Change("src/gone.cpp").new_mode("").hunk(1, 0, {"-a", "-b"});
+const ChangedFile created = added("src/new.cpp").hunk(0, 1, {"+a", "+b", "+c"});
+const ChangedFile gone = deleted("src/gone.cpp").hunk(1, 0, {"-a", "-b"});
 const ChangedFile renamed =
-    Change("lib/moved.cpp").from("src/old.cpp").old_mode("").new_mode("").hunk(1, 1, {"-a", "+b"});
-const ChangedFile new_image =
-    Change("img/new.png").old_mode("").code(false).binary(true).bytes(1000);
-const ChangedFile changed_image = Change("img/logo.png").code(false).binary(true).bytes(2048);
-const ChangedFile gone_image =
-    Change("img/old.png").new_mode("").code(false).binary(true).bytes(4096);
+    added("lib/moved.cpp").from("src/old.cpp").new_mode("").hunk(1, 1, {"-a", "+b"});
+const ChangedFile new_image = asset("img/new.png").old_mode("").bytes(1000);
+const ChangedFile changed_image = asset("img/logo.png").bytes(2048);
+const ChangedFile gone_image = asset("img/old.png").new_mode("").bytes(4096);
 }
 
 TEST_CASE("an edit counts its added and removed lines, and nothing else") {
@@ -67,7 +65,7 @@ TEST_CASE("a binary counts no lines and its new size, and a deleted binary no by
 }
 
 TEST_CASE("binary decides lines and binary counts, whether a grammar parses the file or not") {
-  CHECK(counted({Change("a.json").code(false).hunk(1, 1, {"-a", "+b"})}) ==
+  CHECK(counted({config("a.json").hunk(1, 1, {"-a", "+b"})}) ==
         Counts{.total = {.files = 1, .lines = 2},
                .binary_files = 0,
                .binary_bytes = 0,

@@ -54,10 +54,10 @@ TEST_CASE("a three-file cycle is one commit, and the files around it keep their 
 }
 
 TEST_CASE("a cycle waits for every file that any of its files imports") {
-  CHECK(shown({Change("a/0.json").code(false), Change("a/p.cpp").uses({"a/q.cpp"}),
+  CHECK(shown({config("a/0.json"), Change("a/p.cpp").uses({"a/q.cpp"}),
                Change("a/q.cpp").uses({"a/p.cpp", "z/z.cpp"}), Change("z/z.cpp")}) ==
         Shown{"a/0.json", "z/z.cpp", "a/p.cpp a/q.cpp"});
-  CHECK(shown({Change("a/0.json").code(false), Change("a/q.cpp").uses({"a/p.cpp"}),
+  CHECK(shown({config("a/0.json"), Change("a/q.cpp").uses({"a/p.cpp"}),
                Change("a/p.cpp").uses({"a/q.cpp", "z/z.cpp"}), Change("z/z.cpp")}) ==
         Shown{"a/0.json", "z/z.cpp", "a/p.cpp a/q.cpp"});
 }
@@ -70,20 +70,18 @@ TEST_CASE("the same input gives the same order, whatever order it comes in") {
   CHECK(shown(files) == expected);
   CHECK(shown({files[3], files[1], files[0], files[2]}) == expected);
   CHECK(shown({files[2], files[0], files[3], files[1]}) == expected);
-  CHECK(plan(files) == plan(files));
+  CHECK(plan(files) == placed({1, 2, 0, 0}));
 }
 
 TEST_CASE("code that imports a migration lands after every migration, in base-name order") {
-  CHECK(shown({Change("db/migrations/2_b.sql").code(false),
-               Change("app/use.cpp").uses({"db/migrations/1_a.sql"}),
-               Change("app/main.cpp").uses({"app/use.cpp"}),
-               Change("api/migrations/3_c.sql").code(false),
-               Change("db/migrations/1_a.sql").code(false), Change("app/zz.cpp")}) ==
-        Shown{"app/zz.cpp", "db/migrations/1_a.sql", "db/migrations/2_b.sql",
-              "api/migrations/3_c.sql", "app/use.cpp", "app/main.cpp"});
-  CHECK(shown({Change("migrations/1.sql").code(false), Change("b.cpp"),
-               Change("a.cpp").uses({"migrations/1.sql", "b.cpp"}),
-               Change("migrations/2.sql").code(false)}) ==
+  CHECK(
+      shown({config("db/migrations/2_b.sql"), Change("app/use.cpp").uses({"db/migrations/1_a.sql"}),
+             Change("app/main.cpp").uses({"app/use.cpp"}), config("api/migrations/3_c.sql"),
+             config("db/migrations/1_a.sql"), Change("app/zz.cpp")}) ==
+      Shown{"app/zz.cpp", "db/migrations/1_a.sql", "db/migrations/2_b.sql",
+            "api/migrations/3_c.sql", "app/use.cpp", "app/main.cpp"});
+  CHECK(shown({config("migrations/1.sql"), Change("b.cpp"),
+               Change("a.cpp").uses({"migrations/1.sql", "b.cpp"}), config("migrations/2.sql")}) ==
         Shown{"b.cpp", "migrations/1.sql", "migrations/2.sql", "a.cpp"});
 }
 
@@ -94,19 +92,19 @@ TEST_CASE("code that imports code after the migrations is ordered among the comm
 }
 
 TEST_CASE("code that imports config or an asset keeps its place among the other code") {
-  CHECK(shown({Change("c.json").code(false), Change("a.cpp").uses({"c.json"}), Change("b.cpp")}) ==
+  CHECK(shown({config("c.json"), Change("a.cpp").uses({"c.json"}), Change("b.cpp")}) ==
         Shown{"c.json", "a.cpp", "b.cpp"});
-  CHECK(shown({Change("c.json").code(false), Change("z.cpp").uses({"c.json"}), Change("b.cpp")}) ==
+  CHECK(shown({config("c.json"), Change("z.cpp").uses({"c.json"}), Change("b.cpp")}) ==
         Shown{"c.json", "b.cpp", "z.cpp"});
-  CHECK(shown({Change("i.png").code(false).binary(true), Change("a.cpp").uses({"i.png"}),
-               Change("b.cpp")}) == Shown{"mechanical: i.png", "a.cpp", "b.cpp"});
+  CHECK(shown({asset("i.png"), Change("a.cpp").uses({"i.png"}), Change("b.cpp")}) ==
+        Shown{"mechanical: i.png", "a.cpp", "b.cpp"});
 }
 
 TEST_CASE("imports between migrations, or from config, leave rule 2's ends as they are") {
   CHECK(shown({Change("migrations/1_a.py").uses({"migrations/2_b.py"}), Change("migrations/2_b.py"),
                Change("app.py")}) == Shown{"app.py", "migrations/1_a.py", "migrations/2_b.py"});
-  CHECK(shown({Change("z.json").code(false).uses({"a.cpp"}), Change("a.cpp"),
-               Change("y.json").code(false)}) == Shown{"y.json", "z.json", "a.cpp"});
+  CHECK(shown({config("z.json").uses({"a.cpp"}), Change("a.cpp"), config("y.json")}) ==
+        Shown{"y.json", "z.json", "a.cpp"});
   CHECK(shown({Change("migrations/1_a.py").uses({"app.py"}), Change("app.py").uses({"lib.py"}),
                Change("lib.py")}) == Shown{"lib.py", "app.py", "migrations/1_a.py"});
 }
@@ -119,23 +117,23 @@ TEST_CASE("a commit merged with a migration keeps base-name order, whatever its 
 }
 
 TEST_CASE("an import finds a renamed file by its new path, and never a deleted file") {
-  const ChangedFile gone = Change("c/util.hpp").new_mode("");
+  const ChangedFile gone = deleted("c/util.hpp");
   ChangedFile user = Change("b.cpp");
   user.imports.push_back({Candidate{.match = Match::suffix, .text = "util.hpp"}});
   CHECK(shown({Change("a/util.hpp"), user, gone}) == Shown{"a/util.hpp", "b.cpp", "c/util.hpp"});
   CHECK(shown({gone, user, Change("a/util.hpp")}) == Shown{"a/util.hpp", "b.cpp", "c/util.hpp"});
-  const ChangedFile moved = Change("d/pure.hpp").from("a/pure.hpp").old_mode("").new_mode("");
+  const ChangedFile moved = added("d/pure.hpp").from("a/pure.hpp").new_mode("");
   CHECK(shown({Change("b.cpp").uses({"d/pure.hpp"}), moved}) == Shown{"d/pure.hpp", "b.cpp"});
   CHECK(shown({Change("b.cpp").uses({"a/pure.hpp"}), moved}) == Shown{"b.cpp", "d/pure.hpp"});
 }
 
 TEST_CASE("files inside a commit stay in path order, however many it holds") {
-  std::vector<ChangedFile> files{Change("lib").new_mode("")};
+  std::vector<ChangedFile> files{deleted("lib")};
   std::string expected = "lib";
   for (const char tens : std::string{"0123"}) {
     for (const char ones : std::string{"0123456789"}) {
       const std::string path = std::string{"lib/"} + tens + ones + ".ts";
-      files.push_back(Change(path).old_mode(""));
+      files.push_back(added(path));
       expected += " " + path;
     }
   }
@@ -150,7 +148,7 @@ TEST_CASE("a hundred thousand files with no imports take path order" * doctest::
   }
   std::vector<ChangedFile> files;
   for (const std::string& path : paths | std::views::reverse) {
-    files.push_back(Change(path).old_mode(""));
+    files.push_back(added(path));
   }
   std::ranges::sort(paths);
   CHECK(shown(files) == paths);

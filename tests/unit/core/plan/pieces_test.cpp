@@ -38,7 +38,7 @@ Plan split() {
 
 TEST_CASE("a text file is cut at its hunks, with the changed lines of each") {
   CHECK(cuts(files) == Cuts{{"a.cpp:1", 2}, {"a.cpp:9", 3}, {"b.cpp:4", 1}, {"c.cpp:2", 1}});
-  CHECK(cuts({Change("new.cpp").old_mode("").hunk(0, 1, {"+a", "+b"}),
+  CHECK(cuts({added("new.cpp").hunk(0, 1, {"+a", "+b"}),
               Change("run.sh").new_mode("100755").hunk(3, 3, {"+a"}).hunk(8, 9, {"+b"})}) ==
         Cuts{{"new.cpp:0", 2}, {"run.sh:3", 1}, {"run.sh:8", 1}});
 }
@@ -46,8 +46,7 @@ TEST_CASE("a text file is cut at its hunks, with the changed lines of each") {
 TEST_CASE("a file with no hunk, a binary, a link and a file that was a link stay whole") {
   const std::vector<std::string> old_line{"-old"};
   const std::vector<std::string> new_line{"+new"};
-  CHECK(cuts({Change("moved.cpp").from("old.cpp").old_mode("").new_mode("")}) ==
-        Cuts{{"moved.cpp:0", 0}});
+  CHECK(cuts({added("moved.cpp").from("old.cpp").new_mode("")}) == Cuts{{"moved.cpp:0", 0}});
   CHECK(cuts({Change("big.psd").binary(true).hunk(1, 1, old_line).hunk(7, 7, new_line)}) ==
         Cuts{{"big.psd:0", 0}});
   CHECK(cuts({Change("link").link(true).hunk(1, 1, {"-old", "+new"})}) == Cuts{{"link:0", 2}});
@@ -114,9 +113,8 @@ TEST_CASE("what is unplaced or left out counts in the total and in no commit") {
 }
 
 TEST_CASE("a commit is mechanical when all it holds are assets or config beside them") {
-  const std::vector<ChangedFile> mixed{
-      Change("img/logo.png").code(false).binary(true), Change("img/about.txt").code(false),
-      Change("a.json").code(false), Change("b.json").code(false), Change("c.cpp")};
+  const std::vector<ChangedFile> mixed{asset("img/logo.png"), config("img/about.txt"),
+                                       config("a.json"), config("b.json"), Change("c.cpp")};
   Plan planned = placed({0, 1, 2, 3, 1});
   CHECK(mechanical(mixed, planned) == std::vector<bool>{true, false, false, false});
   planned = placed({0, 1, 0, 0, 0});

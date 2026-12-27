@@ -2,9 +2,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/diff/diff.hpp"
@@ -13,6 +15,39 @@
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
+inline std::string times(const std::string& unit, int count) {
+  std::string text;
+  for (int at = 0; at < count; ++at) {
+    text += unit;
+  }
+  return text;
+}
+
+inline std::optional<FileDiff> one_file(std::string_view text) {
+  const auto files = parse_diff(text);
+  if (!files || files->size() != 1) {
+    return std::nullopt;
+  }
+  return files->front();
+}
+
+inline Candidate full(const std::string& text) {
+  return Candidate{.match = Match::path, .text = text};
+}
+
+inline Candidate tail(const std::string& text) {
+  return Candidate{.match = Match::suffix, .text = text};
+}
+
+inline Hunk hunk(std::uint32_t old_start, std::uint32_t old_count, std::uint32_t new_start,
+                 std::uint32_t new_count, const std::vector<std::string>& lines) {
+  return Hunk{.old_start = old_start,
+              .old_count = old_count,
+              .new_start = new_start,
+              .new_count = new_count,
+              .lines = lines};
+}
+
 class Change {
  public:
   explicit Change(const std::string& path)
@@ -92,6 +127,14 @@ class Change {
  private:
   ChangedFile file_;
 };
+
+inline Change added(const std::string& path) { return Change(path).old_mode(""); }
+
+inline Change deleted(const std::string& path) { return Change(path).new_mode(""); }
+
+inline Change config(const std::string& path) { return Change(path).code(false); }
+
+inline Change asset(const std::string& path) { return Change(path).code(false).binary(true); }
 
 using Shown = std::vector<std::string>;
 

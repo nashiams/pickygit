@@ -29,7 +29,7 @@ std::string nested(std::size_t depth) { return std::string(depth, '[') + std::st
 const std::vector<ChangedFile> cut_files{
     Change("a-b:1/2.cpp").hunk(3, 3, {"-a", "+b", " same", "+c", "+d", "-e", "+f"}).hunk(20, 21),
     Change("b.cpp").hunk(7, 7, {"+x"}), Change("link").link(true).hunk(1, 1, {"-old", "+new"}),
-    Change("c.cpp").from("old.cpp").old_mode("").new_mode("")};
+    added("c.cpp").from("old.cpp").new_mode("")};
 
 Plan cut_plan() {
   const Spot first{.held = Held::commit, .commit = 0};
@@ -73,15 +73,14 @@ std::optional<SavedPlan> read_hunks(const std::string& first, const std::string&
 }
 
 TEST_CASE("a plan written and read back is equal, with ids recomputed from the same diff") {
-  const std::vector<ChangedFile> files{
-      Change("src/a.cpp").hunk(3, 1).hunk(40, 52),
-      Change("img/logo.png").code(false).binary(true),
-      Change("lib/new.cpp").from("lib/old.cpp").old_mode("").new_mode(""),
-      Change("run.sh").code(false).new_mode("100755"),
-      Change("src/empty.cpp").old_mode(""),
-      Change("src/b.cpp").old_mode("").hunk(0, 1),
-      Change("src/gone.cpp").new_mode("").hunk(1, 0),
-      Change("img/icon.png").code(false).binary(true)};
+  const std::vector<ChangedFile> files{Change("src/a.cpp").hunk(3, 1).hunk(40, 52),
+                                       asset("img/logo.png"),
+                                       added("lib/new.cpp").from("lib/old.cpp").new_mode(""),
+                                       config("run.sh").new_mode("100755"),
+                                       added("src/empty.cpp"),
+                                       added("src/b.cpp").hunk(0, 1),
+                                       deleted("src/gone.cpp").hunk(1, 0),
+                                       asset("img/icon.png")};
   for (const SavedPlan& saved :
        {SavedPlan{.base = sha1, .tree = sha256, .plan = plan(files)},
         SavedPlan{.base = sha256, .tree = sha1, .version = 5000000000, .plan = plan(files)}}) {
@@ -98,14 +97,12 @@ TEST_CASE("a plan written and read back is equal, with ids recomputed from the s
 TEST_CASE("each kind of file has its exact id") {
   CHECK(written({Change("src/a.cpp").hunk(12, 15)}) ==
         saved_text(R"([{"hunks":["src/a.cpp:12"]}])"));
-  CHECK(written({Change("img/logo.png").code(false).binary(true)}) ==
-        saved_text(R"([{"hunks":["img/logo.png:0"]}])"));
-  CHECK(written({Change("lib/new.cpp").from("lib/old.cpp").old_mode("").new_mode("")}) ==
+  CHECK(written({asset("img/logo.png")}) == saved_text(R"([{"hunks":["img/logo.png:0"]}])"));
+  CHECK(written({added("lib/new.cpp").from("lib/old.cpp").new_mode("")}) ==
         saved_text(R"([{"hunks":["lib/new.cpp:0"]}])"));
   CHECK(written({Change("run.sh").new_mode("100755")}) ==
         saved_text(R"([{"hunks":["run.sh:0"]}])"));
-  CHECK(written({Change("src/empty.cpp").old_mode("")}) ==
-        saved_text(R"([{"hunks":["src/empty.cpp:0"]}])"));
+  CHECK(written({added("src/empty.cpp")}) == saved_text(R"([{"hunks":["src/empty.cpp:0"]}])"));
   CHECK(written({}) == saved_text("[]"));
 }
 

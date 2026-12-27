@@ -16,7 +16,7 @@ TEST_CASE("the next commit stays in the folder of the commit before it") {
   CHECK(shown({Change("z/lib.hpp"), Change("z/use.cpp").uses({"a/dep.hpp"}),
                Change("a/dep.hpp").uses({"z/lib.hpp"})}) ==
         Shown{"z/lib.hpp", "a/dep.hpp", "z/use.cpp"});
-  CHECK(shown({Change("a/c.json").code(false), Change("a/m.py"), Change("b/d.json").code(false)}) ==
+  CHECK(shown({config("a/c.json"), Change("a/m.py"), config("b/d.json")}) ==
         Shown{"a/c.json", "b/d.json", "a/m.py"});
 }
 
@@ -125,36 +125,29 @@ TEST_CASE("two hundred and twenty-five thousand files importing one file follow 
 }
 
 TEST_CASE("new files go before edits") {
-  CHECK(shown({Change("a/old.cpp"), Change("b/new.cpp").old_mode("")}) ==
-        Shown{"b/new.cpp", "a/old.cpp"});
-  CHECK(shown({Change("a/old.cpp"), Change("b/new.cpp").old_mode(""),
-               Change("c/use.cpp").uses({"a/old.cpp"})}) ==
+  CHECK(shown({Change("a/old.cpp"), added("b/new.cpp")}) == Shown{"b/new.cpp", "a/old.cpp"});
+  CHECK(shown({Change("a/old.cpp"), added("b/new.cpp"), Change("c/use.cpp").uses({"a/old.cpp"})}) ==
         Shown{"a/old.cpp", "b/new.cpp", "c/use.cpp"});
-  CHECK(shown({Change("a/base.hpp"), Change("b/new.cpp").old_mode(""), Change("a/edit.cpp"),
+  CHECK(shown({Change("a/base.hpp"), added("b/new.cpp"), Change("a/edit.cpp"),
                Change("c/use.cpp").uses({"a/base.hpp"})}) ==
         Shown{"a/base.hpp", "a/edit.cpp", "b/new.cpp", "c/use.cpp"});
 }
 
 TEST_CASE("a commit is new only when all its files are new") {
-  CHECK(shown({Change("a/p.cpp").old_mode("").uses({"a/q.cpp"}),
-               Change("a/q.cpp").uses({"a/p.cpp"}), Change("b/n.cpp").old_mode("")}) ==
-        Shown{"b/n.cpp", "a/p.cpp a/q.cpp"});
-  CHECK(shown({Change("a/q.cpp").uses({"a/p.cpp"}),
-               Change("a/p.cpp").old_mode("").uses({"a/q.cpp"}), Change("b/n.cpp").old_mode("")}) ==
-        Shown{"b/n.cpp", "a/p.cpp a/q.cpp"});
-  CHECK(shown({Change("a/x.cpp"), Change("m/p.cpp").old_mode("").uses({"m/q.cpp"}),
-               Change("m/q.cpp").old_mode("").uses({"m/p.cpp"})}) ==
-        Shown{"m/p.cpp m/q.cpp", "a/x.cpp"});
-  CHECK(shown({Change("b/n.cpp").old_mode(""), Change("a/gone.cpp").new_mode(""),
-               Change("a/moved.cpp").from("c/moved.cpp").old_mode("").new_mode("")}) ==
+  CHECK(shown({added("a/p.cpp").uses({"a/q.cpp"}), Change("a/q.cpp").uses({"a/p.cpp"}),
+               added("b/n.cpp")}) == Shown{"b/n.cpp", "a/p.cpp a/q.cpp"});
+  CHECK(shown({Change("a/q.cpp").uses({"a/p.cpp"}), added("a/p.cpp").uses({"a/q.cpp"}),
+               added("b/n.cpp")}) == Shown{"b/n.cpp", "a/p.cpp a/q.cpp"});
+  CHECK(shown({Change("a/x.cpp"), added("m/p.cpp").uses({"m/q.cpp"}),
+               added("m/q.cpp").uses({"m/p.cpp"})}) == Shown{"m/p.cpp m/q.cpp", "a/x.cpp"});
+  CHECK(shown({added("b/n.cpp"), deleted("a/gone.cpp"),
+               added("a/moved.cpp").from("c/moved.cpp").new_mode("")}) ==
         Shown{"b/n.cpp", "a/gone.cpp", "a/moved.cpp"});
 }
 
 TEST_CASE("assets and config are ordered among themselves by the same tie-breaks") {
-  CHECK(shown({Change("a/c.json").code(false), Change("b/d.json").code(false),
-               Change("b/z.json").code(false),
-               Change("n/i.png").old_mode("").code(false).binary(true),
-               Change("x/u.ts").uses({"b/d.json"})}) ==
+  CHECK(shown({config("a/c.json"), config("b/d.json"), config("b/z.json"),
+               asset("n/i.png").old_mode(""), Change("x/u.ts").uses({"b/d.json"})}) ==
         Shown{"b/d.json", "b/z.json", "mechanical: n/i.png", "a/c.json", "x/u.ts"});
 }
 
@@ -165,28 +158,28 @@ TEST_CASE("the folder after a cycle across two folders is that of its first file
 }
 
 TEST_CASE("migrations keep their file-name order whatever the tie-breaks say") {
-  CHECK(shown({Change("a/migrations/2_b.py").old_mode(""), Change("x/migrations/1_a.py"),
+  CHECK(shown({added("a/migrations/2_b.py"), Change("x/migrations/1_a.py"),
                Change("x/migrations/3_c.py")}) ==
         Shown{"x/migrations/1_a.py", "a/migrations/2_b.py", "x/migrations/3_c.py"});
-  CHECK(shown({Change("db/migrations/3.py").old_mode(""), Change("db/migrations/2.py").new_mode(""),
+  CHECK(shown({added("db/migrations/3.py"), deleted("db/migrations/2.py"),
                Change("db/migrations/1.py")}) ==
         Shown{"db/migrations/1.py", "db/migrations/2.py", "db/migrations/3.py"});
-  CHECK(shown({Change("db/migrations/3.py"), Change("old/migrations/2.py").new_mode(""),
-               Change("old/migrations/1a.py").new_mode("").used({"old/migrations/2.py"}),
+  CHECK(shown({Change("db/migrations/3.py"), deleted("old/migrations/2.py"),
+               deleted("old/migrations/1a.py").used({"old/migrations/2.py"}),
                Change("db/migrations/1.py")}) == Shown{"db/migrations/1.py", "old/migrations/1a.py",
                                                        "old/migrations/2.py",
                                                        "db/migrations/3.py"});
 }
 
 TEST_CASE("after the last migration that runs, a commit of deleted ones takes the tie-breaks") {
-  CHECK(shown({Change("db/migrations/1.py").new_mode("").used({"p"}),
-               Change("p").code(false).new_mode(""), Change("p/x.ts").old_mode("").uses({"a/x.ts"}),
+  CHECK(shown({deleted("db/migrations/1.py").used({"p"}), config("p").new_mode(""),
+               added("p/x.ts").uses({"a/x.ts"}),
                Change("b.ts").uses({"p/x.ts"}).used({"db/migrations/1.py"}),
                Change("a/x.ts").uses({"db/migrations/3.py"}),
                Change("a/y.ts").uses({"db/migrations/3.py"}), Change("db/migrations/3.py")}) ==
         Shown{"db/migrations/3.py", "a/x.ts", "a/y.ts", "b.ts db/migrations/1.py p p/x.ts"});
   CHECK(shown({Change("y.ts").uses({"x/a.ts"}), Change("x/a.ts").uses({"db/migrations/1.py"}),
-               Change("old/migrations/2.py").new_mode(""), Change("db/migrations/1.py")}) ==
+               deleted("old/migrations/2.py"), Change("db/migrations/1.py")}) ==
         Shown{"db/migrations/1.py", "x/a.ts", "old/migrations/2.py", "y.ts"});
 }
 
@@ -198,18 +191,16 @@ TEST_CASE("commits before the migrations take the tie-breaks too") {
 
 TEST_CASE("commits after the migrations take the tie-breaks, and the migrations do not") {
   CHECK(shown({Change("db/migrations/1.py").used({"a/1.json", "a/b/2.json", "a/c.json"}),
-               Change("a/1.json").code(false).new_mode(""),
-               Change("a/b/2.json").code(false).new_mode(""),
-               Change("a/c.json").code(false).new_mode("")}) ==
+               config("a/1.json").new_mode(""), config("a/b/2.json").new_mode(""),
+               config("a/c.json").new_mode("")}) ==
         Shown{"db/migrations/1.py", "a/1.json", "a/c.json", "a/b/2.json"});
-  CHECK(shown({Change("db/migrations/1.py").new_mode(""), Change("y.py").uses({"z.py"}),
+  CHECK(shown({deleted("db/migrations/1.py"), Change("y.py").uses({"z.py"}),
                Change("a.py").used({"db/migrations/1.py"}).uses({"db/migrations/2.py"}),
                Change("z.py").uses({"a.py"}), Change("db/migrations/2.py")}) ==
         Shown{"db/migrations/2.py", "a.py", "z.py", "y.py", "db/migrations/1.py"});
   CHECK(shown({Change("b/x.ts").uses({"db/migrations/1.py"}).used({"a/c.json", "b/c.json"}),
-               Change("db/migrations/1.py").uses({"b/x.ts"}),
-               Change("a/c.json").code(false).new_mode(""),
-               Change("b/c.json").code(false).new_mode("")}) ==
+               Change("db/migrations/1.py").uses({"b/x.ts"}), config("a/c.json").new_mode(""),
+               config("b/c.json").new_mode("")}) ==
         Shown{"b/x.ts db/migrations/1.py", "b/c.json", "a/c.json"});
 }
 
@@ -220,20 +211,20 @@ TEST_CASE("the folder after a commit with tests is that of its first non-test fi
              Change("z/k.py").uses({"src/a.py"}), Change("src/b.py"), Change("lib/c.py")}) ==
       Shown{"lib/s_test.py src/a.py tests/h.py", "src/b.py", "lib/c.py", "z/k.py"});
   CHECK(
-      shown({Change("x_test.go").new_mode(""), Change("x_test.go/b.go").old_mode(""),
-             Change("z.go").uses({"x_test.go/b.go"}), Change("a/k.go").uses({"x_test.go/b.go"})}) ==
+      shown({deleted("x_test.go"), added("x_test.go/b.go"), Change("z.go").uses({"x_test.go/b.go"}),
+             Change("a/k.go").uses({"x_test.go/b.go"})}) ==
       Shown{"x_test.go x_test.go/b.go", "a/k.go", "z.go"});
 }
 
 TEST_CASE(
     "the folder after a commit of tests only is that of its first test that did not join it") {
-  CHECK(shown({Change("m/z.go"), Change("b/y.go"), Change("m/lonely_test.go").old_mode("")}) ==
+  CHECK(shown({Change("m/z.go"), Change("b/y.go"), added("m/lonely_test.go")}) ==
         Shown{"m/lonely_test.go", "m/z.go", "b/y.go"});
-  CHECK(shown({Change("b/y.go"), Change("b/t2_test.go").old_mode("").uses({"a/t1_test.go"}),
-               Change("a/x.go"), Change("a/t1_test.go").old_mode("").uses({"b/t2_test.go"})}) ==
+  CHECK(shown({Change("b/y.go"), added("b/t2_test.go").uses({"a/t1_test.go"}), Change("a/x.go"),
+               added("a/t1_test.go").uses({"b/t2_test.go"})}) ==
         Shown{"a/t1_test.go b/t2_test.go", "a/x.go", "b/y.go"});
-  CHECK(shown({Change("z/lonely_test.go").old_mode(""),
-               Change("a/j_test.go").uses({"z/lonely_test.go"}), Change("a/k.go"),
-               Change("z/k.go")}) == Shown{"a/j_test.go z/lonely_test.go", "z/k.go", "a/k.go"});
+  CHECK(shown({added("z/lonely_test.go"), Change("a/j_test.go").uses({"z/lonely_test.go"}),
+               Change("a/k.go"), Change("z/k.go")}) ==
+        Shown{"a/j_test.go z/lonely_test.go", "z/k.go", "a/k.go"});
 }
 }

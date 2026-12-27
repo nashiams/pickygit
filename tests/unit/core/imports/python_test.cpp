@@ -14,8 +14,6 @@ Paths found(const Paths& changed, const std::string& importer, const std::string
   return matched(Language::python, changed, importer, module);
 }
 
-Candidate tail(const std::string& text) { return Candidate{.match = Match::suffix, .text = text}; }
-
 using Imports = std::vector<Import>;
 }
 
