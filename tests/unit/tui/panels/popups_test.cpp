@@ -6,6 +6,7 @@
 #include <variant>
 #include <vector>
 
+#include "changes.hpp"
 #include "tui/screens.hpp"
 #include "tui/tui.hpp"
 
@@ -102,5 +103,22 @@ TEST_CASE("a title as wide as its box fits, and a longer one is cut before the c
         "│ ╭─Comment on src/middleware/language/language.test.ts:4╮ │");
   CHECK(top("Comment on src/middleware/language/language.test.ts:42") ==
         "│ ╭─Comment on src/middleware/language/language.test.ts:…╮ │");
+}
+
+TEST_CASE("a box over wide characters keeps the edges of every row in place") {
+  State state = opened_with(Prompt{.title = "Comment", .text = "why?"});
+  const std::string wide = times("漢", 38);
+  const std::string even = "+" + wide;
+  const std::string odd = "+a" + wide;
+  state.files = {
+      made_up("wide.txt", {even, odd, even, odd, even, odd, even, odd, even, odd, even, odd})};
+  const std::vector<std::string> rows = rows_of(render(state, {80, 24}));
+  CHECK(rows[9] == "│+" + wide + " │");
+  CHECK(rows[10] ==
+        "│+a漢漢 ╭─Comment──────────────────────────────────────────────────────╮ 漢漢漢│");
+  CHECK(rows[11] == "│+漢漢漢" + boxed("why?▏") + "漢漢漢 │");
+  CHECK(rows[12] ==
+        "│+a漢漢 ╰──────────────────────────────────────────────────────────────╯ 漢漢漢│");
+  CHECK(rows[13] == "│+" + wide + " │");
 }
 }
