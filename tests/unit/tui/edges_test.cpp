@@ -75,14 +75,32 @@ TEST_CASE("a file past the end of the change draws an empty patch") {
 }
 
 TEST_CASE("a mark joins the letter before it, and nothing lands past the last row") {
-  const std::string line = "+" + std::string(57, 'a') + "e" + utf8(0x301) + std::string(624, 'b') +
+  const std::string line = "+" + std::string(57, 'a') + "e" + utf8(0x301) + std::string(510, 'b') +
                            utf8(0x202E) + utf8(0x301);
   const State state{{made_up("a.txt", {line})}, 0, View::full};
   const std::vector<std::string> rows = rows_of(render(state, {60, 16}));
   REQUIRE(rows.size() == 16);
   CHECK(rows[3] == "│+" + std::string(57, 'a') + "│");
   CHECK(rows[4] == "│ e" + utf8(0x301) + std::string(56, 'b') + "│");
-  CHECK(rows[14] == "│ " + std::string(55, 'b') + "<2│");
+  CHECK(rows[12] == "│ " + std::string(55, 'b') + "<2│");
+  CHECK(rows[13] == "╰" + repeated("─", 58) + "╯");
+}
+
+TEST_CASE("the message and the bar take the last two rows") {
+  State state = one_file(View::full);
+  state.message = "✓ #3 reviewed · undo: z";
+  const std::vector<std::string> rows = rows_of(render(state, {80, 16}));
+  REQUIRE(rows.size() == 16);
+  CHECK(rows[13] == "╰" + repeated("─", 78) + "╯");
+  CHECK(rows[14] == "✓ #3 reviewed · undo: z");
+  CHECK(rows[15] == "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?");
+  const std::vector<std::string> marks = rows_of(looks(state, {80, 16}));
+  REQUIRE(marks.size() == 16);
+  CHECK(marks[14].empty());
+  CHECK(marks[15] == std::string(13, ' ') + "hmmm" + std::string(25, ' ') + "hhhhhmmm" +
+                         std::string(9, ' ') + "hmmm" + std::string(5, ' ') + "h");
+  CHECK(rows_of(render(state, {60, 16}))[15] ==
+        "Looks right: x | Hunk in the wrong place: enter | Comment: c");
 }
 
 TEST_CASE("removed lines at the start of a hunk pair with the added lines after them") {

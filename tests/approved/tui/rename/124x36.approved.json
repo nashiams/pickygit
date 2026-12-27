@@ -33,9 +33,9 @@
     "│-time: TimeOS = .{},                                        ││+time: Time = .{},                                          │",
     "│ timer: ?Instant = null,                                    ││ timer: ?Instant = null,                                    │",
     "│                                                            ││+env: std.process.Environ.Map,                              │",
-    "│                                                            ││                                                            │",
-    "│ const Bench = @This();                                     ││ const Bench = @This();                                     │",
-    "╰────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯"
+    "╰────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "mm   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -71,8 +71,8 @@
     "mrrrrrrrRRRRRRrrrrrrr                                        mmaaaaaaaAAAAaaaaaaa                                          m",
     "m                                                            mm                                                            m",
     "m                                                            mmaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                              m",
-    "m                                                            mm                                                            m",
-    "m                                                            mm                                                            m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

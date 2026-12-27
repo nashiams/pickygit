@@ -33,9 +33,9 @@
     "│-^M                                                         ││                                                            │",
     "│-Produced by an anonymous Project Gutenberg volunteer and Jo││                                                            │",
     "│ se Menendez^M                                              ││                                                            │",
-    "│-^M                                                         ││                                                            │",
-    "│-^M                                                         ││                                                            │",
-    "╰────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯"
+    "╰────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "mm   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -71,8 +71,8 @@
     "mrrr                                                         mm                                                            m",
     "mrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrmm                                                            m",
     "m rrrrrrrrrrrrr                                              mm                                                            m",
-    "mrrr                                                         mm                                                            m",
-    "mrrr                                                         mm                                                            m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

@@ -21,9 +21,9 @@
     "│             pname := parent.CommandPath()                                    │",
     "│             link := pname + markdownExtension                                │",
     "│             link = strings.ReplaceAll(link, \" \", \"_\")                        │",
-    "│-            buf.WriteString(fmt.Sprintf(\"* [%s](%s)\\t - %s\\n\", pname, linkHan│",
-    "│ dler(link), parent.Short))                                                   │",
-    "╰──────────────────────────────────────────────────────────────────────────────╯"
+    "╰──────────────────────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "mm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -47,8 +47,8 @@
     "m                                                                              m",
     "m                                                                              m",
     "m                                                                              m",
-    "mrrrrrrrrrrrrrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRm",
-    "m RRRRRRRRRRRRRRRRRRRRRRRRRr                                                   m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

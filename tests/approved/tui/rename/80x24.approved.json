@@ -21,9 +21,9 @@
     "│ const assert = std.debug.assert;                                             │",
     "│-const stdx = @import(\"stdx\");                                                │",
     "│+const stdx = @import(\"../stdx.zig\");                                         │",
-    "│ const Duration = stdx.Duration;                                              │",
-    "│ const Instant = stdx.Instant;                                                │",
-    "╰──────────────────────────────────────────────────────────────────────────────╯"
+    "╰──────────────────────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "mm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -47,8 +47,8 @@
     "m                                                                              m",
     "mrrrrrrrrrrrrrrrrrrrrrrrRRRRrrr                                                m",
     "maaaaaaaaaaaaaaaaaaaaaaaAAAAAAAAAAAaaa                                         m",
-    "m                                                                              m",
-    "m                                                                              m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

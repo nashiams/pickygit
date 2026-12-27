@@ -21,9 +21,9 @@
     "│ middle                                                                       │",
     "│-one                                                                          │",
     "│-two                                                                          │",
-    "│-three                                                                        │",
-    "│+uno                                                                          │",
-    "╰──────────────────────────────────────────────────────────────────────────────╯"
+    "╰──────────────────────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "mm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -47,8 +47,8 @@
     "m                                                                              m",
     "mrrrr                                                                          m",
     "mrrrr                                                                          m",
-    "mrrrrrr                                                                        m",
-    "maaaa                                                                          m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

@@ -42,9 +42,9 @@
     "                                                                │                                                                                              │",
     "                                                                │                                                                                              │",
     "                                                                │                                                                                              │",
-    "                                                                │                                                                                              │",
-    "                                                                │                                                                                              │",
-    "                                                                ╰──────────────────────────────────────────────────────────────────────────────────────────────╯"
+    "                                                                ╰──────────────────────────────────────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "                                                                mm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -89,8 +89,8 @@
     "                                                                m                                                                                              m",
     "                                                                m                                                                                              m",
     "                                                                m                                                                                              m",
-    "                                                                m                                                                                              m",
-    "                                                                m                                                                                              m",
-    "                                                                mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "                                                                mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

@@ -21,9 +21,9 @@
     "                                        │ `\\n\\n\", cmd.Example)                 │",
     "                                        │     }                                │",
     "                                        │                                      │",
-    "                                        │     if err := printOptions(buf, cmd, │",
-    "                                        │ name); err != nil {                  │",
-    "                                        ╰──────────────────────────────────────╯"
+    "                                        ╰──────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "                                        mm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -47,8 +47,8 @@
     "                                        m AAAAAAAAAAAAAAAAAAAa                 m",
     "                                        m                                      m",
     "                                        m                                      m",
-    "                                        m                                      m",
-    "                                        m                                      m",
-    "                                        mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "                                        mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

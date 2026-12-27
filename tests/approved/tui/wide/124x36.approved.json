@@ -33,9 +33,9 @@
     "│                                                            ││+    expect(headers.get('accept')).toBe('text/html, applicat│",
     "│                                                            ││ ion/json')                                                 │",
     "│                                                            ││+    expect(headers.get('x-forwarded-for')).toBe('203.0.113.│",
-    "│                                                            ││ 1, 203.0.113.10')                                          │",
-    "│                                                            ││+    expect(headers.get('x-city')).toBe(`Paris, ${encodeURIC│",
-    "╰────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯"
+    "╰────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "mm   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -71,8 +71,8 @@
     "m                                                            mmaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaam",
     "m                                                            mm aaaaaaaaaa                                                 m",
     "m                                                            mmaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaam",
-    "m                                                            mm aaaaaaaaaaaaaaaaa                                          m",
-    "m                                                            mmaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaam",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

@@ -42,9 +42,9 @@
     "│         // Benchmarks require a fixed seed for reproducibility; smoke mode us││         // Benchmarks require a fixed seed for reproducibility; smoke mode us│",
     "│ es a random seed.                                                            ││ es a random seed.                                                            │",
     "│         .seed = if (mode == .benchmark) seed_benchmark else std.testing.rando││         .seed = if (mode == .benchmark) seed_benchmark else std.testing.rando│",
-    "│ m_seed,                                                                      ││ m_seed,                                                                      │",
-    "│                                                                              ││+        .env = env,                                                          │",
-    "╰──────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────╯"
+    "╰──────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "mm   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -89,8 +89,8 @@
     "m                                                                              mm                                                                              m",
     "m                                                                              mm                                                                              m",
     "m                                                                              mm                                                                              m",
-    "m                                                                              mm                                                                              m",
-    "m                                                                              mmaaaaaaaaaaaaaaaaaaaa                                                          m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

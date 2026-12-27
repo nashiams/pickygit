@@ -21,9 +21,9 @@
     "                                │     }                                        │",
     "                                │                                              │",
     "                                │     if err := printOptions(buf, cmd, name); e│",
-    "                                │ rr != nil {                                  │",
-    "                                │ @@ -87,7 +87,7 @@                            │",
-    "                                ╰──────────────────────────────────────────────╯"
+    "                                ╰──────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "                                mm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -47,8 +47,8 @@
     "                                m                                              m",
     "                                m                                              m",
     "                                m                                              m",
-    "                                m                                              m",
-    "                                m hhhhhhhhhhhhhhhhh                            m",
-    "                                mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "                                mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

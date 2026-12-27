@@ -33,9 +33,9 @@
     "                                                 │             link := cname + markdownExtension                           │",
     "                                                 │             link = strings.ReplaceAll(link, \" \", \"_\")                   │",
     "                                                 │-            buf.WriteString(fmt.Sprintf(\"* [%s](%s)\\t - %s\\n\", cname, li│",
-    "                                                 │ nkHandler(link), child.Short))                                          │",
-    "                                                 │+            fmt.Fprintf(buf, \"* [%s](%s)\\t - %s\\n\", cname, linkHandler(l│",
-    "                                                 ╰─────────────────────────────────────────────────────────────────────────╯"
+    "                                                 ╰─────────────────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "                                                 mm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -71,8 +71,8 @@
     "                                                 m                                                                         m",
     "                                                 m                                                                         m",
     "                                                 mrrrrrrrrrrrrrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRm",
-    "                                                 m RRRRRRRRRRRRRRRRRRRRRRRRRRRRRr                                          m",
-    "                                                 maaaaaaaaaaaaaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAm",
-    "                                                 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "                                                 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

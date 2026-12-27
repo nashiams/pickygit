@@ -21,9 +21,9 @@
     "│+x𛲟 <1BCA0> <1BCA3> 𛲤 y                                                       │",
     "│+x󟿿 <E0000> <E0FFF> 󡀀 y                                                       │",
     "│                                                                              │",
-    "│                                                                              │",
-    "│                                                                              │",
-    "╰──────────────────────────────────────────────────────────────────────────────╯"
+    "╰──────────────────────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "mm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -47,8 +47,8 @@
     "maaaaaaaaaaaaaaaaaaaaaaa                                                       m",
     "maaaaaaaaaaaaaaaaaaaaaaa                                                       m",
     "m                                                                              m",
-    "m                                                                              m",
-    "m                                                                              m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

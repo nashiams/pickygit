@@ -21,9 +21,9 @@
     "│+      },                                                                     │",
     "│+      body: null,                                                            │",
     "│+      isBase64Encoded: false,                                                │",
-    "│+      requestContext: {                                                      │",
-    "│+        elb: { targetGroupArn: 'arn:aws:elasticloadbalancing:...' },         │",
-    "╰──────────────────────────────────────────────────────────────────────────────╯"
+    "╰──────────────────────────────────────────────────────────────────────────────╯",
+    "",
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
   ],
   "looks": [
     "mm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -47,8 +47,8 @@
     "maaaaaaaaa                                                                     m",
     "maaaaaaaaaaaaaaaaaa                                                            m",
     "maaaaaaaaaaaaaaaaaaaaaaaaaaaaaa                                                m",
-    "maaaaaaaaaaaaaaaaaaaaaaaa                                                      m",
-    "maaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa         m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "",
+    "             hmmm                         hhhhhmmm         hmmm     h"
   ]
 }

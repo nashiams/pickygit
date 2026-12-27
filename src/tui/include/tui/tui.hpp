@@ -14,6 +14,7 @@ struct State {
   std::vector<FileDiff> files{};
   std::size_t open{};
   View view{};
+  std::string message{};
 };
 std::string render(const State& state, Size size);
 std::string looks(const State& state, Size size);
