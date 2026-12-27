@@ -90,9 +90,9 @@ TEST_CASE("git lfs files are binary assets that count their pointers' bytes") {
   write_file(repo.path() + "/out/notes.txt", "one\ntwo\nthree\n");
   write_file(repo.path() + "/in/data.json", pointer('4'));
   const Planned planned = planned_in(repo.path());
-  CHECK(
-      shown(planned.files, planned.plan) ==
-      Shown{".gitattributes icon.svg logo.png old.png out/notes.txt", "mechanical: in/data.json"});
+  CHECK(shown(planned.files, planned.plan) ==
+        Shown{"mechanical: .gitattributes icon.svg logo.png old.png", "mechanical: in/data.json",
+              "out/notes.txt"});
   const Counts counts = count(planned.files, planned.plan);
   CHECK(counts.binary_files == 4);
   CHECK(counts.binary_bytes == 275);

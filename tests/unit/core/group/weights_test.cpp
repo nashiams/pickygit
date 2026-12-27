@@ -59,6 +59,13 @@ TEST_CASE("idf is a 16.16 fixed-point log of documents over documents holding th
   }
 }
 
+TEST_CASE("a word two files share is one key") {
+  const Interned found =
+      interned(std::vector<Weights>{{{"alpha", 1}, {"beta", 2}}, {{"beta", 3}, {"gamma", 4}}});
+  CHECK(found.keys == 3);
+  CHECK(found.files == std::vector<Entries>{{{0, 1}, {1, 2}}, {{1, 3}, {2, 4}}});
+}
+
 TEST_CASE("isqrt is the floor of the square root for every 64-bit value") {
   CHECK(isqrt(0) == 0);
   CHECK(isqrt(1) == 1);

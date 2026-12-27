@@ -116,11 +116,11 @@ std::vector<std::uint32_t> merged(std::vector<Group>& groups, std::span<std::uin
   return left;
 }
 
-std::vector<std::string> changed_words(const FileDiff& diff) {
+std::vector<std::string> changed_words(const ChangedFile& file) {
   std::string text;
-  for (const Hunk& hunk : diff.hunks) {
+  for (const Hunk& hunk : file.diff.hunks) {
     for (const std::string& line : hunk.lines) {
-      if (line.starts_with('+') || line.starts_with('-')) {
+      if (line.starts_with('+') || (line.starts_with('-') && !file.whole)) {
         text += line;
       }
     }
@@ -142,6 +142,8 @@ Interned interned(std::span<const Weights> files) {
     }
   }
   std::ranges::sort(keys);
+  const auto repeated = std::ranges::unique(keys);
+  keys.erase(repeated.begin(), repeated.end());
   Interned found{.files = {}, .keys = keys.size()};
   for (const Weights& file : files) {
     Entries& entries = found.files.emplace_back();
@@ -200,7 +202,7 @@ std::vector<std::uint32_t> content_groups(std::span<const ChangedFile> files,
   });
   std::vector<std::vector<std::string>> words;
   for (const std::uint32_t at : changed) {
-    words.push_back(changed_words(files[at].diff));
+    words.push_back(changed_words(files[at]));
   }
   const Documents documents = documents_of(sample, words);
   for (std::vector<std::string>& list : words) {
