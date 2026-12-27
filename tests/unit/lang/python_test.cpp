@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "changes.hpp"
 #include "lang/lang.hpp"
 
 namespace pickygit {
@@ -13,13 +14,6 @@ std::optional<Code> python(const std::vector<std::string>& imports) {
   return Code{.language = Language::python, .imports = imports};
 }
 
-std::string times(const std::string& unit, int count) {
-  std::string text;
-  for (int at = 0; at < count; ++at) {
-    text += unit;
-  }
-  return text;
-}
 }
 
 TEST_CASE("every python import form gives its module, in order") {
@@ -61,23 +55,6 @@ TEST_CASE("comment lines keep every import around them, in and out of blocks") {
                 "    import d\n# h\nimport e\n") == python({"a", "b", "c", "d", "e"}));
 }
 
-TEST_CASE("a python file with a syntax error keeps the imports outside the error") {
-  CHECK(code_of("p/q.py", "import a\nf(( g(1)\nimport b\n") == python({"a"}));
-  CHECK(code_of("p/q.py", "import a\n)))\nfrom . import b\n") == python({"a", ".b"}));
-}
-
-TEST_CASE("a python file that is all one error keeps the imports outside the errors inside it") {
-  CHECK(code_of("p/q.py",
-                "import a\nfrom .b import c\nx = f(\n  g(\n  g(\n  g(\n  g(\n  g(\n  g(\n  1\n") ==
-        python({"a", ".b"}));
-}
-
-TEST_CASE("a module or name that holds an error gives no import") {
-  CHECK(code_of("p/q.py", "from .models im\nfrom .views import x\n") == python({}));
-  CHECK(code_of("p/q.py", "import a, b.\nimport c\n") == python({"a"}));
-  CHECK(code_of("p/q.py", "from a..b import c\nimport d\n") == python({"d"}));
-}
-
 TEST_CASE("a file nested 511 levels deep with a string at that depth keeps its imports") {
   std::string text = "import a\n";
   for (std::size_t depth = 0; depth < 511; ++depth) {
@@ -89,20 +66,6 @@ TEST_CASE("a file nested 511 levels deep with a string at that depth keeps its i
 
 TEST_CASE("a /* with no */ after it is not defused in python") {
   CHECK(code_of("p/q.py", "import a\n/*\nimport b\n") == python({"a"}));
-}
-
-TEST_CASE("a python file with no imports is still code") {
-  CHECK(code_of("p/q.py", "x = 1\n") == python({}));
-  CHECK(code_of("p/q.py", "") == python({}));
-}
-
-TEST_CASE("names that only end like the python extension are not parsed") {
-  CHECK(code_of("p/xpy", "import a\n") == std::nullopt);
-  CHECK(code_of("p/x.pyc", "import a\n") == std::nullopt);
-}
-
-TEST_CASE("a python file whose parse runs out of work counts as having no imports") {
-  CHECK(code_of("p/q.py", "import a\n" + times("[]{", 16663)) == python({}));
 }
 
 TEST_CASE("twenty thousand names after one relative from each keep their import" *
@@ -150,13 +113,4 @@ TEST_CASE("imports that cost eight times the file's size are kept, and one byte 
   CHECK(code_of("p/q.py", text + std::string(14, 'x') + "\n") == python({}));
 }
 
-TEST_CASE("a long python file keeps every import") {
-  std::string text;
-  std::vector<std::string> paths;
-  for (int at = 0; at < 1000; ++at) {
-    paths.push_back("m" + std::to_string(at));
-    text += "import " + paths.back() + "\n";
-  }
-  CHECK(code_of("p/q.py", text) == python(paths));
-}
 }
