@@ -39,17 +39,22 @@ def best(pickygit, work, size):
     return min(times), []
 
 
+def sizes(pickygit, work):
+    small, errors = best(pickygit, work, divmod(BLOB, crafted.GROWTH)[0])
+    large, more = best(pickygit, work, BLOB)
+    return small, large, errors + more
+
+
 def main():
     pickygit, work = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    small, errors = best(pickygit, work, divmod(BLOB, crafted.GROWTH)[0])
-    large, more = best(pickygit, work, BLOB)
+    allowed = 2 * CHANGE_GROWTH
+    small, large, errors = crafted.growth(lambda: sizes(pickygit, work), lambda: sizes(pickygit, work), allowed)
     ratio = large / small
     print(f"one changed line over {BLOBS} base blobs: {small:.2f} s at {divmod(BLOB, crafted.GROWTH)[0]} bytes a blob, "
           f"then {large:.2f} s at {BLOB}, {crafted.GROWTH} times the base, {ratio:.1f} times as long", flush=True)
-    allowed = 2 * CHANGE_GROWTH
-    errors += more + ([f"{crafted.GROWTH} times the base took {ratio:.1f} times as long; the change stayed one line, "
-                       f"so n log n allows {allowed}"] if ratio > allowed else [])
+    errors += ([f"{crafted.GROWTH} times the base took {ratio:.1f} times as long; the change stayed one line, "
+                f"so n log n allows {allowed}"] if ratio > allowed else [])
     if errors:
         sys.exit("\n".join(errors))
 

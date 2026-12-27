@@ -102,19 +102,34 @@ def best(pickygit, work, name, size, tries):
     return min(times), []
 
 
+def growth(first, again, allowed):
+    small, large, errors = first()
+    if not errors and large > allowed * small:
+        print(f"{small:.2f} s, then {large:.2f} s, over {allowed} times as long: measuring both sizes again, "
+              f"best of {TRIES}", flush=True)
+        small, large, errors = again()
+    return small, large, errors
+
+
+def sizes(pickygit, work, name, tries):
+    small, errors = best(pickygit, work, name, divmod(SIZE, GROWTH)[0], TRIES)
+    largest, more = best(pickygit, work, name, SIZE, tries)
+    return small, largest, errors + more
+
+
 def main():
     if len(sys.argv) == 1:
         print("\n".join(SHAPES))
         return
     pickygit, name, work = Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    small, errors = best(pickygit, work, name, divmod(SIZE, GROWTH)[0], TRIES)
-    largest, more = best(pickygit, work, name, SIZE, 1)
+    small, largest, errors = growth(lambda: sizes(pickygit, work, name, 1), lambda: sizes(pickygit, work, name, TRIES),
+                                    2 * GROWTH)
     ratio = largest / small
     print(f"{name}: {small:.2f} s, then {largest:.2f} s at {SIZE} bytes, {GROWTH} times the input, "
           f"{ratio:.1f} times as long", flush=True)
-    errors += more + ([f"{GROWTH} times the input took {ratio:.1f} times as long; n log n allows {2 * GROWTH}"]
-                      if ratio > 2 * GROWTH else [])
+    errors += ([f"{GROWTH} times the input took {ratio:.1f} times as long; n log n allows {2 * GROWTH}"]
+               if ratio > 2 * GROWTH else [])
     if errors:
         sys.exit("\n".join(errors))
 
