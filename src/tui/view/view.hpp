@@ -28,4 +28,5 @@ std::string header(const Hunk& hunk);
 void draw(Canvas& canvas, Pen& pen, const Item& shown);
 void unified(Canvas& canvas, const Area& area, const FileDiff& file);
 void side_by_side(Canvas& canvas, const Area& area, const FileDiff& file);
+bool mode_changed(const FileDiff& file);
 }

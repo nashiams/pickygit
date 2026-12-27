@@ -21,6 +21,12 @@ void side_by_side(Canvas& canvas, const Area& area, const FileDiff& file) {
   Pen new_pen{framed(canvas, {area.left + half, area.top, area.width - half, area.height}, "New")};
   both(canvas, old_pen, new_pen, {" ", Look::plain, {{file.old_path, Look::strong}}},
        {" ", Look::plain, {{file.new_path, Look::strong}}});
+  if (mode_changed(file)) {
+    const std::string old_mode = "mode " + file.old_mode;
+    const std::string new_mode = "mode " + file.new_mode;
+    both(canvas, old_pen, new_pen, {" ", Look::plain, {{old_mode, Look::muted}}},
+         {" ", Look::plain, {{new_mode, Look::muted}}});
+  }
   if (file.binary) {
     const Item binary{" ", Look::plain, {{"binary file", Look::muted}}};
     both(canvas, old_pen, new_pen, binary, binary);

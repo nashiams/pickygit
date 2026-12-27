@@ -100,6 +100,10 @@ Item item(const Hunk& hunk, std::size_t line, std::size_t other) {
           words(text.substr(1), std::string_view(hunk.lines[other]).substr(1), look, changed)};
 }
 
+bool mode_changed(const FileDiff& file) {
+  return !file.old_mode.empty() && !file.new_mode.empty() && file.old_mode != file.new_mode;
+}
+
 std::string header(const Hunk& hunk) {
   return std::format("@@ -{},{} +{},{} @@", hunk.old_start, hunk.old_count, hunk.new_start,
                      hunk.new_count);

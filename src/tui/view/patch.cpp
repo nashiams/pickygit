@@ -46,6 +46,10 @@ void unified(Canvas& canvas, const Area& area, const FileDiff& file) {
   const std::string path =
       file.old_path == file.new_path ? file.new_path : file.old_path + " → " + file.new_path;
   draw(canvas, pen, {" ", Look::plain, {{path, Look::strong}}});
+  if (mode_changed(file)) {
+    const std::string modes = "mode " + file.old_mode + " → " + file.new_mode;
+    draw(canvas, pen, {" ", Look::plain, {{modes, Look::muted}}});
+  }
   if (file.binary) {
     draw(canvas, pen, {" ", Look::plain, {{"binary file", Look::muted}}});
   }

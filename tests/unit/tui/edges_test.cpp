@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "screens.hpp"
@@ -126,6 +127,30 @@ TEST_CASE("a missing newline mark stays under its own line") {
   CHECK(fewer[4] == halves("-b", mark));
   CHECK(fewer[5] == halves(mark, ""));
   CHECK(fewer[6] == halves("", ""));
+}
+
+TEST_CASE("a mode change shows both modes, and only when both sides have one") {
+  FileDiff file = made_up("run.sh", {});
+  file.hunks.clear();
+  file.old_mode = "100644";
+  file.new_mode = "100755";
+  const std::vector<std::string> unified = rows_of(render({{file}, 0, View::full}, {60, 16}));
+  REQUIRE(unified.size() == 16);
+  CHECK(unified[2] == "│ mode 100644 → 100755" + std::string(37, ' ') + "│");
+  CHECK(rows_of(looks({{file}, 0, View::full}, {60, 16}))[2] ==
+        "m " + std::string(20, 'm') + std::string(37, ' ') + "m");
+  const std::vector<std::string> side = rows_of(render({{file}, 0, View::full}, {120, 16}));
+  REQUIRE(side.size() == 16);
+  CHECK(side[2] == halves(" mode 100644", " mode 100755"));
+  const std::string half = "m " + std::string(11, 'm') + std::string(46, ' ') + "m";
+  CHECK(rows_of(looks({{file}, 0, View::full}, {120, 16}))[2] == half + half);
+  const std::string empty = "│" + std::string(58, ' ') + "│";
+  for (const auto& [old_mode, new_mode] :
+       {std::pair{"", "100755"}, std::pair{"100644", ""}, std::pair{"100755", "100755"}}) {
+    file.old_mode = old_mode;
+    file.new_mode = new_mode;
+    CHECK(rows_of(render({{file}, 0, View::full}, {60, 16}))[2] == empty);
+  }
 }
 
 TEST_CASE("words changed next to a missing newline mark are marked in both views") {
