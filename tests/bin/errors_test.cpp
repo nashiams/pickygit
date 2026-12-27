@@ -19,7 +19,7 @@ Ran pickygit_in(const std::string& folder, const std::vector<std::string>& args 
 
 TEST_CASE("with no git on PATH, pickygit says so") {
   const Folder folder = temp_folder();
-  const PathVariable path(path_without_git());
+  const Variables path({{"PATH", joined(path_without_git())}});
   CHECK(pickygit_in(folder.path()) == Ran{2, "", "pickygit: git not found\n"});
 }
 
@@ -27,7 +27,8 @@ TEST_CASE("a git older than 2.36 first on PATH is refused, where a script can st
           doctest::skip(!posix())) {
   const Folder repo = fixture("states/old_git");
   const std::string program = git_in(repo.path()).program;
-  const PathVariable path({repo.path(), program.substr(0, program.find_last_of("/\\"))});
+  const Variables path(
+      {{"PATH", joined({repo.path(), program.substr(0, program.find_last_of("/\\"))})}});
   CHECK(pickygit_in(repo.path()) ==
         Ran{2, "", "pickygit: git 2.36 or newer is needed, found 2.35.9\n"});
 }

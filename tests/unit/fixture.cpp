@@ -7,6 +7,7 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <optional>
 #include <ostream>
 #include <random>
 #include <ranges>
@@ -36,17 +37,6 @@ std::filesystem::path native(const std::string& text) {
 
 char path_separator() { return std::filesystem::path::preferred_separator == '/' ? ':' : ';'; }
 
-std::string joined(const std::vector<std::string>& folders) {
-  std::string text{};
-  for (const std::string& folder : folders) {
-    text += folder + path_separator();
-  }
-  if (!text.empty()) {
-    text.pop_back();
-  }
-  return text;
-}
-
 std::string new_temp_folder() {
   const std::filesystem::path path = std::filesystem::temp_directory_path() /
                                      ("pickygit-" + std::to_string(std::random_device{}()));
@@ -70,6 +60,22 @@ void send(reproc::process& process, std::string_view input) {
   }
   CHECK(!process.close(reproc::stream::in));
 }
+
+void apply(const Setting& setting) {
+  CHECK((setting.second ? set_environment(setting.first, *setting.second)
+                        : remove_environment(setting.first)));
+}
+}
+
+std::string joined(const std::vector<std::string>& folders) {
+  std::string text{};
+  for (const std::string& folder : folders) {
+    text += folder + path_separator();
+  }
+  if (!text.empty()) {
+    text.pop_back();
+  }
+  return text;
 }
 
 bool posix() { return std::filesystem::path::preferred_separator == '/'; }
@@ -112,11 +118,19 @@ Folder::~Folder() {
 
 const std::string& Folder::path() const { return path_; }
 
-PathVariable::PathVariable(const std::vector<std::string>& folders) : old_(environment("PATH")) {
-  CHECK(set_environment("PATH", joined(folders)));
+Variables::Variables(const std::vector<Setting>& settings) {
+  for (const Setting& setting : settings) {
+    const std::string old = environment(setting.first);
+    old_.emplace_back(setting.first, old.empty() ? std::nullopt : std::optional(old));
+    apply(setting);
+  }
 }
 
-PathVariable::~PathVariable() { static_cast<void>(set_environment("PATH", old_)); }
+Variables::~Variables() {
+  for (const Setting& setting : old_) {
+    apply(setting);
+  }
+}
 
 Folder temp_folder() { return Folder(new_temp_folder()); }
 
@@ -198,14 +212,18 @@ Git git_in(const std::string& folder) {
 std::string fake_git(const std::string& folder, std::string_view stop) {
   const std::string path = folder + "/git";
   const std::string fatal = "fatal: the test stops " + std::string(stop);
-  write_file(path, "#!/bin/sh\ncase \" $* \" in *\" " + std::string(stop) + " \"*)\n  echo '" +
-                       fatal + "' >&2\n  exit 128 ;;\nesac\nexec '" + git_in(folder).program +
-                       "' \"$@\"\n");
+  make_script(path, "#!/bin/sh\ncase \" $* \" in *\" " + std::string(stop) + " \"*)\n  echo '" +
+                        fatal + "' >&2\n  exit 128 ;;\nesac\nexec '" + git_in(folder).program +
+                        "' \"$@\"\n");
+  return path;
+}
+
+void make_script(const std::string& path, std::string_view text) {
+  write_file(path, text);
   std::error_code error{};
   std::filesystem::permissions(native(path), std::filesystem::perms::owner_exec,
                                std::filesystem::perm_options::add, error);
   CHECK(!error);
-  return path;
 }
 
 void write_file(const std::string& path, std::string_view text) {

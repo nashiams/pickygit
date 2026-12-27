@@ -31,7 +31,7 @@ TEST_CASE("--version needs no repo and no git, and plans nothing in a repo") {
   const Folder outside = temp_folder();
   CHECK(run_program(call, outside.path()) == Ran{0, version, ""});
   {
-    const PathVariable path(path_without_git());
+    const Variables path({{"PATH", joined(path_without_git())}});
     CHECK(run_program(call, outside.path()) == Ran{0, version, ""});
   }
   const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");

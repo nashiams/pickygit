@@ -102,8 +102,8 @@ TEST_CASE("git is asked only for the sides that exist, and for a binary only its
   write_file(fake_git(fake.path(), "cat-file"),
              "#!/bin/sh\ncase \" $* \" in *\" cat-file \"*)\n  tee '" + asked + "' | '" + program +
                  "' \"$@\"\n  exit ;;\nesac\nexec '" + program + "' \"$@\"\n");
-  const PathVariable path(
-      {fake.path(), program.substr(0, program.find_last_of('/')), "/usr/bin", "/bin"});
+  const Variables path({{"PATH", joined({fake.path(), program.substr(0, program.find_last_of('/')),
+                                         "/usr/bin", "/bin"})}});
   const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
   const Uncommitted change = read_change(repo).value_or(Uncommitted{});
   const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});

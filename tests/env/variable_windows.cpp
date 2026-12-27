@@ -29,4 +29,8 @@ bool set_environment(const std::string& name, const std::string& value) {
       CP_UTF8, 0, value.data(), length, text.data(), static_cast<int>(text.size()))));
   return SetEnvironmentVariableW(std::wstring(name.begin(), name.end()).c_str(), text.c_str()) != 0;
 }
+
+bool remove_environment(const std::string& name) {
+  return SetEnvironmentVariableW(std::wstring(name.begin(), name.end()).c_str(), nullptr) != 0;
+}
 }

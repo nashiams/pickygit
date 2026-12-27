@@ -147,14 +147,14 @@ TEST_CASE("git is the first git in an absolute folder on PATH") {
   const std::string program = git_in(empty.path()).program;
   const std::string folder = program.substr(0, program.find_last_of("/\\"));
   {
-    const PathVariable path({empty.path(), folder});
+    const Variables path({{"PATH", joined({empty.path(), folder})}});
     CHECK(git_in(empty.path()).program == program);
   }
   for (const std::string& only : {empty.path(), relative_to_here(folder)}) {
-    const PathVariable path({only});
+    const Variables path({{"PATH", joined({only})}});
     CHECK(usage_error(find_git(empty.path())) == "git not found");
   }
-  const PathVariable path(std::vector<std::string>{});
+  const Variables path({{"PATH", joined(std::vector<std::string>{})}});
   CHECK(remove_variable("PATH"));
   CHECK(usage_error(find_git(empty.path())) == "git not found");
 }
@@ -163,14 +163,16 @@ TEST_CASE("a folder named git on PATH is passed over") {
   const Folder folder = temp_folder();
   const std::string program = git_in(folder.path()).program;
   write_file(folder.path() + (posix() ? "/git/x" : "/git.exe/x"), "");
-  const PathVariable path({folder.path(), program.substr(0, program.find_last_of("/\\"))});
+  const Variables path(
+      {{"PATH", joined({folder.path(), program.substr(0, program.find_last_of("/\\"))})}});
   CHECK(git_in(folder.path()).program == program);
 }
 
 TEST_CASE("the first git on PATH must be 2.36 or newer") {
   const Folder repo = fixture("states/old_git");
   const std::string program = git_in(repo.path()).program;
-  const PathVariable path({repo.path(), program.substr(0, program.find_last_of("/\\"))});
+  const Variables path(
+      {{"PATH", joined({repo.path(), program.substr(0, program.find_last_of("/\\"))})}});
   const Result<Git> found = find_git(repo.path());
   if (posix()) {
     CHECK(usage_error(found) == "git 2.36 or newer is needed, found 2.35.9");
@@ -183,7 +185,8 @@ TEST_CASE("a first git on PATH that cannot start ends the search") {
   const Folder folder = temp_folder();
   const std::string program = git_in(folder.path()).program;
   write_file(folder.path() + (posix() ? "/git" : "/git.exe"), "");
-  const PathVariable path({folder.path(), program.substr(0, program.find_last_of("/\\"))});
+  const Variables path(
+      {{"PATH", joined({folder.path(), program.substr(0, program.find_last_of("/\\"))})}});
   constexpr int bad_exe_format = 193;
   const std::error_code reason(
       posix() ? static_cast<int>(std::errc::permission_denied) : bad_exe_format,
@@ -310,7 +313,8 @@ TEST_CASE("a git that stops at any step of a plan fails it with that step's own 
     CAPTURE(stop);
     const Folder fake = temp_folder();
     const std::string script = fake_git(fake.path(), stop);
-    const PathVariable path({fake.path(), program.substr(0, program.find_last_of('/'))});
+    const Variables path(
+        {{"PATH", joined({fake.path(), program.substr(0, program.find_last_of('/'))})}});
     CHECK(find_git(folder.path()).value_or(Git{}).program == script);
     CHECK(usage_error(plan_uncommitted(folder.path())) ==
           "git " + command + " failed: fatal: the test stops " + stop);
@@ -323,7 +327,8 @@ TEST_CASE("a git that stops at rev-parse HEAD plans every file as new, as an unb
   const Folder fake = temp_folder();
   const std::string program = git_in(folder.path()).program;
   const std::string script = fake_git(fake.path(), "--verify HEAD");
-  const PathVariable path({fake.path(), program.substr(0, program.find_last_of('/'))});
+  const Variables path(
+      {{"PATH", joined({fake.path(), program.substr(0, program.find_last_of('/'))})}});
   CHECK(find_git(folder.path()).value_or(Git{}).program == script);
   const Planned planned = plan_uncommitted(folder.path()).value_or(Planned{});
   CHECK(planned.base == "4b825dc642cb6eb9a060e54bf8d69288fbee4904");

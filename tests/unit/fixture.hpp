@@ -1,8 +1,10 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/base.hpp"
@@ -22,15 +24,17 @@ class Folder {
   std::string path_{};
 };
 
-class PathVariable {
+using Setting = std::pair<std::string, std::optional<std::string>>;
+
+class Variables {
  public:
-  explicit PathVariable(const std::vector<std::string>& folders);
-  PathVariable(const PathVariable&) = delete;
-  PathVariable& operator=(const PathVariable&) = delete;
-  ~PathVariable();
+  explicit Variables(const std::vector<Setting>& settings);
+  Variables(const Variables&) = delete;
+  Variables& operator=(const Variables&) = delete;
+  ~Variables();
 
  private:
-  std::string old_{};
+  std::vector<Setting> old_{};
 };
 
 enum class Full { none, out, err };
@@ -43,6 +47,7 @@ struct Ran {
 };
 std::ostream& operator<<(std::ostream& stream, const Ran& ran);
 
+std::string joined(const std::vector<std::string>& folders);
 bool posix();
 void link_file(const std::string& target, const std::string& path);
 std::string stat_error(const std::string& path);
@@ -58,6 +63,7 @@ Ran run_git(const std::string& folder, const std::vector<std::string>& args,
 std::string relative_to_here(const std::string& folder);
 Git git_in(const std::string& folder);
 std::string fake_git(const std::string& folder, std::string_view stop);
+void make_script(const std::string& path, std::string_view text);
 void write_file(const std::string& path, std::string_view text);
 void remove_file(const std::string& path);
 void move_file(const std::string& from, const std::string& to);
@@ -67,6 +73,7 @@ bool holds_non_utf8_names();
 std::vector<std::string> path_without_git();
 std::string environment(const std::string& name);
 bool set_environment(const std::string& name, const std::string& value);
+bool remove_environment(const std::string& name);
 std::vector<std::string> names_in(const std::string& folder);
 std::int64_t file_time(const std::string& path);
 void set_file_time(const std::string& path, std::int64_t seconds);

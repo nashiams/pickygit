@@ -9,6 +9,12 @@
 
 #include "git/env.hpp"
 namespace pickygit {
+std::string variable(std::string_view name) {
+  const std::string key(name);
+  return std::getenv(key.c_str()) == nullptr ? std::string()
+                                             : std::string(std::getenv(key.c_str()));
+}
+
 bool set_variable(std::string_view name, const std::string& value) {
   return setenv(std::string(name).c_str(), value.c_str(), 1) == 0;
 }
