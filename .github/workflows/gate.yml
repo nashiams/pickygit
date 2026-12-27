@@ -44,8 +44,37 @@ jobs:
           echo "$mutants mutants in $count shards" >> "$GITHUB_STEP_SUMMARY"
           echo "count=$count" >> "$GITHUB_OUTPUT"
           echo "shards=$(jq -cn "[range(1; $count + 1)]")" >> "$GITHUB_OUTPUT"
-  scan:
+  deps:
+    name: deps (${{ matrix.name }})
     needs: plan
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows msvc
+            os: windows-2022
+            cc: cl
+            cxx: cl
+          - name: linux gcc 14
+            os: ubuntu-24.04
+            cc: gcc-14
+            cxx: g++-14
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+      - uses: ./.github/actions/toolchain
+        with:
+          deps: build
+  scan:
+    needs: [plan, deps]
     if: needs.plan.outputs.proofs == 'false'
     runs-on: ubuntu-24.04
     env:
@@ -59,14 +88,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/toolchain
       - run: python -m pip install actionlint-py==1.7.12.25
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ~/.cache/vcpkg/archives
-          key: vcpkg-linux-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}
-          restore-keys: vcpkg-linux-
       - run: python tools/gate/gate.py --only scan,bite
   mutants:
-    needs: plan
+    needs: [plan, deps]
     if: needs.plan.outputs.proofs == 'false'
     runs-on: ubuntu-24.04
     strategy:
@@ -87,9 +111,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ccache
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: |
-            ~/.cache/vcpkg/archives
-            ~/.cache/ccache
+          path: ~/.cache/ccache
           key: mutants-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}-${{ github.sha }}
           restore-keys: mutants-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}-
       - run: python tools/gate/gate.py --only mutants --mutants "$MODE" --shard "${{ matrix.shard }}/${{ needs.plan.outputs.count }}" --out "$RUNNER_TEMP/gate"
@@ -103,12 +125,10 @@ jobs:
       - if: ${{ !cancelled() && matrix.shard == 1 }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: |
-            ~/.cache/vcpkg/archives
-            ~/.cache/ccache
+          path: ~/.cache/ccache
           key: mutants-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}-${{ github.sha }}
   windows:
-    needs: plan
+    needs: [plan, deps]
     if: needs.plan.outputs.proofs == 'false'
     runs-on: windows-2022
     env:
@@ -122,10 +142,6 @@ jobs:
           persist-credentials: false
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
       - uses: ./.github/actions/toolchain
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ~/AppData/Local/vcpkg/archives
-          key: vcpkg-windows-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}
       - run: python tools/gate/gate.py --only mutants --windows --mutants "$MODE" --out "$RUNNER_TEMP/gate"
         shell: bash
       - if: ${{ !cancelled() }}
@@ -148,7 +164,7 @@ jobs:
           path: ${{ runner.temp }}/results
       - run: python3 tools/gate/gate.py --join "$RUNNER_TEMP/results"
   proofs:
-    needs: plan
+    needs: [plan, deps]
     if: needs.plan.outputs.proofs == 'true'
     runs-on: ubuntu-24.04
     env:
@@ -168,9 +184,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ccache
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: |
-            ~/.cache/vcpkg/archives
-            ~/.cache/ccache
+          path: ~/.cache/ccache
           key: mutants-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}-${{ github.sha }}
           restore-keys: mutants-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}-
       - run: python tools/gate/gate.py --proofs "$RUNNER_TEMP/proofs.txt"

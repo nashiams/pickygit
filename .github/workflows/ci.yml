@@ -7,8 +7,46 @@ on:
 permissions:
   contents: read
 jobs:
+  deps:
+    name: deps (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows msvc
+            os: windows-2022
+            cc: cl
+            cxx: cl
+          - name: linux gcc 14
+            os: ubuntu-24.04
+            cc: gcc-14
+            cxx: g++-14
+          - name: linux clang 21
+            os: ubuntu-24.04
+            cc: clang-21
+            cxx: clang++-21
+          - name: macos apple clang
+            os: macos-15
+            cc: clang
+            cxx: clang++
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+      - if: matrix.cc == 'clang-21'
+        run: curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
+      - uses: ./.github/actions/toolchain
+        with:
+          deps: build
   check:
     name: check (${{ matrix.name }})
+    needs: deps
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -52,6 +90,7 @@ jobs:
       - run: cmake --workflow --preset check
   heavy:
     name: heavy (${{ matrix.name }})
+    needs: deps
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -93,6 +132,7 @@ jobs:
           path: build/heavy/pickygit.exe
           if-no-files-found: error
   commits:
+    needs: deps
     runs-on: ubuntu-24.04
     env:
       CC: gcc-14
@@ -163,6 +203,7 @@ jobs:
             cmake --workflow --preset check || { echo "::error::$sha does not pass the check"; exit 1; }
           done
   fuzz:
+    needs: deps
     runs-on: ubuntu-24.04
     env:
       CC: clang-21
@@ -183,17 +224,23 @@ jobs:
             "$target" -max_total_time=60
           done
   lint-cmake-3-29:
+    needs: deps
     runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: ./.github/actions/toolchain
-      - run: python -m pip install cmake==3.29.6
       - run: cmake --preset check
+      - run: python -m pip install cmake==3.29.6
+      - run: cmake --preset check --fresh -DVCPKG_MANIFEST_INSTALL=OFF
       - run: ctest --preset check -R "^(lint|llvm)\\."
   pickygit-on-pickygit:
     if: github.event_name == 'pull_request'
+    needs: deps
     runs-on: ubuntu-24.04
     env:
       CC: gcc-14

@@ -1,14 +1,39 @@
 name: toolchain
-description: Install the pinned CMake, Ninja, clang-format and clang-tidy, vcpkg at the manifest's baseline, and the test corpus.
+description: Install the pinned CMake, Ninja, clang-format and clang-tidy, vcpkg at the manifest's baseline, the dependencies the deps job built for this compiler, and the test corpus.
+inputs:
+  deps:
+    description: restore restores the dependencies; build builds and saves them when no cache holds them yet, and skips the rest.
+    default: restore
 runs:
   using: composite
   steps:
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
       with:
         python-version: '3.12'
-    - shell: bash
+    - id: deps
+      shell: bash
+      env:
+        FILES: ${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**', 'triplets/**', '.github/actions/toolchain/action.yml') }}
+      run: |
+        compiler=$(python -c 'import hashlib, os, shutil; p = shutil.which(os.environ.get("CXX") or "c++"); print(hashlib.sha256(open(p, "rb").read()).hexdigest()[:16] if p else "none")' | tr -d '\r')
+        if [ "$RUNNER_OS" = Windows ]; then
+          compiler="$compiler-pwsh$(pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' | tr -d '\r')"
+        fi
+        archives="${RUNNER_TEMP//\\//}/vcpkg-archives"
+        mkdir -p "$archives"
+        echo "VCPKG_DEFAULT_BINARY_CACHE=$archives" >> "$GITHUB_ENV"
+        echo "key=deps-$RUNNER_OS-${CXX:-c++}-$FILES-$compiler" >> "$GITHUB_OUTPUT"
+    - id: found
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/vcpkg-archives
+        key: ${{ steps.deps.outputs.key }}
+        lookup-only: ${{ inputs.deps == 'build' }}
+    - if: inputs.deps != 'build' || steps.found.outputs.cache-hit != 'true'
+      shell: bash
       run: python -m pip install cmake==4.5.1 ninja==1.13.2 clang-format==21.1.8 clang-tidy==21.1.6
-    - shell: bash
+    - if: inputs.deps != 'build' || steps.found.outputs.cache-hit != 'true'
+      shell: bash
       run: |
         root="${RUNNER_TEMP//\\//}/vcpkg"
         baseline=$(python -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
@@ -19,9 +44,22 @@ runs:
     - if: runner.os == 'macOS'
       shell: bash
       run: echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+    - if: inputs.deps == 'build' && steps.found.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        for preset in check release; do
+          cmake --preset "$preset" || cmake --preset "$preset"
+        done
+    - if: inputs.deps == 'build' && steps.found.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/vcpkg-archives
+        key: ${{ steps.deps.outputs.key }}
+    - if: inputs.deps != 'build'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: ~/.cache/pickygit-corpus
         key: corpus-${{ hashFiles('tests/corpus/repos.tsv') }}
-    - shell: bash
+    - if: inputs.deps != 'build'
+      shell: bash
       run: python tools/corpus.py fetch ~/.cache/pickygit-corpus
