@@ -43,6 +43,14 @@ std::optional<Code> code_with(std::string_view query) {
                                         .query = query}});
   return table.code_of("a.c", "int x = f(a);\n");
 }
+
+std::string includes(std::size_t count) {
+  std::string text;
+  for (std::size_t at = 0; at < count; ++at) {
+    text += "#include \"a" + std::to_string(at) + "\"\n";
+  }
+  return text + "/* " + std::string(4096, 'x') + " */\n";
+}
 }
 
 TEST_CASE("a new language is one row: its files are read and its tests join the code they import") {
@@ -85,6 +93,21 @@ TEST_CASE("a pattern can set its prefix before it tests a capture") {
                     (#set! prefix "p:") (#not-eq? @_c "skip.h")))q"}});
   CHECK(table.code_of("a.c", "#include \"a.h\"\n#include \"skip.h\"\n") ==
         Code{.modules = Modules::include, .imports = {"p:\"a.h\""}});
+}
+
+TEST_CASE("a query with more matches than nodes times patterns gives no imports, fewer keeps all") {
+  const std::string pairs = "(translation_unit (_) @_a (preproc_include path: (_) @text))";
+  const std::string query = pairs + pairs;
+  const Languages twice(std::vector{Row{.modules = Modules::include,
+                                        .extensions = {".c"},
+                                        .grammar = cpp_row().grammar,
+                                        .query = query}});
+  std::vector<std::string> kept;
+  for (std::size_t at = 1; at < 13; ++at) {
+    kept.insert(kept.end(), 2 * at, "\"a" + std::to_string(at) + "\"");
+  }
+  CHECK(twice.code_of("a.c", includes(13)) == Code{.modules = Modules::include, .imports = kept});
+  CHECK(twice.code_of("a.c", includes(14)) == Code{.modules = Modules::include, .imports = {}});
 }
 
 TEST_CASE("a row whose query tree-sitter refuses is a bug" * doctest::skip()) {
