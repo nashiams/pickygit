@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
@@ -37,8 +38,8 @@ bool upper(char letter) { return letter >= 'A' && letter <= 'Z'; }
 std::string_view without_number(std::string_view subject) {
   const std::size_t open = std::min(subject.rfind(" (#"), subject.size());
   const std::string_view digits = subject.substr(std::min(open + 3, subject.size()));
-  const bool number = digits.ends_with(')') &&
-                      diff_detail::to_number(digits.substr(0, digits.size() - 1)).has_value();
+  const bool number =
+      digits.ends_with(')') && to_number(digits.substr(0, digits.size() - 1)).has_value();
   return subject.substr(0, number ? open : subject.size());
 }
 
