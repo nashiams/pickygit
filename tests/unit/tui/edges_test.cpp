@@ -109,7 +109,7 @@ TEST_CASE("removed lines at the start of a hunk pair with the added lines after 
   CHECK(rows[4] == halves("-two", ""));
 }
 
-TEST_CASE("a missing newline mark stays under its own line and takes no partner") {
+TEST_CASE("a missing newline mark stays under its own line") {
   const std::string mark = "\\ No newline at end of file";
   const std::vector<std::string> both = side_rows({"-x = 1", mark, "+x = 2", mark});
   CHECK(both[3] == halves("-x = 1", "+x = 2"));
@@ -123,9 +123,9 @@ TEST_CASE("a missing newline mark stays under its own line and takes no partner"
   CHECK(more[5] == halves("", "+more"));
   const std::vector<std::string> fewer = side_rows({"-a", "-b", mark, "+c", mark});
   CHECK(fewer[3] == halves("-a", "+c"));
-  CHECK(fewer[4] == halves("-b", ""));
+  CHECK(fewer[4] == halves("-b", mark));
   CHECK(fewer[5] == halves(mark, ""));
-  CHECK(fewer[6] == halves("", mark));
+  CHECK(fewer[6] == halves("", ""));
 }
 
 TEST_CASE("words changed next to a missing newline mark are marked in both views") {

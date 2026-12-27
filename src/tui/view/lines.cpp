@@ -69,8 +69,10 @@ std::vector<Pair> pairs(const Hunk& hunk) {
     const char sign = line.front();
     const char side = sign == '\\' ? previous : sign;
     previous = side;
-    const char partner = sign == '+' ? '-' : '\\';
-    if (open < out.size() && hunk.lines[out[open].old_line].front() == partner) {
+    const bool joins =
+        open < out.size() &&
+        (sign == '\\' ? side == '+' : sign == '+' && hunk.lines[out[open].old_line].front() == '-');
+    if (joins) {
       out[open].new_line = at;
       ++open;
     } else {
