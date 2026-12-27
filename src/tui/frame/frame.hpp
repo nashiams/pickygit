@@ -6,7 +6,20 @@
 
 #include "tui/tui.hpp"
 namespace pickygit::tui_detail {
-enum class Look { plain, muted, strong, hunk, added, removed, old_word, new_word };
+enum class Look {
+  plain,
+  muted,
+  strong,
+  hunk,
+  added,
+  removed,
+  old_word,
+  new_word,
+  good,
+  warn,
+  bad,
+  chosen
+};
 struct Span {
   std::string_view text{};
   Look look{};
@@ -29,7 +42,9 @@ struct Canvas {
 std::vector<Line> wrapped(const std::vector<Span>& spans, std::size_t width, std::size_t rows);
 Canvas blank(Size size);
 void put(Canvas& canvas, std::size_t left, std::size_t top, const Line& line);
-Area framed(Canvas& canvas, const Area& area, std::string_view title);
+Area framed(Canvas& canvas, const Area& area, std::string_view title, std::string_view footer = {},
+            bool focused = false);
+Line clipped(const std::vector<Span>& spans, std::size_t width);
 std::string text_of(const Canvas& canvas);
 std::string looks_of(const Canvas& canvas);
 }

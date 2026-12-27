@@ -8,10 +8,10 @@
 #include "frame/frame.hpp"
 namespace pickygit::tui_detail {
 namespace {
-constexpr std::string_view letters = " msharRA";
+constexpr std::string_view letters = " msharRAgwbc";
 
-Line border(std::string_view left, std::string_view right, std::size_t inside) {
-  Line line(inside + 2, Cell{"─", Look::muted});
+Line border(std::string_view left, std::string_view right, std::size_t inside, Look look) {
+  Line line(inside + 2, Cell{"─", look});
   line.front().text = left;
   line.back().text = right;
   return line;
@@ -35,20 +35,41 @@ Canvas blank(Size size) { return {size, std::vector<Cell>(size.width * size.heig
 
 void put(Canvas& canvas, std::size_t left, std::size_t top, const Line& line) {
   const std::size_t start = top * canvas.size.width + left;
+  for (const std::size_t edge : {start, start + line.size()}) {
+    if (edge < canvas.cells.size() && canvas.cells[edge].text.empty()) {
+      canvas.cells[edge - 1].text = " ";
+      canvas.cells[edge].text = " ";
+    }
+  }
   std::ranges::copy(line, canvas.cells.begin() + static_cast<std::ptrdiff_t>(start));
 }
 
-Area framed(Canvas& canvas, const Area& area, std::string_view title) {
+Area framed(Canvas& canvas, const Area& area, std::string_view title, std::string_view footer,
+            bool focused) {
+  const Look look = focused ? Look::good : Look::muted;
   const Area inner{area.left + 1, area.top + 1, area.width - 2, area.height - 2};
-  put(canvas, area.left, area.top, border("╭", "╮", inner.width));
-  put(canvas, area.left, inner.top + inner.height, border("╰", "╯", inner.width));
-  for (std::size_t top = inner.top; top < inner.top + inner.height; ++top) {
-    put(canvas, area.left, top, {{"│", Look::muted}});
-    put(canvas, inner.left + inner.width, top, {{"│", Look::muted}});
+  const std::size_t bottom = inner.top + inner.height;
+  put(canvas, area.left, area.top, border("╭", "╮", inner.width, look));
+  put(canvas, area.left, bottom, border("╰", "╯", inner.width, look));
+  for (std::size_t top = inner.top; top < bottom; ++top) {
+    put(canvas, area.left, top, {{"│", look}});
+    put(canvas, inner.left + inner.width, top, {{"│", look}});
   }
-  put(canvas, area.left + 2, area.top,
-      wrapped({{title, Look::plain}}, inner.width, area.height)[0]);
+  put(canvas, area.left + 2, area.top, clipped({{title, Look::plain}}, inner.width - 1));
+  const Line end = clipped({{footer, look}}, inner.width);
+  put(canvas, inner.left + inner.width - 1 - end.size(), bottom, end);
   return inner;
+}
+
+Line clipped(const std::vector<Span>& spans, std::size_t width) {
+  const auto rows_in = [&spans](std::size_t cells) { return wrapped(spans, cells, 2); };
+  const std::vector<Line> whole = rows_in(width);
+  if (whole.size() != 2) {
+    return whole[0];
+  }
+  Line cut = rows_in(width - 1)[0];
+  cut.push_back({"…", cut.back().look});
+  return cut;
 }
 
 std::string text_of(const Canvas& canvas) {
