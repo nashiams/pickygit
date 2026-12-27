@@ -27,7 +27,7 @@ TEST_CASE("wide characters and long lines") {
 TEST_CASE("a deleted file with CRLF lines and a byte order mark") {
   CHECK(approved("crlf",
                  {real_diff("ripgrep", "6799dcfc0e..7eaaa04c69", {"grep/src/data/sherlock.txt"}), 0,
-                  View::normal}));
+                  View::full}));
 }
 
 TEST_CASE("a renamed file") {

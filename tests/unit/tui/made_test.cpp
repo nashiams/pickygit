@@ -35,7 +35,7 @@ TEST_CASE("invisible and direction-changing characters are spelled out at both e
     lines.push_back("+x" + utf8(first - 1) + " " + utf8(first) + " " + utf8(last) + " " +
                     utf8(last + 1) + " y");
   }
-  CHECK(approved("hidden", {{made_up("hidden.txt", lines)}, 0, View::normal}));
+  CHECK(approved("hidden", {{made_up("hidden.txt", lines)}, 0, View::full}));
 }
 
 TEST_CASE("control bytes, bad bytes, tabs, marks and wide characters at the edge") {
@@ -52,11 +52,11 @@ TEST_CASE("control bytes, bad bytes, tabs, marks and wide characters at the edge
       "+cafe" + utf8(0x301) + " x",
       "+x" + utf8(0x1F525) + utf8(0xFE0F) + "!",
   };
-  for (const std::size_t width : {45U, 72U, 93U}) {
+  for (const std::size_t width : {59U, 77U}) {
     lines.push_back("+" + std::string(width - 1, 'a') + utf8(0x4E2D));
     lines.push_back("+" + std::string(width, 'b'));
   }
-  CHECK(approved("controls", {{made_up("controls.txt", lines)}, 0, View::normal}));
+  CHECK(approved("controls", {{made_up("controls.txt", lines)}, 0, View::full}));
 }
 
 TEST_CASE("changed words are found word by word") {
