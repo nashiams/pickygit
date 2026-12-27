@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "core/imports/imports.hpp"
+#include "lang/lang.hpp"
 
 namespace pickygit::lang_detail {
 struct QueryFree {
@@ -28,18 +28,12 @@ struct Pattern {
 };
 
 struct Reader {
-  Language language{};
-  std::vector<std::string_view> extensions{};
-  const TSLanguage& grammar;
-  bool defused{};
-  std::string_view raw{};
+  Row row;
   std::unique_ptr<TSQuery, QueryFree> query;
   std::vector<Role> roles{};
   std::vector<Pattern> patterns{};
 };
 
-Reader compiled(Language language, std::vector<std::string_view> extensions,
-                const TSLanguage& grammar, std::string_view source, bool defused,
-                std::string_view raw = {});
+Reader compiled(const Row& row);
 std::vector<std::string> imports_of(const Reader& reader, std::string_view text);
 }

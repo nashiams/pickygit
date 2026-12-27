@@ -12,7 +12,7 @@
 namespace pickygit {
 namespace {
 std::vector<std::uint32_t> matches(const std::vector<std::string>& paths, const Import& import) {
-  const PathIndex index = index_paths(paths);
+  const PathIndex index = index_paths(paths, std::vector<bool>(paths.size()));
   std::set<std::uint32_t> found;
   for (const std::span<const PathKey> range : ranges_of(index, import)) {
     for (const PathKey& key : range) {

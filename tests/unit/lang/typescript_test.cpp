@@ -10,7 +10,7 @@
 namespace pickygit {
 namespace {
 std::optional<Code> typescript(const std::vector<std::string>& imports) {
-  return Code{.language = Language::typescript, .imports = imports};
+  return Code{.modules = Modules::script, .imports = imports};
 }
 
 const std::string forms = R"ts(import a from "./a";
@@ -106,8 +106,11 @@ TEST_CASE("an import after an unclosed /* is found") {
         typescript({"./c"}));
 }
 
-TEST_CASE("an import after an unclosed /* is found in javascript too") {
-  CHECK(code_of("a/m.js", "class A { /*\nimport a from \"./a\";\n") == typescript({"./a"}));
+TEST_CASE("an import after an unclosed /* is found in javascript and tsx too") {
+  for (const std::string path : {"a/m.js", "a/m.tsx", "a/m.mts"}) {
+    CAPTURE(path);
+    CHECK(code_of(path, "class A { /*\nimport a from \"./a\";\n") == typescript({"./a"}));
+  }
 }
 
 TEST_CASE("a * right after the last */ is code, not the start of a comment") {

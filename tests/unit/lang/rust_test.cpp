@@ -10,7 +10,7 @@
 namespace pickygit {
 namespace {
 std::optional<Code> rust(const std::vector<std::string>& imports) {
-  return Code{.language = Language::rust, .imports = imports};
+  return Code{.modules = Modules::crate, .imports = imports};
 }
 
 }

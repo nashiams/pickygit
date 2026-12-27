@@ -163,14 +163,20 @@ using Sets = std::map<std::vector<std::uint32_t>, std::uint32_t>;
 
 struct Side {
   std::vector<std::string> paths{};
+  std::vector<bool> in_packages{};
   std::vector<std::span<const Import>> imports{};
 };
+
+bool packaged(const std::optional<Language>& language) {
+  return language.transform([](const Language& known) { return known.modules; }) == Modules::folder;
+}
 
 Side side_of(std::span<const ChangedFile> files, bool old) {
   Side side;
   for (const ChangedFile& file : files) {
     const bool gone = old ? plan_detail::added(file.diff) : plan_detail::deleted(file.diff);
     side.paths.push_back(gone ? std::string{} : old ? file.diff.old_path : file.diff.new_path);
+    side.in_packages.push_back(packaged(old ? file.old_language : file.language));
     side.imports.emplace_back(old ? file.old_imports : file.imports);
   }
   return side;
@@ -193,7 +199,7 @@ std::uint32_t set_node(std::vector<std::uint32_t> members, Sets& sets, Graph& ne
 }
 
 Graph resolved(const Side& side, Sets& sets, Graph& next) {
-  const PathIndex index = index_paths(side.paths);
+  const PathIndex index = index_paths(side.paths, side.in_packages);
   std::map<Span, std::uint32_t> spans;
   Graph uses(side.paths.size());
   for (const std::uint32_t at : indexes(side.paths.size())) {

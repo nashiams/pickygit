@@ -15,6 +15,11 @@ const std::string usage = "usage: pickygit [--version]\n";
 const std::string version = "pickygit 0.1.0\n";
 const std::string cannot_write = "pickygit: cannot write to stdout\n";
 const std::string assert_expr = "args.size() < 2 || std::string_view(\"\\\"\\\\\").empty()";
+
+struct Bug {
+  std::string test_case;
+  std::string file;
+};
 }
 
 TEST_CASE("--version prints the version and nothing else") {
@@ -77,17 +82,27 @@ TEST_CASE("a failed assert prints one json line and exits 4") {
         Ran{4, "kept\n", line});
 }
 
-TEST_CASE("an empty argument to git is a bug line from src/git/git.cpp") {
-  const Ran ran = cut_file(run_program({programs().unit, "--no-intro", "--no-skip",
-                                        "--test-case=an empty argument to git is a bug"}),
-                           "src/git/git.cpp");
-  const nlohmann::ordered_json line = nlohmann::ordered_json::parse(ran.err, nullptr, false);
-  REQUIRE(line.is_object());
-  const std::string expr = line.value("expr", std::string{});
-  const int at = line.value("line", 0);
-  CHECK(!expr.empty());
-  CHECK(at > 0);
-  CHECK(ran == Ran{4, "", bug_line(expr, "src/git/git.cpp", at)});
+TEST_CASE("a unit case that breaks an assert is a bug line from the assert's file") {
+  const auto bugs =
+      std::to_array<Bug>({{"an empty argument to git is a bug", "src/git/git.cpp"},
+                          {"a row whose query tree-sitter refuses is a bug", "src/lang/query.cpp"},
+                          {"a row whose query captures a name the reader does not know is a bug",
+                           "src/lang/query.cpp"},
+                          {"a row whose query uses a predicate the reader does not know is a bug",
+                           "src/lang/query.cpp"}});
+  for (const Bug& bug : bugs) {
+    CAPTURE(bug.test_case);
+    const Ran ran = cut_file(
+        run_program({programs().unit, "--no-intro", "--no-skip", "--test-case=" + bug.test_case}),
+        bug.file);
+    const nlohmann::ordered_json line = nlohmann::ordered_json::parse(ran.err, nullptr, false);
+    REQUIRE(line.is_object());
+    const std::string expr = line.value("expr", std::string{});
+    const int at = line.value("line", 0);
+    CHECK(!expr.empty());
+    CHECK(at > 0);
+    CHECK(ran == Ran{4, "", bug_line(expr, bug.file, at)});
+  }
 }
 
 TEST_CASE("a bug line escapes the bytes of its text that are not utf-8") {

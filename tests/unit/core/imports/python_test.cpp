@@ -10,18 +10,18 @@ namespace pickygit {
 namespace {
 using Paths = std::vector<std::string>;
 
+const Language dotted{.modules = Modules::dotted};
+
 Paths found(const Paths& changed, const std::string& importer, const std::string& module) {
-  return matched(Language::python, changed, importer, module);
+  return matched(changed, importer, module);
 }
 
 using Imports = std::vector<Import>;
 }
 
 TEST_CASE("a dotted name gives a/b.py then a/b/__init__.py") {
-  CHECK(candidates(Language::python, "p/q.py", "a.b") ==
-        Imports{{tail("a/b.py"), tail("a/b/__init__.py")}});
-  CHECK(candidates(Language::python, "p/q.py", "a") ==
-        Imports{{tail("a.py"), tail("a/__init__.py")}});
+  CHECK(candidates(dotted, "p/q.py", "a.b") == Imports{{tail("a/b.py"), tail("a/b/__init__.py")}});
+  CHECK(candidates(dotted, "p/q.py", "a") == Imports{{tail("a.py"), tail("a/__init__.py")}});
 }
 
 TEST_CASE("leading dots climb from the importer's folder into full paths") {
@@ -41,10 +41,8 @@ TEST_CASE("leading dots climb from the importer's folder into full paths") {
 }
 
 TEST_CASE("each module gives its own candidates") {
-  CHECK(candidates(Language::python, "p/q.py", "a.b") ==
-        Imports{{tail("a/b.py"), tail("a/b/__init__.py")}});
-  CHECK(candidates(Language::python, "p/q.py", "c") ==
-        Imports{{tail("c.py"), tail("c/__init__.py")}});
+  CHECK(candidates(dotted, "p/q.py", "a.b") == Imports{{tail("a/b.py"), tail("a/b/__init__.py")}});
+  CHECK(candidates(dotted, "p/q.py", "c") == Imports{{tail("c.py"), tail("c/__init__.py")}});
 }
 
 TEST_CASE("a relative module climbs once and finds its name") {
@@ -60,9 +58,9 @@ TEST_CASE("a relative module climbs once and finds its name") {
 }
 
 TEST_CASE("climbing above the repo root gives no candidates") {
-  CHECK(candidates(Language::python, "p/r/q.py", "....x").empty());
-  CHECK(candidates(Language::python, "q.py", "..x").empty());
-  CHECK(candidates(Language::python, "q.py", "..y").empty());
+  CHECK(candidates(dotted, "p/r/q.py", "....x").empty());
+  CHECK(candidates(dotted, "q.py", "..x").empty());
+  CHECK(candidates(dotted, "q.py", "..y").empty());
 }
 
 TEST_CASE("import a.b finds src/a/b.py, and else src/a/b/__init__.py") {

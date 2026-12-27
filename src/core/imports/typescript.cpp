@@ -10,9 +10,6 @@
 
 namespace pickygit::imports_detail {
 namespace {
-constexpr auto extensions =
-    std::to_array<std::string_view>({".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"});
-
 struct Swap {
   std::string_view javascript;
   std::string_view typescript;
@@ -29,7 +26,8 @@ struct Alternative {
   std::string tail{};
 };
 
-std::vector<Alternative> alternatives(std::string_view path, bool relative) {
+std::vector<Alternative> alternatives(std::string_view path, bool relative,
+                                      std::span<const std::string_view> extensions) {
   std::vector<Alternative> found{{.keep = path.size()}};
   for (const Swap& swap : swaps) {
     if (path.ends_with(swap.javascript)) {
@@ -48,30 +46,19 @@ std::vector<Alternative> alternatives(std::string_view path, bool relative) {
 }
 }
 
-void script_matches(Keys paths, std::string_view path, Matched& matched) {
-  for (const Alternative& alternative : alternatives(path, true)) {
-    const std::span<const PathKey> file =
-        whole(narrowed(narrowed(paths, path.substr(0, alternative.keep)), alternative.tail));
-    if (!file.empty()) {
-      matched.take(file);
-      return;
-    }
-  }
-}
-
-std::vector<Import> typescript_candidates(std::string_view importer, std::string_view specifier) {
+std::vector<Import> typescript_candidates(std::string_view importer, std::string_view specifier,
+                                          std::span<const std::string_view> extensions) {
   const bool relative = specifier == "." || specifier == ".." || specifier.starts_with("./") ||
                         specifier.starts_with("../");
-  if (relative) {
-    const std::optional<std::string> path = resolve(importer, specifier);
-    return path ? std::vector<Import>{{Candidate{.match = Match::script, .text = *path}}}
-                : std::vector<Import>{};
+  const std::optional<std::string> path =
+      relative ? resolve(importer, specifier) : std::string(specifier);
+  if (!path) {
+    return {};
   }
   Import found;
-  for (const Alternative& alternative : alternatives(specifier, false)) {
-    found.push_back(Candidate{
-        .match = Match::suffix,
-        .text = std::string(specifier.substr(0, alternative.keep)).append(alternative.tail)});
+  for (const Alternative& alternative : alternatives(*path, relative, extensions)) {
+    found.push_back(Candidate{.match = relative ? Match::path : Match::suffix,
+                              .text = path->substr(0, alternative.keep).append(alternative.tail)});
   }
   return {found};
 }

@@ -42,9 +42,6 @@ void match(const PathIndex& index, const Candidate& candidate, imports_detail::M
     case Match::module:
       imports_detail::module_matches(suffixes, candidate.text, matched);
       break;
-    case Match::script:
-      imports_detail::script_matches(paths, candidate.text, matched);
-      break;
     case Match::relative:
       imports_detail::relative_matches(paths, candidate.text, matched);
       break;
@@ -85,7 +82,7 @@ void imports_detail::Matched::take(std::span<const PathKey> keys) {
   }
 }
 
-PathIndex index_paths(std::span<const std::string> paths) {
+PathIndex index_paths(std::span<const std::string> paths, const std::vector<bool>& packaged) {
   PathIndex index{.names = {paths.begin(), paths.end()}};
   std::uint32_t at = 0;
   for (const std::string& path : paths) {
@@ -96,7 +93,7 @@ PathIndex index_paths(std::span<const std::string> paths) {
       index.tails.push_back(
           PathKey{.path = at, .from = path.size() - tail.size(), .size = tail.size()});
     }
-    if (path.ends_with(".go") && path.contains('/')) {
+    if (packaged[at] && path.contains('/')) {
       index.folders.push_back(PathKey{.path = at, .from = 0, .size = path.rfind('/') + 1});
     }
     ++at;
@@ -119,23 +116,23 @@ std::vector<std::span<const PathKey>> ranges_of(const PathIndex& index, const Im
   return {};
 }
 
-std::vector<Import> candidates(Language language, std::string_view importer,
+std::vector<Import> candidates(const Language& language, std::string_view importer,
                                std::string_view text) {
   std::vector<Import> found;
-  switch (language) {
-    case Language::typescript:
-      found = imports_detail::typescript_candidates(importer, text);
+  switch (language.modules) {
+    case Modules::script:
+      found = imports_detail::typescript_candidates(importer, text, language.extensions);
       break;
-    case Language::cpp:
+    case Modules::include:
       found = imports_detail::cpp_candidates(importer, text);
       break;
-    case Language::rust:
+    case Modules::crate:
       found = imports_detail::rust_candidates(importer, text);
       break;
-    case Language::python:
+    case Modules::dotted:
       found = imports_detail::python_candidates(importer, text);
       break;
-    case Language::go:
+    case Modules::folder:
       found = imports_detail::go_candidates(text);
       break;
   }

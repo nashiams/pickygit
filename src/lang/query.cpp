@@ -10,11 +10,10 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "core/base.hpp"
-#include "core/imports/imports.hpp"
+#include "lang/lang.hpp"
 #include "syntax.hpp"
 
 namespace pickygit::lang_detail {
@@ -95,21 +94,15 @@ Pattern pattern_of(const TSQuery& query, std::uint32_t index) {
 }
 }
 
-Reader compiled(Language language, std::vector<std::string_view> extensions,
-                const TSLanguage& grammar, std::string_view source, bool defused,
-                std::string_view raw) {
+Reader compiled(const Row& row) {
   std::uint32_t offset{};
   TSQueryError error{};
-  Reader reader{
-      .language = language,
-      .extensions = std::move(extensions),
-      .grammar = grammar,
-      .defused = defused,
-      .raw = raw,
-      .query = std::unique_ptr<TSQuery, QueryFree>(ts_query_new(
-          &grammar, source.data(), static_cast<std::uint32_t>(source.size()), &offset, &error)),
-      .roles = {},
-      .patterns = {}};
+  Reader reader{.row = row,
+                .query = std::unique_ptr<TSQuery, QueryFree>(
+                    ts_query_new(&row.grammar, row.query.data(),
+                                 static_cast<std::uint32_t>(row.query.size()), &offset, &error)),
+                .roles = {},
+                .patterns = {}};
   PICKYGIT_ASSERT(reader.query);
   for (const std::uint32_t id :
        std::views::iota(std::uint32_t{}, ts_query_capture_count(reader.query.get()))) {

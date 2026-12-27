@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 namespace pickygit {
-enum class Match { path, suffix, module, script, relative, package };
+enum class Match { path, suffix, module, relative, package };
 struct Candidate {
   Match match{};
   std::string text{};
@@ -27,10 +27,20 @@ struct PathIndex {
   std::vector<PathKey> tails{};
   std::vector<PathKey> folders{};
 };
-PathIndex index_paths(std::span<const std::string> paths);
+enum class Modules { script, include, crate, dotted, folder };
+struct TestName {
+  std::string_view prefix{};
+  std::string_view suffix{};
+};
+struct Language {
+  Modules modules{};
+  std::vector<std::string_view> extensions{};
+  std::vector<TestName> tests{};
+};
+PathIndex index_paths(std::span<const std::string> paths, const std::vector<bool>& packaged);
 std::vector<std::span<const PathKey>> ranges_of(const PathIndex& index, const Import& import);
-enum class Language { typescript, cpp, rust, python, go };
-std::vector<Import> candidates(Language language, std::string_view importer, std::string_view text);
+std::vector<Import> candidates(const Language& language, std::string_view importer,
+                               std::string_view text);
 namespace imports_detail {
 struct Keys {
   std::span<const std::string> names{};
@@ -45,10 +55,10 @@ struct Matched {
 Keys narrowed(Keys within, std::string_view piece);
 std::span<const PathKey> whole(Keys within);
 void module_matches(Keys tails, std::string_view tree, Matched& matched);
-void script_matches(Keys paths, std::string_view path, Matched& matched);
 void relative_matches(Keys paths, std::string_view text, Matched& matched);
 std::optional<std::string> resolve(std::string_view importer, std::string_view relative);
-std::vector<Import> typescript_candidates(std::string_view importer, std::string_view specifier);
+std::vector<Import> typescript_candidates(std::string_view importer, std::string_view specifier,
+                                          std::span<const std::string_view> extensions);
 std::vector<Import> cpp_candidates(std::string_view importer, std::string_view include);
 std::vector<Import> rust_candidates(std::string_view importer, std::string_view text);
 std::vector<Import> python_candidates(std::string_view importer, std::string_view text);
