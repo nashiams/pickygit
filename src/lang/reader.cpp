@@ -1,7 +1,6 @@
 #include <tree_sitter/api.h>
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -21,11 +20,6 @@
 
 namespace pickygit::lang_detail {
 namespace {
-constexpr auto role_names = std::to_array<std::string_view>(
-    {"string", "text", "name", "_", "reparse", "drop", "list", "skip", "attached", "to"});
-constexpr auto forms =
-    std::to_array<std::string_view>({R"("eq?"@"))", R"("not-eq?"@"))", R"("set!""prefix""))"});
-
 using Tree = std::unique_ptr<TSTree, decltype([](auto tree) { ts_tree_delete(tree); })>;
 using Span = std::pair<std::uint32_t, std::uint32_t>;
 
@@ -125,48 +119,30 @@ bool marked(const Marks& marks, TSNode node, Role role) {
   });
 }
 
+bool spells(Role role) {
+  bool spelled = false;
+  switch (role) {
+    case Role::string:
+    case Role::text:
+    case Role::name:
+      spelled = true;
+      break;
+    case Role::test:
+    case Role::reparse:
+    case Role::drop:
+    case Role::list:
+    case Role::skip:
+    case Role::attached:
+    case Role::to:
+      break;
+  }
+  return spelled;
+}
+
 void mark(Marks& marks, TSNode node, Role role) {
   if (!marked(marks, node, role)) {
     marks.emplace(key_of(node), Capture{.node = node, .role = role, .id = {}});
   }
-}
-
-std::string token(const TSQuery& query, TSQueryPredicateStep step) {
-  if (step.type != TSQueryPredicateStepTypeString) {
-    return step.type == TSQueryPredicateStepTypeCapture ? "@" : ")";
-  }
-  std::uint32_t length{};
-  const std::string_view value{ts_query_string_value_for_id(&query, step.value_id, &length),
-                               length};
-  return '"' + std::string(value) + '"';
-}
-
-Pattern pattern_of(const TSQuery& query, std::uint32_t index) {
-  std::uint32_t count{};
-  const std::span<const TSQueryPredicateStep> steps{
-      ts_query_predicates_for_pattern(&query, index, &count), count};
-  Pattern pattern;
-  std::vector<std::string> words;
-  std::string form;
-  for (const std::size_t at : std::views::iota(std::size_t{}, steps.size())) {
-    const std::string word = token(query, steps[at]);
-    form += words.size() == 2 ? word.substr(0, 1) : word;
-    words.push_back(word);
-    if (steps[at].type != TSQueryPredicateStepTypeDone) {
-      continue;
-    }
-    PICKYGIT_ASSERT(std::ranges::contains(forms, form));
-    const std::string value = words[2].substr(1, words[2].size() - 2);
-    if (form == forms[2]) {
-      pattern.prefix = value;
-    } else {
-      pattern.tests.push_back(
-          Test{.capture = steps[at - 2].value_id, .text = value, .equal = form == forms[0]});
-    }
-    words.clear();
-    form.clear();
-  }
-  return pattern;
 }
 
 std::optional<std::vector<Match>> matches_of(const Reader& reader, TSNode root,
@@ -300,7 +276,7 @@ std::optional<Read> read(const Reader& reader, std::string_view text, std::size_
     if (std::ranges::any_of(match.captures, [&edges, &marks](const Capture& capture) {
           return inside(edges, ts_node_start_byte(capture.node)) ||
                  marked(marks, capture.node, Role::skip) ||
-                 (capture.role <= Role::name && left_out(marks, capture.node));
+                 (spells(capture.role) && left_out(marks, capture.node));
         })) {
       continue;
     }
@@ -311,7 +287,7 @@ std::optional<Read> read(const Reader& reader, std::string_view text, std::size_
       if (capture.role == Role::reparse) {
         result.again.emplace_back(ts_node_start_byte(capture.node), ts_node_end_byte(capture.node));
       }
-      if (capture.role <= Role::name) {
+      if (spells(capture.role)) {
         import += spelled(reader, marks, capture, text);
         cost += ts_node_descendant_count(capture.node);
         at = ts_node_start_byte(capture.node);
@@ -328,39 +304,6 @@ std::optional<Read> read(const Reader& reader, std::string_view text, std::size_
   }
   return result;
 }
-}
-
-Reader compiled(Language language, std::vector<std::string_view> extensions,
-                const TSLanguage& grammar, std::string_view source, bool defused,
-                std::string_view raw) {
-  std::uint32_t offset{};
-  TSQueryError error{};
-  Reader reader{
-      .language = language,
-      .extensions = std::move(extensions),
-      .grammar = grammar,
-      .defused = defused,
-      .raw = raw,
-      .query = std::unique_ptr<TSQuery, QueryFree>(ts_query_new(
-          &grammar, source.data(), static_cast<std::uint32_t>(source.size()), &offset, &error)),
-      .roles = {},
-      .patterns = {}};
-  PICKYGIT_ASSERT(reader.query);
-  for (const std::uint32_t id :
-       std::views::iota(std::uint32_t{}, ts_query_capture_count(reader.query.get()))) {
-    std::uint32_t length{};
-    const std::string_view name{ts_query_capture_name_for_id(reader.query.get(), id, &length),
-                                length};
-    const auto known = static_cast<std::size_t>(
-        std::ranges::find(role_names, name.starts_with('_') ? "_" : name) - role_names.begin());
-    PICKYGIT_ASSERT(known != role_names.size());
-    reader.roles.push_back(static_cast<Role>(known));
-  }
-  for (const std::uint32_t index :
-       std::views::iota(std::uint32_t{}, ts_query_pattern_count(reader.query.get()))) {
-    reader.patterns.push_back(pattern_of(*reader.query, index));
-  }
-  return reader;
 }
 
 std::vector<std::string> imports_of(const Reader& reader, std::string_view text) {
