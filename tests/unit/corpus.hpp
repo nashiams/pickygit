@@ -6,5 +6,10 @@
 #include "fixture.hpp"
 namespace pickygit {
 const std::string& corpus_folder(const std::vector<std::string>& given = {});
-Folder real_change(std::string_view repo, std::string_view range);
+Folder real_repo(std::string_view repo, const std::string& revision,
+                 std::string_view autocrlf = "false");
+Folder real_change(std::string_view repo, std::string_view range,
+                   std::string_view autocrlf = "false");
+Folder real_tip(std::string_view repo, std::string_view range);
+Folder real_conflict();
 }

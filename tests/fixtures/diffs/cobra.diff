@@ -1,0 +1,273 @@
+diff --git a/.github/workflows/test.yml b/.github/workflows/test.yml
+index 2904bf0e4a219074e23f5bc8d9bcadb06b213632..f6a3111bccb942946d5a26b88d59d99872dfed7b 100644
+--- a/.github/workflows/test.yml
++++ b/.github/workflows/test.yml
+@@ -47,7 +47,7 @@ jobs:
+           check-latest: true
+           cache: true
+ 
+-      - uses: golangci/golangci-lint-action@v4.0.0
++      - uses: golangci/golangci-lint-action@v8.0.0
+         with:
+           version: latest
+           args: --verbose
+diff --git a/.golangci.yml b/.golangci.yml
+index 2c8f4808c1a32c060f040625f01a3ecd3353696e..6acf8ab1ea0495864346bc24e0fffbed535333f7 100644
+--- a/.golangci.yml
++++ b/.golangci.yml
+@@ -12,14 +12,20 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ 
++version: "2"
++
+ run:
+-  deadline: 5m
++  timeout: 5m
++
++formatters:
++  enable:
++    - gofmt
++    - goimports
+ 
+ linters:
+-  disable-all: true
++  default: none
+   enable:
+     #- bodyclose
+-    # - deadcode ! deprecated since v1.49.0; replaced by 'unused'
+     #- depguard
+     #- dogsled
+     #- dupl
+@@ -30,28 +36,24 @@ linters:
+     - goconst
+     - gocritic
+     #- gocyclo
+-    - gofmt
+-    - goimports
+-    #- gomnd
+     #- goprintffuncname
+     - gosec
+-    - gosimple
+     - govet
+     - ineffassign
+     #- lll
+     - misspell
++    #- mnd
+     #- nakedret
+     #- noctx
+     - nolintlint
+     #- rowserrcheck
+-    #- scopelint
+     - staticcheck
+-    #- structcheck ! deprecated since v1.49.0; replaced by 'unused'
+-    - stylecheck
+-    #- typecheck
+     - unconvert
+     #- unparam
+     - unused
+-    # - varcheck ! deprecated since v1.49.0; replaced by 'unused'
+     #- whitespace
+-  fast: false
++  exclusions:
++    presets:
++      - common-false-positives
++      - legacy
++      - std-error-handling
+diff --git a/command_test.go b/command_test.go
+index 156df9eb60dd56973e1fc27629e8e7f245c6b386..a86e57f0aff20d74e2b5158388a9246781d99e46 100644
+--- a/command_test.go
++++ b/command_test.go
+@@ -2926,7 +2926,7 @@ func TestHelpFuncExecuted(t *testing.T) {
+ 	helpText := "Long description"
+ 
+ 	// Create a context that will be unique, not just the background context
+-	//nolint:golint,staticcheck // We can safely use a basic type as key in tests.
++	//nolint:staticcheck // We can safely use a basic type as key in tests.
+ 	executionCtx := context.WithValue(context.Background(), "testKey", "123")
+ 
+ 	child := &Command{Use: "child", Run: emptyRun}
+diff --git a/completions.go b/completions.go
+index a1752f7631758f427b87ddf56b4f56df6bc73292..db62808e2318480fe037c7268d2a16b92c609038 100644
+--- a/completions.go
++++ b/completions.go
+@@ -375,7 +375,7 @@ func (c *Command) getCompletions(args []string) (*Command, []Completion, ShellCo
+ 	// Error while attempting to parse flags
+ 	if flagErr != nil {
+ 		// If error type is flagCompError and we don't want flagCompletion we should ignore the error
+-		if _, ok := flagErr.(*flagCompError); !(ok && !flagCompletion) {
++		if _, ok := flagErr.(*flagCompError); !ok || flagCompletion {
+ 			return finalCmd, []Completion{}, ShellCompDirectiveDefault, flagErr
+ 		}
+ 	}
+@@ -773,7 +773,7 @@ See each sub-command's help for details on how to use the generated script.
+ 		// shell completion for it (prog __complete completion '')
+ 		subCmd, cmdArgs, err := c.Find(args)
+ 		if err != nil || subCmd.Name() != compCmdName &&
+-			!(subCmd.Name() == ShellCompRequestCmd && len(cmdArgs) > 1 && cmdArgs[0] == compCmdName) {
++			(subCmd.Name() != ShellCompRequestCmd || len(cmdArgs) <= 1 || cmdArgs[0] != compCmdName) {
+ 			// The completion command is not being called or being completed so we remove it.
+ 			c.RemoveCommand(completionCmd)
+ 			return
+diff --git a/completions_test.go b/completions_test.go
+index 89da3d509a9bf8d0a27dcf7a268f2ad5bfa0c46d..1f6d5c28823656f241d7c1429ac417d751df4860 100644
+--- a/completions_test.go
++++ b/completions_test.go
+@@ -1297,7 +1297,7 @@ func TestValidArgsFuncCmdContext(t *testing.T) {
+ 	}
+ 	rootCmd.AddCommand(childCmd)
+ 
+-	//nolint:golint,staticcheck // We can safely use a basic type as key in tests.
++	//nolint:staticcheck // We can safely use a basic type as key in tests.
+ 	ctx := context.WithValue(context.Background(), "testKey", "123")
+ 
+ 	// Test completing an empty string on the childCmd
+@@ -2899,7 +2899,7 @@ func TestCompletionFuncCompatibility(t *testing.T) {
+ 			var userComp func(cmd *Command, args []string, toComplete string) ([]string, ShellCompDirective)
+ 
+ 			// check against new signature
+-			var _ CompletionFunc = userComp
++			var _ CompletionFunc = userComp //nolint:staticcheck // LHS type is needed for this use case
+ 
+ 			// check Command accepts
+ 			cmd := Command{
+@@ -2913,8 +2913,7 @@ func TestCompletionFuncCompatibility(t *testing.T) {
+ 			var userComp func(cmd *Command, args []string, toComplete string) ([]Completion, ShellCompDirective)
+ 
+ 			// check against new signature
+-			var _ CompletionFunc = userComp
+-
++			var _ CompletionFunc = userComp //nolint:staticcheck // LHS type is needed for this use case
+ 			// check Command accepts
+ 			cmd := Command{
+ 				ValidArgsFunction: userComp,
+@@ -2927,8 +2926,8 @@ func TestCompletionFuncCompatibility(t *testing.T) {
+ 			var userComp CompletionFunc
+ 
+ 			// check helper against old signature
+-			var _ func(cmd *Command, args []string, toComplete string) ([]string, ShellCompDirective) = userComp
+-			var _ func(cmd *Command, args []string, toComplete string) ([]Completion, ShellCompDirective) = userComp
++			var _ func(cmd *Command, args []string, toComplete string) ([]string, ShellCompDirective) = userComp     //nolint:staticcheck // LHS type is needed for this use case
++			var _ func(cmd *Command, args []string, toComplete string) ([]Completion, ShellCompDirective) = userComp //nolint:staticcheck // LHS type is needed for this use case
+ 
+ 			// check Command accepts
+ 			cmd := Command{
+@@ -2967,7 +2966,7 @@ func TestCompletionFuncCompatibility(t *testing.T) {
+ 			var userComp UserCompletionTypeAliasHelper
+ 
+ 			// Here we are validating the existing type validates the CompletionFunc type
+-			var _ CompletionFunc = userComp
++			var _ CompletionFunc = userComp //nolint:staticcheck // LHS type is needed for this use case
+ 
+ 			cmd := Command{
+ 				ValidArgsFunction: userComp,
+diff --git a/doc/man_docs.go b/doc/man_docs.go
+index 2138f24882b35bb48a14ae16361adc4af0ee0dea..560bc20c75da79f9724731aad36f4f2b7277766d 100644
+--- a/doc/man_docs.go
++++ b/doc/man_docs.go
+@@ -212,7 +212,7 @@ func genMan(cmd *cobra.Command, header *GenManHeader) []byte {
+ 	manPrintOptions(buf, cmd)
+ 	if len(cmd.Example) > 0 {
+ 		buf.WriteString("# EXAMPLE\n")
+-		buf.WriteString(fmt.Sprintf("```\n%s\n```\n", cmd.Example))
++		fmt.Fprintf(buf, "```\n%s\n```\n", cmd.Example)
+ 	}
+ 	if hasSeeAlso(cmd) {
+ 		buf.WriteString("# SEE ALSO\n")
+@@ -240,7 +240,7 @@ func genMan(cmd *cobra.Command, header *GenManHeader) []byte {
+ 		buf.WriteString(strings.Join(seealsos, ", ") + "\n")
+ 	}
+ 	if !cmd.DisableAutoGenTag {
+-		buf.WriteString(fmt.Sprintf("# HISTORY\n%s Auto generated by spf13/cobra\n", header.Date.Format("2-Jan-2006")))
++		fmt.Fprintf(buf, "# HISTORY\n%s Auto generated by spf13/cobra\n", header.Date.Format("2-Jan-2006"))
+ 	}
+ 	return buf.Bytes()
+ }
+diff --git a/doc/md_docs.go b/doc/md_docs.go
+index 12592223ba47ba6bd9e7e17245a8bd112b712ba9..6eae7ccfb6d900ad2a64e05f1474fa86c7b4d87a 100644
+--- a/doc/md_docs.go
++++ b/doc/md_docs.go
+@@ -69,12 +69,12 @@ func GenMarkdownCustom(cmd *cobra.Command, w io.Writer, linkHandler func(string)
+ 	}
+ 
+ 	if cmd.Runnable() {
+-		buf.WriteString(fmt.Sprintf("```\n%s\n```\n\n", cmd.UseLine()))
++		fmt.Fprintf(buf, "```\n%s\n```\n\n", cmd.UseLine())
+ 	}
+ 
+ 	if len(cmd.Example) > 0 {
+ 		buf.WriteString("### Examples\n\n")
+-		buf.WriteString(fmt.Sprintf("```\n%s\n```\n\n", cmd.Example))
++		fmt.Fprintf(buf, "```\n%s\n```\n\n", cmd.Example)
+ 	}
+ 
+ 	if err := printOptions(buf, cmd, name); err != nil {
+@@ -87,7 +87,7 @@ func GenMarkdownCustom(cmd *cobra.Command, w io.Writer, linkHandler func(string)
+ 			pname := parent.CommandPath()
+ 			link := pname + markdownExtension
+ 			link = strings.ReplaceAll(link, " ", "_")
+-			buf.WriteString(fmt.Sprintf("* [%s](%s)\t - %s\n", pname, linkHandler(link), parent.Short))
++			fmt.Fprintf(buf, "* [%s](%s)\t - %s\n", pname, linkHandler(link), parent.Short)
+ 			cmd.VisitParents(func(c *cobra.Command) {
+ 				if c.DisableAutoGenTag {
+ 					cmd.DisableAutoGenTag = c.DisableAutoGenTag
+@@ -105,7 +105,7 @@ func GenMarkdownCustom(cmd *cobra.Command, w io.Writer, linkHandler func(string)
+ 			cname := name + " " + child.Name()
+ 			link := cname + markdownExtension
+ 			link = strings.ReplaceAll(link, " ", "_")
+-			buf.WriteString(fmt.Sprintf("* [%s](%s)\t - %s\n", cname, linkHandler(link), child.Short))
++			fmt.Fprintf(buf, "* [%s](%s)\t - %s\n", cname, linkHandler(link), child.Short)
+ 		}
+ 		buf.WriteString("\n")
+ 	}
+diff --git a/doc/rest_docs.go b/doc/rest_docs.go
+index c33acc2baa91af021371f42e63e318d732082782..4901ca9801c9d0cc9e94bd32a371ac35aba94bab 100644
+--- a/doc/rest_docs.go
++++ b/doc/rest_docs.go
+@@ -82,13 +82,13 @@ func GenReSTCustom(cmd *cobra.Command, w io.Writer, linkHandler func(string, str
+ 	buf.WriteString("\n" + long + "\n\n")
+ 
+ 	if cmd.Runnable() {
+-		buf.WriteString(fmt.Sprintf("::\n\n  %s\n\n", cmd.UseLine()))
++		fmt.Fprintf(buf, "::\n\n  %s\n\n", cmd.UseLine())
+ 	}
+ 
+ 	if len(cmd.Example) > 0 {
+ 		buf.WriteString("Examples\n")
+ 		buf.WriteString("~~~~~~~~\n\n")
+-		buf.WriteString(fmt.Sprintf("::\n\n%s\n\n", indentString(cmd.Example, "  ")))
++		fmt.Fprintf(buf, "::\n\n%s\n\n", indentString(cmd.Example, "  "))
+ 	}
+ 
+ 	if err := printOptionsReST(buf, cmd, name); err != nil {
+@@ -101,7 +101,7 @@ func GenReSTCustom(cmd *cobra.Command, w io.Writer, linkHandler func(string, str
+ 			parent := cmd.Parent()
+ 			pname := parent.CommandPath()
+ 			ref = strings.ReplaceAll(pname, " ", "_")
+-			buf.WriteString(fmt.Sprintf("* %s \t - %s\n", linkHandler(pname, ref), parent.Short))
++			fmt.Fprintf(buf, "* %s \t - %s\n", linkHandler(pname, ref), parent.Short)
+ 			cmd.VisitParents(func(c *cobra.Command) {
+ 				if c.DisableAutoGenTag {
+ 					cmd.DisableAutoGenTag = c.DisableAutoGenTag
+@@ -118,7 +118,7 @@ func GenReSTCustom(cmd *cobra.Command, w io.Writer, linkHandler func(string, str
+ 			}
+ 			cname := name + " " + child.Name()
+ 			ref = strings.ReplaceAll(cname, " ", "_")
+-			buf.WriteString(fmt.Sprintf("* %s \t - %s\n", linkHandler(cname, ref), child.Short))
++			fmt.Fprintf(buf, "* %s \t - %s\n", linkHandler(cname, ref), child.Short)
+ 		}
+ 		buf.WriteString("\n")
+ 	}
+diff --git a/doc/yaml_docs.go b/doc/yaml_docs.go
+index 2b26d6ec0f3ef78aabd03c1b06c08fcb0efebc66..37197170371700eb05ba6b33a0b54320fbe2a20a 100644
+--- a/doc/yaml_docs.go
++++ b/doc/yaml_docs.go
+@@ -153,7 +153,7 @@ func genFlagResult(flags *pflag.FlagSet) []cmdOption {
+ 		// Todo, when we mark a shorthand is deprecated, but specify an empty message.
+ 		// The flag.ShorthandDeprecated is empty as the shorthand is deprecated.
+ 		// Using len(flag.ShorthandDeprecated) > 0 can't handle this, others are ok.
+-		if !(len(flag.ShorthandDeprecated) > 0) && len(flag.Shorthand) > 0 {
++		if len(flag.ShorthandDeprecated) == 0 && len(flag.Shorthand) > 0 {
+ 			opt := cmdOption{
+ 				flag.Name,
+ 				flag.Shorthand,
