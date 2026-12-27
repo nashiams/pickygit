@@ -66,7 +66,7 @@ TEST_CASE("a draft says what happened to the main file, and names it without its
 TEST_CASE("a file cut across commits is added in its first commit and removed in its last") {
   Plan made = placed({0});
   made.commits.resize(2);
-  made.parts[0] = {in(1), in(0), in(0)};
+  made.spots[0] = {in(1), in(0), in(0)};
   CHECK(titled({Change("src/parser.cpp").old_mode("").hunk(0, 1, {"+a", "+b", "+c"})}, made) ==
         std::vector<std::string>{"add parser", "update parser"});
   CHECK(titled({Change("src/parser.cpp").new_mode("").hunk(1, 0, {"-a", "-b", "-c"})}, made) ==
@@ -82,8 +82,8 @@ TEST_CASE("each commit gets its own draft, and pieces outside commits count for 
   CHECK(titled({created("src/a.cpp"), created("src/b.cpp")}, placed({1, 0})) ==
         std::vector<std::string>{"add b", "add a"});
   Plan made = placed({0, 0});
-  made.spots[0] = Spot{.held = Held::unplaced};
-  made.spots[1] = Spot{.held = Held::commit, .commit = 0};
+  made.spots[0] = {Spot{.held = Held::unplaced}};
+  made.spots[1] = {Spot{.held = Held::commit, .commit = 0}};
   CHECK(titled({edit("src/big.cpp", 9), edit("src/small.cpp")}, made) ==
         std::vector<std::string>{"update small"});
 }

@@ -54,3 +54,4 @@ src/lang/syntax.hpp	enum class Role { string, text, name, test, reparse, drop, l
 src/lang/syntax.hpp	enum class Role { string, text, name, test, reparse, drop, list, skip, attached, to };	enum class Role { string, text, name, test, reparse, drop, skip, list, attached, to };	@enum-order
 src/lang/syntax.hpp	enum class Role { string, text, name, test, reparse, drop, list, skip, attached, to };	enum class Role { string, text, name, test, reparse, drop, list, attached, skip, to };	@enum-order
 src/lang/syntax.hpp	enum class Role { string, text, name, test, reparse, drop, list, skip, attached, to };	enum class Role { string, text, name, test, reparse, drop, list, skip, to, attached };	@enum-order
+src/core/edit/edit.cpp	using Whole = std::array<std::string_view, 6>;	using Whole = std::array<std::string_view, 7>;	whole_of fills six elements, so a seventh is always empty and two files' wholes compare the same either way

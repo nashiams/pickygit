@@ -7,7 +7,8 @@ src/core/a.txt 400
 src/core/b.txt 400
 src/core/empty.txt 0
 src/core/include/core/a.txt 400
-src/core/include/core/b.txt 200
+src/core/include/core/b.txt 400
+src/core/w/a.txt 300
 src/core/x/a.txt 400
 src/core/x/b.txt 400
 src/core/y/a.txt 400

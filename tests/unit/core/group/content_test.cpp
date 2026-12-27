@@ -167,7 +167,7 @@ TEST_CASE("an old import that would close a loop is no problem, with a file left
   files.insert(files.begin(), Change("c/left.py").hunk(1, 1, {"+alone"}));
   Plan planned = placed({0, 0, 0, 1, 1});
   CHECK(problems(files, planned) == Problems{});
-  planned.spots[0] = Spot{.held = Held::left_out};
+  planned.spots[0] = {Spot{.held = Held::left_out}};
   CHECK(problems(files, planned) == Problems{.left_out_ids = {"c/left.py:1"}});
 }
 

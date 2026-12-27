@@ -56,12 +56,12 @@ TEST_CASE("deleted files are counted in the commit that ends them, not as change
   CHECK(one({Change("x.txt").new_mode("").code(false)}) == alone("deletes 1 file", true));
   Plan made = placed({0});
   made.commits.resize(2);
-  made.parts[0] = {in(0), in(1)};
+  made.spots[0] = {in(0), in(1)};
   CHECK(noted({gone("a.cpp")}, made) ==
         std::vector<Facts>{alone("changes 1 existing line"), alone("deletes 1 file", true)});
   Plan cut = placed({0, 0});
   cut.commits.resize(2);
-  cut.parts[1] = {in(0), in(1)};
+  cut.spots[1] = {in(0), in(1)};
   CHECK(noted({Change("a.cpp").hunk(1, 1, {"+a"}), gone("b.cpp")}, cut) ==
         std::vector<Facts>{alone("changes 1 existing line"), alone("deletes 1 file", true)});
 }
@@ -109,12 +109,12 @@ TEST_CASE("a migration is flagged, and a new one says so in the commit that crea
   CHECK(one({created, gone("a.cpp")}) == alone("new migration \u00B7 only adds lines", true));
   Plan made = placed({0});
   made.commits.resize(2);
-  made.parts[0] = {in(1), in(0)};
+  made.spots[0] = {in(1), in(0)};
   CHECK(noted({created}, made) ==
         std::vector<Facts>{alone("new migration \u00B7 only adds lines", true),
                            alone("only adds lines", true)});
   Plan late = placed({1, 0});
-  late.parts[1] = {in(0), in(1)};
+  late.spots[1] = {in(0), in(1)};
   CHECK(noted({Change("a.cpp").hunk(1, 1, {"+a"}), created}, late) ==
         std::vector<Facts>{alone("new migration \u00B7 only adds lines", true),
                            alone("only adds lines", true)});
@@ -200,7 +200,7 @@ TEST_CASE("an import that may mean several files depends on every commit holding
 
 TEST_CASE("pieces outside commits state no facts") {
   Plan made = placed({0, 0});
-  made.spots[0] = Spot{.held = Held::left_out};
+  made.spots[0] = {Spot{.held = Held::left_out}};
   CHECK(noted({gone("a.cpp"), Change("b.cpp").hunk(1, 1, {"+a"})}, made) ==
         std::vector<Facts>{alone("only adds lines")});
 }
