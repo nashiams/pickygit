@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
@@ -57,8 +58,7 @@ std::vector<Slot> slots_of(std::span<const ChangedFile> files) {
     const std::vector<Hunk>& hunks = file.diff.hunks;
     if (file.binary) {
       slots.push_back(Slot{.file = at});
-    } else if (file.whole || file.link || plan_detail::is_link(file.diff.old_mode) ||
-               hunks.empty()) {
+    } else if (file.whole || file.link || is_link(file.diff.old_mode) || hunks.empty()) {
       Slot& whole = slots.emplace_back(Slot{.file = at});
       for (const Hunk& hunk : hunks) {
         whole.signs += signs_of(hunk);
@@ -106,9 +106,9 @@ std::optional<Piece> piece_named(std::span<const Slot> slots,
   for (const auto part : std::views::split(id.substr(slash + 1), ',')) {
     const std::string_view range(part.begin(), part.end());
     const std::size_t dash = range.find('-');
-    const std::optional<std::uint32_t> first = diff_detail::to_number(range.substr(0, dash));
+    const std::optional<std::uint32_t> first = to_number(range.substr(0, dash));
     const std::optional<std::uint32_t> last =
-        dash == range.npos ? first : diff_detail::to_number(range.substr(dash + 1));
+        dash == range.npos ? first : to_number(range.substr(dash + 1));
     if (!slot.hunk || first < next || last < first || last > slot.signs.size()) {
       return std::nullopt;
     }

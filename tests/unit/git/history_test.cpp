@@ -13,7 +13,6 @@
 #include "fixture.hpp"
 #include "git/change.hpp"
 #include "git/change/change_in.hpp"
-#include "git/env.hpp"
 #include "git/history.hpp"
 #include "git/repo.hpp"
 
@@ -109,9 +108,9 @@ TEST_CASE("an unborn branch has no history, and its log is not read") {
   const Folder traced = temp_folder();
   const std::string trace = traced.path() + "/trace.txt";
   const auto logged = [&trace](const Folder& repo) {
-    CHECK(set_variable("GIT_TRACE", trace));
+    CHECK(set_environment("GIT_TRACE", trace));
     const History history = history_in(repo.path());
-    CHECK(remove_variable("GIT_TRACE"));
+    CHECK(remove_environment("GIT_TRACE"));
     return std::pair{history.commits.size(), file_text(trace).contains("--format=%x01%s")};
   };
   CHECK(logged(fixture("states/unborn")) == std::pair{std::size_t{0}, false});

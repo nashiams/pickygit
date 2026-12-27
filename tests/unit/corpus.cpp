@@ -52,7 +52,6 @@ std::vector<FileDiff> diffed(std::string_view repo, const std::string& base, con
                                 "--no-color",
                                 "--no-ext-diff",
                                 "--no-textconv",
-                                "--binary",
                                 "--full-index",
                                 "--src-prefix=a/",
                                 "--dst-prefix=b/",

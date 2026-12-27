@@ -118,14 +118,16 @@ TEST_CASE("the editor's name follows the last slash or backslash and ends before
   }
 }
 
-TEST_CASE("the editor runs without the LANGUAGE=C that pickygit gives git") {
+TEST_CASE("the editor sees the user's own LANGUAGE, never the LANGUAGE=C that pickygit gives git") {
   const Editing editing;
-  const Variables set(
-      {{"GIT_EDITOR",
-        editing.editor("vim", "printf '%s\\n' \"${LANGUAGE-unset}\" > '" + editing.report + "'\n")},
-       {"LANGUAGE", std::nullopt}});
-  CHECK(edit_file(editing.found, "a folder/some file.txt", 1));
-  CHECK(file_text(editing.report) == "unset\n");
+  const std::string editor =
+      editing.editor("vim", "printf '%s\\n' \"${LANGUAGE-unset}\" > '" + editing.report + "'\n");
+  for (const std::optional<std::string>& language :
+       std::vector<std::optional<std::string>>{std::nullopt, "de"}) {
+    const Variables set({{"GIT_EDITOR", editor}, {"LANGUAGE", language}});
+    CHECK(edit_file(editing.found, "a folder/some file.txt", 1));
+    CHECK(file_text(editing.report) == language.value_or("unset") + "\n");
+  }
 }
 
 TEST_CASE("an editor's exit code and a missing editor come back as the message") {

@@ -15,7 +15,6 @@
 #include "git/change.hpp"
 #include "git/change/change_in.hpp"
 #include "git/change/cobra.hpp"
-#include "git/env.hpp"
 #include "git/git.hpp"
 #include "git/repo.hpp"
 
@@ -40,7 +39,8 @@ std::vector<std::string> rows(const std::vector<FileDiff>& files,
   for (std::size_t at = 0; at < files.size() && at < texts.size(); ++at) {
     const FileText& text = texts[at];
     seen.push_back(files[at].new_path + "|" + text.filter + "|" + text.old_text + "|" +
-                   text.new_text + "|" + std::to_string(text.new_bytes));
+                   text.new_text + "|" + std::to_string(text.new_bytes) +
+                   (text.binary ? "|binary" : "") + (text.link ? "|link" : ""));
   }
   return seen;
 }
@@ -107,9 +107,9 @@ TEST_CASE("the user's staging stays as it is, even with GIT_INDEX_FILE set as a 
         "           args: --verbose\n");
   CHECK(change_in(repo.path()).diff == cobra_diff());
   CHECK(run_git(repo.path(), {"diff", "--cached"}).out == staged);
-  CHECK(set_variable("GIT_INDEX_FILE", repo.path() + "/.git/index"));
+  CHECK(set_environment("GIT_INDEX_FILE", repo.path() + "/.git/index"));
   CHECK(change_in(repo.path()).diff == cobra_diff());
-  CHECK(remove_variable("GIT_INDEX_FILE"));
+  CHECK(remove_environment("GIT_INDEX_FILE"));
   CHECK(run_git(repo.path(), {"diff", "--cached"}).out == staged);
 }
 
@@ -243,9 +243,9 @@ TEST_CASE("a linked worktree's change is read through files under its own git di
   CHECK(read_change(repo).value_or(Uncommitted{}).diff == cobra_diff());
   const std::string listed = run_git(linked.path(), {"ls-files"}).out;
   CHECK(std::ranges::count(listed, '\n') == 66);
-  CHECK(set_variable("GIT_INDEX_FILE", repo.git_dir + "/pickygit/files.index"));
+  CHECK(set_environment("GIT_INDEX_FILE", repo.git_dir + "/pickygit/files.index"));
   CHECK(run_git(linked.path(), {"ls-files"}).out == listed);
-  CHECK(remove_variable("GIT_INDEX_FILE"));
+  CHECK(remove_environment("GIT_INDEX_FILE"));
 }
 
 TEST_CASE("a pickygit folder or files.index that cannot be written gives the path and the reason") {
@@ -281,24 +281,25 @@ TEST_CASE("a user's index that cannot be read gives files.index's path and the r
             copy_error(index, folder.path() + "/.git/pickygit/files.index"));
 }
 
-TEST_CASE("each changed file's texts, a binary's size and the filter attribute are read") {
+TEST_CASE("each changed file's texts, size, kind and filter attribute are read") {
   const Folder folder = fixture("states/binary");
   CHECK(run_git(folder.path(), {"config", "core.fileMode", "false"}).status == 0);
-  CHECK(run_git(folder.path(), {"update-index", "--chmod=+x", "run.sh"}).status == 0);
+  CHECK(run_git(folder.path(), {"update-index", "--chmod=+x", "run.sh", "same.bin"}).status == 0);
   CHECK(run_git(folder.path(), {"config", "diff.renames", "false"}).status == 0);
   CHECK(run_git(folder.path(), {"config", "diff.renameLimit", "1"}).status == 0);
   write_file(folder.path() + "/.git/info/attributes", "edit.txt filter=\n");
   const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
   const Uncommitted change = read_change(repo).value_or(Uncommitted{});
-  CHECK(change.diff.contains("\nGIT binary patch\nliteral 10\n"));
+  CHECK(change.diff.contains("\nBinary files /dev/null and b/image.bin differ\n"));
   const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});
   CHECK(rows(files, read_files(repo, change, files).value_or(std::vector<FileText>{})) ==
-        std::vector<std::string>{"add.txt|unspecified||added\n|6", "doc.lfs|lfs||plain\n|6",
-                                 "edit.txt||a\nb\n|a\nB\n|4", "gone.txt|unspecified|gone\n||0",
-                                 "image.bin|unspecified|||10",
-                                 "moved.txt|unspecified|same\ntext\n|same\ntext\n|10",
-                                 "renamed.txt|unspecified|1\n2\n3\n4\n5\n|1\n2\n3\n4\nfive\n|13",
-                                 "run.sh|unspecified|echo\n|echo\n|5"});
+        std::vector<std::string>{
+            "add.txt|unspecified||added\n|6", "doc.lfs|lfs||plain\n|6", "edit.txt||a\nb\n|a\nB\n|4",
+            "gone-link|unspecified|target||0|link", "gone.txt|unspecified|gone\n||0",
+            "image.bin|unspecified|||10|binary",
+            "moved.txt|unspecified|same\ntext\n|same\ntext\n|10", "new.bin|unspecified|||6|binary",
+            "renamed.txt|unspecified|1\n2\n3\n4\n5\n|1\n2\n3\n4\nfive\n|13",
+            "run.sh|unspecified|echo\n|echo\n|5", "same.bin|unspecified|||4|binary"});
 }
 
 TEST_CASE("a submodule's commits are not read as file texts") {
@@ -330,6 +331,6 @@ TEST_CASE("a submodule's commits are not read as file texts") {
             "\n--- a/gone\n+++ /dev/null\n@@ -1 +0,0 @@\n-Subproject commit " + first + "\n");
   const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});
   CHECK(rows(files, read_files(repo, change, files).value_or(std::vector<FileText>{})) ==
-        std::vector<std::string>{"added|unspecified|||0", "gone|unspecified|||0"});
+        std::vector<std::string>{"added|unspecified|||0|link", "gone|unspecified|||0|link"});
 }
 }

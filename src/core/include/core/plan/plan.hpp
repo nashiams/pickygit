@@ -77,7 +77,6 @@ inline auto indexes(std::size_t count) {
 std::string folder_of(std::string_view path);
 bool added(const FileDiff& diff);
 bool deleted(const FileDiff& diff);
-bool is_link(std::string_view mode);
 Place place_of(const ChangedFile& file);
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other);
 void flatten(std::span<std::uint32_t> group);

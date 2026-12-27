@@ -11,7 +11,6 @@
 #include "corpus.hpp"
 #include "fixture.hpp"
 #include "git/change/cobra.hpp"
-#include "git/env.hpp"
 #include "git/git.hpp"
 
 namespace pickygit {
@@ -21,6 +20,11 @@ TEST_CASE("git 2.36 and newer pass the version check, older git fails it") {
   CHECK(check_version("git version 2.36.0.windows.1\n"));
   CHECK(check_version("git version 2.100.2\n"));
   CHECK(check_version("git version 3.0.0\n"));
+  CHECK(check_version("git version 2.47.1\n"));
+  CHECK(check_version("git version 2.58.0\n"));
+  CHECK(check_version("git version 2.39.5\n"));
+  CHECK(check_version("git version 2.36x0\n"));
+  CHECK(check_version("git version 3.x\n"));
   CHECK(usage_error(check_version("git version 2.35.9")) ==
         "git 2.36 or newer is needed, found 2.35.9");
   CHECK(usage_error(check_version(std::string_view("git version 2.359", 16))) ==
@@ -85,14 +89,22 @@ TEST_CASE("a run that cannot start git fails with the system's reason") {
   CHECK(usage_error(git.run({"status"})) == "git status failed: " + reason.message());
 }
 
-TEST_CASE("a run on a private index gives git's error line, and only that run's") {
+TEST_CASE("a run's index file and its error log are each the run's own") {
   const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
   const Git git = git_in(repo.path());
   const std::string own = repo.path() + "/.git/private.index";
-  CHECK(usage_error(git.run({"ls-files", "--error-unmatch", "nope"}, {}, own)) ==
+  const std::string log = repo.path() + "/.git/private.log";
+  const std::vector<std::string> index{"rev-parse", "--git-path", "index"};
+  CHECK(usage_error(
+            git.run({"ls-files", "--error-unmatch", "nope"}, {}, {.file = own, .log = log})) ==
         "git ls-files failed: error: pathspec 'nope' did not match any file(s) known to git");
-  CHECK(usage_error(git.run({"rev-parse", "--verify", "--quiet", "nope"}, {}, own)) ==
-        "git rev-parse failed: ");
+  CHECK(usage_error(git.run({"rev-parse", "--verify", "--quiet", "nope"}, {},
+                            {.file = own, .log = log})) == "git rev-parse failed: ");
+  CHECK(git.run(index, {}, {.file = own, .log = {}}) == own + "\n");
+  CHECK(git.run(index, {}, {.file = {}, .log = log}) == ".git/index\n");
+  CHECK(usage_error(git.run({"rev-parse", "--verify", "nope"}, {}, {.file = {}, .log = log})) ==
+        "git rev-parse failed: fatal: Needed a single revision");
+  CHECK(file_text(log).empty());
 }
 
 TEST_CASE("input reaches git's stdin") {
@@ -103,18 +115,27 @@ TEST_CASE("input reaches git's stdin") {
         "c1b0730e0133447badcfd47fd144e254807b06e1\n");
 }
 
-TEST_CASE("git never sees an inherited GIT_INDEX_FILE or GIT_DIFF_OPTS") {
+TEST_CASE(
+    "git gets LANGUAGE=C and the run's own index, never GIT_DIFF_OPTS or GIT_FLUSH, while "
+    "the user's own git sees the user's values") {
   const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
   const Git git = git_in(repo.path());
   const std::vector<std::string> index{"rev-parse", "--git-path", "index"};
+  const std::vector<std::string> seen{
+      "-c", "alias.seen=!echo $LANGUAGE ${GIT_DIFF_OPTS-unset} ${GIT_FLUSH-unset}", "seen"};
   const std::string own = repo.path() + "/.git/private.index";
-  CHECK(set_variable("GIT_INDEX_FILE", repo.path() + "/.git/other.index"));
-  CHECK(set_variable("GIT_DIFF_OPTS", "-u0"));
+  const std::string other = repo.path() + "/.git/other.index";
+  const std::string index_name = posix() ? "GIT_INDEX_FILE" : "git_index_file";
+  CHECK(set_environment("LANGUAGE", "de"));
+  CHECK(set_environment(index_name, other));
+  CHECK(set_environment("GIT_DIFF_OPTS", "-u0"));
+  CHECK(set_environment("GIT_FLUSH", "0"));
+  CHECK(git.run(seen) == "C unset unset\n");
   CHECK(git.run(index) == ".git/index\n");
-  CHECK(git.run(index, {}, own) == own + "\n");
-  CHECK(run_git(repo.path(), index).out == ".git/index\n");
-  CHECK(git.run(index) == ".git/index\n");
-  CHECK(set_variable("GIT_DIFF_OPTS", "-u0"));
+  CHECK(git.run(index, {}, {.file = own, .log = {}}) == own + "\n");
+  CHECK(run_git(repo.path(), seen).out == "de -u0 0\n");
+  CHECK(run_git(repo.path(), index).out == other + "\n");
+  CHECK(remove_environment(index_name));
   CHECK(run_git(repo.path(), {"diff", "--", ".github/workflows/test.yml"}).out ==
         "diff --git a/.github/workflows/test.yml b/.github/workflows/test.yml\n"
         "index 2904bf0..f6a3111 100644\n"
@@ -139,7 +160,9 @@ TEST_CASE("git never sees an inherited GIT_INDEX_FILE or GIT_DIFF_OPTS") {
         "         with:\n"
         "           version: latest\n"
         "           args: --verbose\n");
-  CHECK(remove_variable("GIT_DIFF_OPTS"));
+  CHECK(remove_environment("GIT_DIFF_OPTS"));
+  CHECK(remove_environment("GIT_FLUSH"));
+  CHECK(remove_environment("LANGUAGE"));
 }
 
 TEST_CASE("git is the first git in an absolute folder on PATH") {
@@ -155,7 +178,7 @@ TEST_CASE("git is the first git in an absolute folder on PATH") {
     CHECK(usage_error(find_git(empty.path())) == "git not found");
   }
   const Variables path({{"PATH", joined(std::vector<std::string>{})}});
-  CHECK(remove_variable("PATH"));
+  CHECK(remove_environment("PATH"));
   CHECK(usage_error(find_git(empty.path())) == "git not found");
 }
 
@@ -200,7 +223,9 @@ TEST_CASE("git's messages are pinned to English, and the user's locale reaches w
   CHECK(set_environment("LANGUAGE", "de"));
   CHECK(git_in(folder.path()).run({"-c", "alias.locale=!echo $LC_ALL $LANGUAGE", "locale"}) ==
         "de_DE.UTF-8 C\n");
-  CHECK(remove_variable("LC_ALL"));
+  CHECK(run_git(folder.path(), {"-c", "alias.locale=!echo $LANGUAGE", "locale"}).out == "de\n");
+  CHECK(remove_environment("LC_ALL"));
+  CHECK(remove_environment("LANGUAGE"));
 }
 
 TEST_CASE("git sees fsmonitor and auto maintenance off over the repo's own settings") {
@@ -304,9 +329,8 @@ TEST_CASE("a git that stops at any step of a plan fails it with that step's own 
   const std::vector<std::pair<std::string, std::string>> steps{
       {"ls-files -u", "ls-files"},  {"add -A", "add"},
       {"write-tree", "write-tree"}, {"--histogram", "diff"},
-      {"--show-current", "branch"}, {"--raw -z", "diff"},
-      {"cat-file", "cat-file"},     {"check-attr", "check-attr"},
-      {"--numstat", "diff"}};
+      {"--show-current", "branch"}, {"--raw --numstat", "diff"},
+      {"cat-file", "cat-file"},     {"check-attr", "check-attr"}};
   const Folder folder = real_change("cobra", "db3ddb5cf4..c8289c1030");
   const std::string program = git_in(folder.path()).program;
   for (const auto& [stop, command] : steps) {
@@ -334,14 +358,6 @@ TEST_CASE("a git that stops at rev-parse HEAD plans every file as new, as an unb
   CHECK(planned.base == "4b825dc642cb6eb9a060e54bf8d69288fbee4904");
   CHECK(planned.tree == "2b02cf308a7b88e172b3e50f609fc32a3aa9bbce");
   CHECK(planned.files.size() == 66);
-}
-
-TEST_CASE("git never sees an inherited GIT_FLUSH") {
-  const Folder repo = temp_folder();
-  CHECK(set_variable("GIT_FLUSH", "0"));
-  CHECK(git_in(repo.path()).run({"-c", "alias.flush=!echo ${GIT_FLUSH-unset}", "flush"}) ==
-        "unset\n");
-  CHECK(remove_variable("GIT_FLUSH"));
 }
 
 TEST_CASE("an answer missing or cut short fails while a process git left keeps writing to stderr" *

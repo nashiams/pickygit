@@ -67,24 +67,12 @@ index 564c936b2b7ac7b593cfa7674675253c649a1eb2..00000000000000000000000000000000
 diff --git a/s.png b/s.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..f584f4041fdb85307f985f76fce8c128a0d12921
-GIT binary patch
-literal 6
-NcmeAS@N;Ki1ONuw0dN2S
-
-literal 0
-HcmV?d00001
-
+Binary files /dev/null and b/s.png differ
 )";
 constexpr std::string_view binary_to_link = R"(diff --git a/s.png b/s.png
 deleted file mode 100644
 index f8c66b2cc3f26b7bf6c098d0b08b710338a6a1ae..0000000000000000000000000000000000000000
-GIT binary patch
-literal 0
-HcmV?d00001
-
-literal 8
-PcmZQzEXYe|`2P<832g&J
-
+Binary files a/s.png and /dev/null differ
 diff --git a/s.png b/s.png
 new file mode 120000
 index 0000000000000000000000000000000000000000..564c936b2b7ac7b593cfa7674675253c649a1eb2
@@ -151,7 +139,7 @@ TEST_CASE("a symlink that becomes a file is one file with the new side of the se
                                        hunk(0, 0, 1, 1, {"+int l;"})}}});
 }
 
-TEST_CASE("a symlink that becomes a binary is one binary file") {
+TEST_CASE("a symlink that becomes a binary is one binary file with the hunk of its old side") {
   CHECK(parse_diff(link_to_binary) ==
         std::vector{FileDiff{.old_path = "s.png",
                              .new_path = "s.png",

@@ -36,6 +36,18 @@ TEST_CASE("a blob longer than a pipe holds arrives whole between short ones aske
                                  "HEAD:nope missing\n", small});
 }
 
+TEST_CASE("a line answer is one line, whatever size the object it names") {
+  const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
+  const Git git = git_in(repo.path());
+  const std::string id =
+      git.run({"hash-object", "-w", "--stdin"}, line_of('x', 300000)).value_or("");
+  const std::string small = "4a6fda792ebfe253b37b208e110b79ab78c5bc49 blob 194\n";
+  CHECK(git.exchange({"cat-file", "--batch-check"},
+                     {"HEAD:go.mod\n", id, "HEAD:nope\n", "HEAD:go.mod\n"}, Answer::line) ==
+        std::vector<std::string>{small, id.substr(0, id.size() - 1) + " blob 300000\n",
+                                 "HEAD:nope missing\n", small});
+}
+
 TEST_CASE("a path longer than a group gets its answer between short paths") {
   const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
   write_file(repo.path() + "/.git/info/attributes", "a filter=\nb filter=lfs\n");
@@ -79,7 +91,7 @@ TEST_CASE("a git that stops partway through its requests fails the exchange" *
                                  Answer::object)) == "git x failed: Broken pipe");
 }
 
-TEST_CASE("git is asked only for the sides that exist, and for a binary only its new one" *
+TEST_CASE("git is asked for each stored side's text unless binary, and each new side's size" *
           doctest::skip(!posix())) {
   const Folder folder = real_change("cobra", "db3ddb5cf4..c8289c1030");
   const Folder fake = temp_folder();
@@ -98,10 +110,12 @@ TEST_CASE("git is asked only for the sides that exist, and for a binary only its
   write_file(folder.path() + "/data.bin", std::string("\0new!", 5));
   remove_file(folder.path() + "/go.mod");
   const std::string program = git_in(folder.path()).program;
-  const std::string asked = fake.path() + "/asked";
+  const std::string texts = fake.path() + "/texts";
+  const std::string sizes = fake.path() + "/sizes";
   write_file(fake_git(fake.path(), "cat-file"),
-             "#!/bin/sh\ncase \" $* \" in *\" cat-file \"*)\n  tee '" + asked + "' | '" + program +
-                 "' \"$@\"\n  exit ;;\nesac\nexec '" + program + "' \"$@\"\n");
+             "#!/bin/sh\ncase \" $* \" in\n  *\" --batch \"*) tee -a '" + texts + "' | '" +
+                 program + "' \"$@\"\n  exit ;;\n  *\" --batch-check \"*) tee -a '" + sizes +
+                 "' | '" + program + "' \"$@\"\n  exit ;;\nesac\nexec '" + program + "' \"$@\"\n");
   const Variables path({{"PATH", joined({fake.path(), program.substr(0, program.find_last_of('/')),
                                          "/usr/bin", "/bin"})}});
   const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
@@ -113,10 +127,36 @@ TEST_CASE("git is asked only for the sides that exist, and for a binary only its
   }
   CHECK(rows == std::vector<std::string>{"||0", "|added\n|6", old + "|edited\n|7", "||5",
                                          cobra_go_mod + "||0"});
-  CHECK(run_git(folder.path(), {"-c", "alias.x=!cat '" + asked + "'", "x"}).out ==
+  CHECK(run_git(folder.path(), {"-c", "alias.x=!cat '" + texts + "'", "x"}).out ==
         id_of(folder.path(), change.tree + ":added.txt") +
             id_of(folder.path(), change.tree + ":command_win.go") +
-            id_of(folder.path(), "HEAD:command_win.go") +
-            id_of(folder.path(), change.tree + ":data.bin") + id_of(folder.path(), "HEAD:go.mod"));
+            id_of(folder.path(), "HEAD:command_win.go") + id_of(folder.path(), "HEAD:go.mod"));
+  CHECK(run_git(folder.path(), {"-c", "alias.x=!cat '" + sizes + "'", "x"}).out ==
+        id_of(folder.path(), change.tree + ":added.txt") +
+            id_of(folder.path(), change.tree + ":command_win.go") +
+            id_of(folder.path(), change.tree + ":data.bin"));
+}
+
+TEST_CASE("a size git gives that is not a number fails the read with git's answer" *
+          doctest::skip(!posix())) {
+  const Folder folder = real_change("cobra", "db3ddb5cf4..c8289c1030");
+  const Folder fake = temp_folder();
+  CHECK(run_git(folder.path(), {"add", "-A"}).status == 0);
+  CHECK(run_git(folder.path(), {"commit", "-q", "-m", "all"}).status == 0);
+  write_file(folder.path() + "/command_win.go", "edited\n");
+  const std::string program = git_in(folder.path()).program;
+  write_file(fake_git(fake.path(), "cat-file"),
+             "#!/bin/sh\ncase \" $* \" in\n  *\" --batch-check \"*) '" + program +
+                 "' \"$@\" | while read -r id kind size; do echo \"$id $kind many\"; done\n"
+                 "  exit ;;\nesac\nexec '" +
+                 program + "' \"$@\"\n");
+  const Variables path({{"PATH", joined({fake.path(), program.substr(0, program.find_last_of('/')),
+                                         "/usr/bin", "/bin"})}});
+  const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
+  const Uncommitted change = read_change(repo).value_or(Uncommitted{});
+  const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});
+  CHECK(usage_error(read_files(repo, change, files)) ==
+        "git cat-file failed: " +
+            id_of(folder.path(), change.tree + ":command_win.go").substr(0, 40) + " blob many");
 }
 }

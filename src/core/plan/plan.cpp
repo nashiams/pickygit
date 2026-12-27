@@ -18,8 +18,6 @@ bool added(const FileDiff& diff) { return diff.old_mode.empty() && !diff.new_mod
 
 bool deleted(const FileDiff& diff) { return diff.new_mode.empty() && !diff.old_mode.empty(); }
 
-bool is_link(std::string_view mode) { return mode == "120000" || mode == "160000"; }
-
 namespace {
 std::uint32_t root_of(std::span<std::uint32_t> group, std::uint32_t at) {
   for ([[maybe_unused]] const std::size_t step : std::views::iota(std::size_t{}, group.size())) {

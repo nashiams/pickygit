@@ -24,15 +24,6 @@ std::string variable(std::string_view name) {
   return utf8;
 }
 
-bool set_variable(std::string_view name, const std::string& value) {
-  const std::filesystem::path text(std::u8string(value.begin(), value.end()));
-  return SetEnvironmentVariableW(std::wstring(name.begin(), name.end()).c_str(), text.c_str()) != 0;
-}
-
-bool remove_variable(std::string_view name) {
-  return SetEnvironmentVariableW(std::wstring(name.begin(), name.end()).c_str(), nullptr) != 0;
-}
-
 std::vector<std::filesystem::path> git_candidates() {
   const DWORD size = GetEnvironmentVariableW(L"PATH", nullptr, 0);
   std::wstring path(size, L'\0');

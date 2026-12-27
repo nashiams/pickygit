@@ -70,6 +70,44 @@ TEST_CASE("two runs give the same plan and leave git status as it was") {
   CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == status);
 }
 
+TEST_CASE("an order file in git's config, there or missing, leaves the plan as it was") {
+  const Folder repo = real_change("flask", "514fc6b3e8..7203feabf7");
+  const Planned plain = planned_in(repo.path());
+  write_file(repo.path() + "/.git/order.txt", "tests/*\n*\n");
+  for (const std::string name : {"order.txt", "missing.txt"}) {
+    CHECK(
+        run_git(repo.path(), {"config", "diff.orderFile", repo.path() + "/.git/" + name}).status ==
+        0);
+    const Planned ordered = planned_in(repo.path());
+    CHECK(ordered.plan == plain.plan);
+    CHECK(shown(ordered.files, ordered.plan) == shown(plain.files, plain.plan));
+  }
+}
+
+TEST_CASE(
+    "the user's LANGUAGE, GIT_INDEX_FILE, GIT_DIFF_OPTS and GIT_FLUSH leave plans as they were") {
+  const std::vector<std::pair<std::string, std::string>> rows{{"flask", "514fc6b3e8..7203feabf7"},
+                                                              {"cobra", "db3ddb5cf4..c8289c1030"}};
+  for (const auto& [name, range] : rows) {
+    CAPTURE(name);
+    const Folder repo = real_change(name, range);
+    const Planned clean = planned_in(repo.path());
+    CHECK(set_environment("LANGUAGE", "de"));
+    CHECK(set_environment("GIT_INDEX_FILE", repo.path() + "/.git/x"));
+    CHECK(set_environment("GIT_DIFF_OPTS", "-u12"));
+    CHECK(set_environment("GIT_FLUSH", "0"));
+    const Planned hostile = planned_in(repo.path());
+    for (const std::string variable :
+         {"LANGUAGE", "GIT_INDEX_FILE", "GIT_DIFF_OPTS", "GIT_FLUSH"}) {
+      CHECK(remove_environment(variable));
+    }
+    CHECK(hostile.plan == clean.plan);
+    CHECK(shown(hostile.files, hostile.plan) == shown(clean.files, clean.plan));
+    CHECK(hostile.base == clean.base);
+    CHECK(hostile.tree == clean.tree);
+  }
+}
+
 TEST_CASE("nothing uncommitted gives a plan with no commits") {
   const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
   const Planned planned = planned_in(repo.path());

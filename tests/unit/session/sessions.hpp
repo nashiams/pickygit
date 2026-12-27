@@ -8,11 +8,11 @@
 #include "app/session.hpp"
 #include "core/base.hpp"
 #include "core/edit/edit.hpp"
-#include "git/env.hpp"
+#include "fixture.hpp"
 
 namespace pickygit {
 inline Session opened(const std::string& folder) {
-  CHECK(set_variable("GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS", "1"));
+  CHECK(set_environment("GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS", "1"));
   Result<Session> session = open_session(folder);
   REQUIRE(session);
   return *std::move(session);

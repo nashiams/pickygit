@@ -2,7 +2,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -11,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/base.hpp"
 #include "core/diff/diff.hpp"
 
 namespace pickygit::diff_detail {
@@ -20,23 +20,6 @@ bool consume(std::string_view& text, std::string_view prefix) {
   }
   text.remove_prefix(prefix.size());
   return true;
-}
-
-std::optional<std::uint32_t> to_number(std::string_view digits) {
-  if (digits.empty()) {
-    return std::nullopt;
-  }
-  std::uint64_t value = 0;
-  for (const char digit : digits) {
-    if (digit < '0' || digit > '9') {
-      return std::nullopt;
-    }
-    value = value * 10 + static_cast<std::uint64_t>(digit - '0');
-    if (value > std::numeric_limits<std::uint32_t>::max()) {
-      return std::nullopt;
-    }
-  }
-  return static_cast<std::uint32_t>(value);
 }
 
 namespace {
@@ -99,7 +82,7 @@ bool read_path(std::string& into, std::string_view text, std::string_view prefix
 }
 
 bool read_mode(std::string& into, std::string_view mode) {
-  const std::array<std::string, 4> modes{"100644", "100755", "120000", "160000"};
+  constexpr std::array<std::string_view, 4> modes{"100644", "100755", "120000", "160000"};
   if (std::ranges::find(modes, mode) == modes.end()) {
     return false;
   }
@@ -221,14 +204,14 @@ bool read_hunks(std::vector<Hunk>& hunks, std::span<const std::string> lines) {
 }
 
 bool read_body(FileDiff& file, std::span<const std::string> body) {
+  const std::string_view first = body.front();
   const std::span<const std::string> rest = body.subspan(1);
-  if (body.front() == "GIT binary patch") {
+  if (first.starts_with("Binary files ")) {
     file.binary = true;
-    return read_binary(rest);
+    return rest.empty() && first.ends_with(" differ");
   }
   std::string_view plus = rest.empty() ? std::string_view{} : rest.front();
-  return consume(plus, "+++ ") &&
-         read_label(file.old_path, std::string_view(body.front()).substr(4), "a/") &&
+  return consume(plus, "+++ ") && read_label(file.old_path, first.substr(4), "a/") &&
          read_label(file.new_path, plus, "b/") && read_hunks(file.hunks, rest.subspan(1));
 }
 
@@ -237,7 +220,7 @@ std::optional<FileDiff> read_file(std::span<const std::string> lines) {
   read_names(file, std::string_view(lines.front()).substr(11));
   std::size_t header = 1;
   for (const std::string& line : lines.subspan(1)) {
-    if (line.starts_with("--- ") || line == "GIT binary patch") {
+    if (line.starts_with("--- ") || line.starts_with("Binary files ")) {
       break;
     }
     if (!read_header(file, line)) {
@@ -288,4 +271,6 @@ std::optional<std::vector<FileDiff>> parse_diff(std::string_view text) {
   }
   return files;
 }
+
+bool is_link(std::string_view mode) { return mode == "120000" || mode == "160000"; }
 }

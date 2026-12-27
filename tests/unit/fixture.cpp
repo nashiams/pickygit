@@ -21,7 +21,6 @@
 
 #include "core/base.hpp"
 #include "fixture.hpp"
-#include "git/env.hpp"
 #include "git/git.hpp"
 
 namespace pickygit {
@@ -188,7 +187,7 @@ Ran run_program(const std::vector<std::string>& command, const std::string& fold
   }
   options.working_directory = folder.c_str();
   reproc::process process{};
-  CHECK(!process.start(command, options));
+  CHECK(process.start(command, options) == std::error_code{});
   send(process, input);
   Ran ran{};
   CHECK(!reproc::drain(process, reproc::sink::string(ran.out), reproc::sink::string(ran.err)));
@@ -211,7 +210,7 @@ std::string relative_to_here(const std::string& folder) {
 }
 
 Git git_in(const std::string& folder) {
-  CHECK(set_variable("GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS", "1"));
+  CHECK(set_environment("GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS", "1"));
   const Result<Git> git = find_git(folder);
   CHECK(git);
   return git.value_or(Git{});

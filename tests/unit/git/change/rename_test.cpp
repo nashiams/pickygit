@@ -10,7 +10,6 @@
 #include "corpus.hpp"
 #include "fixture.hpp"
 #include "git/change.hpp"
-#include "git/env.hpp"
 #include "git/repo.hpp"
 
 namespace pickygit {
@@ -72,7 +71,7 @@ TEST_CASE("renames are not looked for among more than 1000 deleted and 1000 new 
           doctest::timeout(120)) {
   const Folder repo = moved_files(1001);
   CHECK(run_git(repo.path(), {"repack", "-a", "-d", "-q"}).status == 0);
-  CHECK(set_variable("GIT_TRACE_PACK_ACCESS", "1"));
+  CHECK(set_environment("GIT_TRACE_PACK_ACCESS", "1"));
   std::vector<std::string> want{};
   for (int at = 0; at < 1001; ++at) {
     want.push_back(name("many/a", at) + "|" + name("many/a", at) + "|" + text(at, "end\n") + "|");
@@ -80,7 +79,7 @@ TEST_CASE("renames are not looked for among more than 1000 deleted and 1000 new 
   }
   std::ranges::sort(want);
   CHECK(files_in(repo) == want);
-  CHECK(remove_variable("GIT_TRACE_PACK_ACCESS"));
+  CHECK(remove_environment("GIT_TRACE_PACK_ACCESS"));
 }
 
 TEST_CASE("a ref named like the first 39 digits of an old blob id does not change the old text") {

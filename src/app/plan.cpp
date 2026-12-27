@@ -1,8 +1,6 @@
 #include <cstddef>
 #include <expected>
-#include <map>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,17 +14,11 @@
 #include "core/imports/imports.hpp"
 #include "core/plan/plan.hpp"
 #include "git/change.hpp"
-#include "git/git.hpp"
 #include "git/repo.hpp"
 #include "lang/lang.hpp"
 namespace pickygit {
 namespace {
 constexpr std::string_view lfs_pointer = "version https://git-lfs.github.com/spec/v1\n";
-
-struct Kind {
-  bool binary{};
-  bool link{};
-};
 
 std::unexpected<Error> refuse(std::string message) {
   return std::unexpected(Error{Exit::usage, std::move(message)});
@@ -49,51 +41,13 @@ Result<std::vector<FileDiff>> parsed(std::string_view diff) {
   return std::move(*files);
 }
 
-void record(std::map<std::string, Kind>& kinds, std::string_view header, std::string_view path) {
-  Kind& kind = kinds[std::string(path)];
-  if (header.starts_with(':')) {
-    const std::string_view new_mode = header.substr(8, 6);
-    const std::string_view mode = new_mode == "000000" ? header.substr(1, 6) : new_mode;
-    kind.link = plan_detail::is_link(mode);
-  } else {
-    kind.binary = header.starts_with('-');
-  }
-}
-
-std::map<std::string, Kind> kinds_of(std::string_view listed) {
-  std::map<std::string, Kind> kinds;
-  std::string_view header;
-  std::size_t paths = 0;
-  for (const auto part : std::views::split(listed, '\0')) {
-    const std::string_view field(part.begin(), part.end());
-    if (paths > 0) {
-      paths -= 1;
-      if (paths == 0) {
-        record(kinds, header, field);
-      }
-    } else if (field.starts_with(':')) {
-      header = field;
-      paths = field.substr(field.rfind(' ') + 1).starts_with('R') ? 2 : 1;
-    } else if (!field.empty()) {
-      header = field;
-      const std::string_view path = field.substr(field.find('\t', field.find('\t') + 1) + 1);
-      if (path.empty()) {
-        paths = 2;
-      } else {
-        record(kinds, header, path);
-      }
-    }
-  }
-  return kinds;
-}
-
-ChangedFile changed(FileDiff diff, const FileText& text, const Kind& kind) {
+ChangedFile changed(FileDiff diff, const FileText& text) {
   const std::string_view shown = plan_detail::deleted(diff) ? text.old_text : text.new_text;
-  const bool binary = kind.binary || text.filter == "lfs" || shown.starts_with(lfs_pointer);
+  const bool binary = text.binary || text.filter == "lfs" || shown.starts_with(lfs_pointer);
   ChangedFile file{.diff = std::move(diff),
                    .code = false,
                    .binary = binary,
-                   .link = kind.link,
+                   .link = text.link,
                    .whole = text.old_text.starts_with(lfs_pointer),
                    .imports = {},
                    .old_imports = {},
@@ -121,17 +75,9 @@ Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& c
   if (!texts) {
     return std::unexpected(texts.error());
   }
-  const Result<std::string> listed =
-      repo.git.run({"diff", "--raw", "--numstat", "-z", "--no-textconv", "--ignore-submodules=none",
-                    "-M", "-l1000", change.base, change.tree});
-  if (!listed) {
-    return std::unexpected(listed.error());
-  }
-  std::map<std::string, Kind> kinds = kinds_of(*listed);
   std::vector<ChangedFile> files;
   for (std::size_t at = 0; at < diffs->size(); ++at) {
-    const Kind kind = kinds[(*diffs)[at].new_path];
-    files.push_back(changed(std::move((*diffs)[at]), (*texts)[at], kind));
+    files.push_back(changed(std::move((*diffs)[at]), (*texts)[at]));
   }
   return files;
 }
