@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
@@ -22,6 +23,13 @@ constexpr std::string_view keyword_list =
     "reinterpret_cast requires return short signed sizeof static static_assert static_cast "
     "struct switch template this thread_local throw true try type typedef typeid typename union "
     "unsigned using virtual void volatile wchar_t while with xor xor_eq yield";
+constexpr auto keywords = [] {
+  std::array<std::string_view, std::ranges::count(keyword_list, ' ') + 1> found{};
+  std::ranges::transform(std::views::split(keyword_list, ' '), found.begin(), [](const auto part) {
+    return std::string_view(part.begin(), part.end());
+  });
+  return found;
+}();
 constexpr std::size_t shortest_word = 3;
 constexpr std::size_t sample_size = 256;
 constexpr std::size_t binary_prefix = 8000;
@@ -38,8 +46,7 @@ char lowered(char letter) {
   return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
 }
 
-void keep(std::vector<std::string>& words, std::string& word,
-          std::span<const std::string_view> keywords) {
+void keep(std::vector<std::string>& words, std::string& word) {
   if (word.size() >= shortest_word &&
       !std::ranges::binary_search(keywords, std::string_view(word))) {
     words.push_back(word);
@@ -49,20 +56,16 @@ void keep(std::vector<std::string>& words, std::string& word,
 }
 
 std::vector<std::string> words_in(std::string_view text) {
-  std::vector<std::string_view> keywords;
-  for (const auto keyword : std::views::split(keyword_list, ' ')) {
-    keywords.emplace_back(keyword.begin(), keyword.end());
-  }
   std::vector<std::string> words;
   std::string word;
   for (const char letter : text) {
     if (word.empty() ? starts_word(letter) : in_word(letter)) {
       word += lowered(letter);
     } else {
-      keep(words, word, keywords);
+      keep(words, word);
     }
   }
-  keep(words, word, keywords);
+  keep(words, word);
   std::ranges::sort(words);
   const auto repeated = std::ranges::unique(words);
   words.erase(repeated.begin(), repeated.end());
