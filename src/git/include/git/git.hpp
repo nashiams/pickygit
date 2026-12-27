@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,6 +15,7 @@ struct Git {
   Result<std::vector<std::string>> exchange(const std::vector<std::string>& args,
                                             const std::vector<std::string>& requests,
                                             Answer answer) const;
+  Result<void> edit(const std::string& file, std::size_t line) const;
 };
 Result<void> check_version(std::string_view out);
 Result<Git> find_git(const std::string& folder);

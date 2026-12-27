@@ -1,0 +1,40 @@
+#include <cstddef>
+#include <expected>
+#include <filesystem>
+#include <string>
+#include <system_error>
+
+#include "app/editor.hpp"
+#include "core/base.hpp"
+#include "files.hpp"
+#include "git/git.hpp"
+#include "git/repo.hpp"
+namespace pickygit {
+Result<void> edit_file(const Repo& repo, const std::string& path, std::size_t line) {
+  return repo.git.edit(repo.git.folder + "/" + path, line);
+}
+
+Result<std::string> edit_message(const Repo& repo, const std::string& message) {
+  const std::filesystem::path file = git_path(repo, "pickygit/COMMIT_EDITMSG");
+  const std::string shown = repo.git_dir + "/pickygit/COMMIT_EDITMSG: ";
+  const std::error_code error = app_detail::replaced(file, message + '\n');
+  if (error) {
+    return std::unexpected(Error{Exit::usage, "cannot write " + shown + error.message()});
+  }
+  const std::u8string name = file.generic_u8string();
+  return repo.git.edit(std::string(name.begin(), name.end()), 1)
+      .and_then([&file, &shown] {
+        return app_detail::read_text(file).transform_error([&shown](const std::error_code& failed) {
+          return Error{Exit::usage, "cannot read " + shown + failed.message()};
+        });
+      })
+      .and_then([&repo](const std::string& text) { return repo.git.run({"stripspace"}, text); })
+      .and_then([&message](const std::string& text) -> Result<std::string> {
+        const std::string edited = text.substr(0, text.find_last_not_of('\n') + 1);
+        if (edited == message) {
+          return std::unexpected(Error{Exit::usage, "title unchanged"});
+        }
+        return edited;
+      });
+}
+}

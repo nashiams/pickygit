@@ -163,6 +163,42 @@ std::error_code read_answer(reproc::process& process, std::string& pending, std:
   return size != 0 && text.size() == size ? std::error_code{}
                                           : std::make_error_code(std::errc::protocol_error);
 }
+
+std::vector<std::string> line_args(std::string_view name, const std::string& file,
+                                   std::size_t line) {
+  const std::string at = std::to_string(line);
+  const auto one_of = [name](const std::vector<std::string_view>& names) {
+    return std::ranges::contains(names, name);
+  };
+  if (one_of({"vi", "vim", "nvim", "lvim", "emacs", "nano", "kak", "bbedit"})) {
+    return {"+" + at, "--", file};
+  }
+  if (name == "micro") {
+    return {"+" + at, file};
+  }
+  if (one_of({"helix", "hx", "subl", "zed"})) {
+    return {"--", file + ":" + at};
+  }
+  if (name == "code") {
+    return {"--goto", "--", file + ":" + at};
+  }
+  if (name == "xed") {
+    return {"--line", at, "--", file};
+  }
+  return {file};
+}
+
+std::vector<std::string> edit_args(const std::string& editor, const std::string& file,
+                                   std::size_t line) {
+  const bool quoted = editor.starts_with('\'') || editor.starts_with('"');
+  const std::string_view rest = std::string_view(editor).substr(static_cast<std::size_t>(quoted));
+  const std::string_view program = rest.substr(0, rest.find(quoted ? editor.front() : ' '));
+  const std::string_view base = program.substr(program.find_last_of("/\\") + 1);
+  const std::vector<std::string> shaped = line_args(base.substr(0, base.rfind('.')), file, line);
+  std::vector<std::string> args{"-c", "alias.pickygit-edit=!" + editor, "pickygit-edit"};
+  args.insert(args.end(), shaped.begin(), shaped.end());
+  return args;
+}
 }
 
 Result<std::string> Git::run(const std::vector<std::string>& args, std::string_view input,
@@ -223,5 +259,34 @@ Result<Git> find_git(const std::string& folder) {
     }
   }
   return std::unexpected(Error{Exit::usage, "git not found"});
+}
+
+Result<void> Git::edit(const std::string& file, std::size_t line) const {
+  const std::string out = run({"var", "GIT_EDITOR"}).value_or("");
+  const std::string editor = out.substr(0, out.find('\n'));
+  if (editor.empty()) {
+    return std::unexpected(Error{Exit::usage, "git has no editor set"});
+  }
+  const std::vector<std::string> args = edit_args(editor, file, line);
+  std::vector<std::string> command{program};
+  command.insert(command.end(), args.begin(), args.end());
+  if (!remove_variable("LANGUAGE")) {
+    return failure(args, std::make_error_code(std::errc::invalid_argument).message());
+  }
+  reproc::options options{};
+  options.redirect.parent = true;
+  options.working_directory = folder.c_str();
+  reproc::process process{};
+  const std::error_code started = process.start(command, options);
+  const auto [status, waited] = process.wait(reproc::infinite);
+  const std::error_code error = started ? started : waited;
+  if (error) {
+    return failure(args, error.message());
+  }
+  if (status != 0) {
+    return std::unexpected(
+        Error{Exit::usage, "the editor ended with exit " + std::to_string(status)});
+  }
+  return {};
 }
 }
