@@ -1,7 +1,7 @@
 name: gate
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!wip/**-rebased']
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
