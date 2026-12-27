@@ -97,15 +97,21 @@ def spread(part):
     return range(int(first), int(last or first) + 1)
 
 
-def placed(plan, slots):
-    owner, errors = {}, []
+def placed(plan, base, slots):
+    owner = {}
+    errors = [] if plan["base"] == base else [f"the plan's base is {plan['base']}, not {base}"]
     for number, commit in enumerate(plan["commits"], 1):
+        errors += [] if commit["hunks"] else [f"commit {number} is empty"]
         for piece in commit["hunks"]:
             slash = piece.find("/", piece.rfind(":"))
             slot = piece if slash < 0 else piece[:slash]
-            chosen = [] if slash < 0 else [n - 1 for part in piece[slash + 1:].split(",") for n in spread(part)]
+            parts = [] if slash < 0 else [spread(part) for part in piece[slash + 1:].split(",")]
+            chosen = [n - 1 for part in parts for n in part]
             if slot not in slots:
                 errors.append(f"{piece} is not in the diff")
+                continue
+            if not all(parts) or not all(0 <= at < len(slots[slot]) for at in chosen):
+                errors.append(f"{piece} names lines the hunk does not have")
                 continue
             for at in chosen or range(len(slots[slot])):
                 errors += [f"line {at + 1} of {slot} is in two commits"] if (slot, at) in owner else []
@@ -187,11 +193,7 @@ def ari(left, right):
 
 def prepared(cache, work, name, base, tip):
     folder = work / f"{name}-{tip[:12]}"
-    if not (folder / ".git").is_dir():
-        part = work / f"{name}-{tip[:12]}.part"
-        corpus.checked_out(cache / f"{name}.git", part, base, tip)
-        part.rename(folder)
-    corpus.removed(folder / ".git" / "pickygit")
+    corpus.checked_out(cache / f"{name}.git", folder, base, tip)
     return folder
 
 
@@ -203,6 +205,12 @@ def compared(got, name, file, work):
     received.parent.mkdir(parents=True, exist_ok=True)
     received.write_bytes(got)
     return [f"{approved.relative_to(HERE).as_posix()} differs; what pickygit gave is in {received}"]
+
+
+def told(out, plan):
+    shown = [commit["files"] for commit in json.loads(out)["commits"]]
+    held = [len({piece[:piece.rfind(":")] for piece in commit["hunks"]}) for commit in plan["commits"]]
+    return [] if shown == held else [f"stdout gives files per commit as {shown}, the plan has {held}"]
 
 
 def ran(pickygit, folder):
@@ -223,12 +231,12 @@ def mirrored(pickygit, cache, work, row, number):
     if errors:
         return errors, None
     plan = json.loads((folder / ".git" / "pickygit" / "plan.json").read_bytes())
-    errors = compared(out, name, f"{number}.json", work)
+    errors = compared(out, name, f"{number}.json", work) + told(out, plan)
     kept = json.dumps({key: value for key, value in plan.items() if key != "tree"}, separators=(",", ":"))
     errors += compared(kept.encode("utf-8"), name, f"{number}.plan.json", work)
     errors += [] if corpus.same_tree(folder, tip, plan["tree"]) else ["the plan's tree is not the tip's"]
     slots = slots_of(parse(git(folder, *DIFF, base, tip))[0]["files"])
-    owner, missed = placed(plan, slots)
+    owner, missed = placed(plan, base, slots)
     state, gone, last = replayed(folder, base, tip, commits.split(","))
     lines = [(slot, at, line) for slot, held in slots.items() for at, line in enumerate(held)]
     truth = [real(line, state, gone, last) for _, _, line in lines]

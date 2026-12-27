@@ -184,7 +184,7 @@ add_test(NAME llvm.property COMMAND ${CMAKE_COMMAND} -DLLVM=${PROJECT_SOURCE_DIR
   -DCLANG_FORMAT=${CLANG_FORMAT} -DSCRATCH=${PROJECT_BINARY_DIR}/property/llvm
   -P ${PROJECT_SOURCE_DIR}/tests/build/llvm.cmake)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(gate_test IN ITEMS pointers trees sections bite/bite mutation/listing mutation/verdicts)
+foreach(gate_test IN ITEMS pointers prose trees sections bite/bite mutation/listing mutation/verdicts)
   cmake_path(GET gate_test FILENAME name)
   add_test(NAME gate.${name} COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/gate/${gate_test}.py
     ${PROJECT_SOURCE_DIR}/tools/gate ${PROJECT_BINARY_DIR}/gate/${name})
@@ -195,6 +195,8 @@ foreach(gate_mode IN ITEMS stub build)
 endforeach()
 add_test(NAME corpus COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tools/corpus.py fetch ${corpus})
 set_tests_properties(corpus PROPERTIES FIXTURES_SETUP corpus)
+add_test(NAME corpus.tools COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/tests/corpus/tools.py
+  ${PROJECT_BINARY_DIR}/corpus-tools)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/corpus/repos.tsv)
 file(STRINGS tests/corpus/repos.tsv corpus_rows)
 list(POP_FRONT corpus_rows)

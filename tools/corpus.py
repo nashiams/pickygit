@@ -133,7 +133,10 @@ def first(changes, count, repo):
     for change in changes:
         if len(kept) == count:
             break
-        kept += [change] if reproduces(repo, change[0], change[1]) else []
+        if reproduces(repo, change[0], change[1]):
+            kept.append(change)
+        else:
+            print(f"corpus: skips {repo.stem} {change[0]}..{change[1]}: it does not reproduce", flush=True)
     return kept
 
 

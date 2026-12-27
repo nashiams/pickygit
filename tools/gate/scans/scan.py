@@ -72,6 +72,8 @@ def scan_cpp(rel, text):
 
 def scan_tests(root, files):
     errs = []
+    corpus_call = re.compile(r"\breal_(?:diff|commit)\s*\([^;()]*\)")
+    corpus_readme = re.compile(r'"(?:[\w.-]+/)*README(?:\.\w+)?"')
     prose = re.compile(r"README|CHANGELOG|SECURITY|LICENSE|CMakeLists|plan\.txt")
     source = re.compile(r"README|CHANGELOG|SECURITY|LICENSE|\.md\b|CMakeLists|plan\.txt|\.cpp\b|\.hpp\b|src/")
     for rel in files:
@@ -81,7 +83,10 @@ def scan_tests(root, files):
         kind = kind_of(Path(rel))
         if kind == "cpp":
             code = masked(text, cpp_lex(text)[0])
-            literals = [text[m.start():m.end()] for m in re.finditer(r'"[^"]*"', code)]
+            carried = [call.span() for call in corpus_call.finditer(code)]
+            literals = [text[m.start():m.end()] for m in re.finditer(r'"[^"]*"', code)
+                        if not (corpus_readme.fullmatch(text[m.start():m.end()])
+                                and any(first <= m.start() < end for first, end in carried))]
             errs += [f"{rel}: test names a prose or source file: {x[:80]}" for x in literals if prose.search(x)]
             for chunk in re.split(r"\bTEST_CASE\s*\(", text)[1:]:
                 if not re.search(r"\b(CHECK|REQUIRE)\w*\s*\(", chunk):
