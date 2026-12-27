@@ -1,0 +1,10 @@
+diff --git a/src/ftxui/component/terminal_input_parser.cpp b/src/ftxui/component/terminal_input_parser.cpp
+--- a/src/ftxui/component/terminal_input_parser.cpp
++++ b/src/ftxui/component/terminal_input_parser.cpp
+@@ -142,5 +142,5 @@
+     case SPECIAL: {
+       auto it = g_uniformize.find(pending_);
+-      if (it != g_uniformize.end()) {
++      if (it != g_uniformize.end() && pending_ != "\r") {
+         pending_ = it->second;
+       }

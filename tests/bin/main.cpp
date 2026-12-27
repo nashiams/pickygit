@@ -22,7 +22,8 @@ const Programs& programs(const std::vector<std::string>& given) {
                               .assert_probe = at(3),
                               .bug_probe = at(4),
                               .unit = at(5),
-                              .missing_handle = at(6)};
+                              .keys_probe = at(6),
+                              .missing_handle = at(7)};
   return saved;
 }
 

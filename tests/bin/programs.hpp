@@ -11,6 +11,7 @@ struct Programs {
   std::string assert_probe;
   std::string bug_probe;
   std::string unit;
+  std::string keys_probe;
   std::string missing_handle;
 };
 const Programs& programs(const std::vector<std::string>& given = {});
