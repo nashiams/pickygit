@@ -66,15 +66,17 @@ pickygit_layer(cli PRIVATE pickygit_app CLI11::CLI11 nlohmann_json::nlohmann_jso
 
 if(WIN32)
   set(streams src/streams_windows.cpp)
+  set(test_path tests/env/variable_windows.cpp)
 else()
   set(streams src/streams_posix.cpp)
+  set(test_path tests/env/variable_posix.cpp)
 endif()
 add_executable(pickygit src/main.cpp ${streams})
 target_link_libraries(pickygit PRIVATE pickygit_cli pickygit_core)
 
 enable_testing()
 file(GLOB_RECURSE unit_sources CONFIGURE_DEPENDS tests/unit/*.cpp)
-add_executable(pickygit_unit ${unit_sources} ${streams})
+add_executable(pickygit_unit ${unit_sources} ${streams} ${test_path})
 set_source_files_properties(tests/unit/main.cpp PROPERTIES
   COMPILE_DEFINITIONS DOCTEST_CONFIG_IMPLEMENT)
 target_include_directories(pickygit_unit PRIVATE tests/unit)
@@ -115,16 +117,17 @@ if(WIN32)
   set(missing_handle $<TARGET_FILE:pickygit_missing_handle>)
 endif()
 file(GLOB bin_sources CONFIGURE_DEPENDS tests/bin/*.cpp)
-add_executable(pickygit_bin ${bin_sources} tests/unit/fixture.cpp)
+add_executable(pickygit_bin ${bin_sources} tests/unit/fixture.cpp tests/unit/corpus.cpp ${test_path})
 set_source_files_properties(tests/bin/main.cpp PROPERTIES
   COMPILE_DEFINITIONS APPROVALS_DOCTEST_EXISTING_MAIN)
 target_include_directories(pickygit_bin PRIVATE tests/unit)
 target_compile_definitions(pickygit_bin PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_bin PRIVATE pickygit_core pickygit_git reproc++ doctest::doctest
   nlohmann_json::nlohmann_json ApprovalTests::ApprovalTests)
-add_test(NAME bin COMMAND pickygit_bin $<TARGET_FILE:pickygit> $<TARGET_FILE:pickygit_assert_probe>
-  $<TARGET_FILE:pickygit_bug_probe> $<TARGET_FILE:pickygit_unit> ${missing_handle}
-  WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+add_test(NAME bin COMMAND pickygit_bin ${corpus} $<TARGET_FILE:pickygit>
+  $<TARGET_FILE:pickygit_assert_probe> $<TARGET_FILE:pickygit_bug_probe> $<TARGET_FILE:pickygit_unit>
+  ${missing_handle} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(bin PROPERTIES FIXTURES_REQUIRED corpus)
 
 foreach(fuzz_target IN ITEMS diff_parser plan_json)
   add_executable(pickygit_fuzz_${fuzz_target} fuzz/${fuzz_target}.cpp)

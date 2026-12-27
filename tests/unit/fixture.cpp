@@ -9,6 +9,7 @@
 #include <iterator>
 #include <ostream>
 #include <random>
+#include <ranges>
 #include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>
 #include <string>
@@ -33,11 +34,12 @@ std::filesystem::path native(const std::string& text) {
   return std::u8string(text.begin(), text.end());
 }
 
+char path_separator() { return std::filesystem::path::preferred_separator == '/' ? ':' : ';'; }
+
 std::string joined(const std::vector<std::string>& folders) {
-  const char separator = std::filesystem::path::preferred_separator == '/' ? ':' : ';';
   std::string text{};
   for (const std::string& folder : folders) {
-    text += folder + separator;
+    text += folder + path_separator();
   }
   if (!text.empty()) {
     text.pop_back();
@@ -68,23 +70,6 @@ void send(reproc::process& process, std::string_view input) {
   }
   CHECK(!process.close(reproc::stream::in));
 }
-}
-
-std::string through_file(std::string_view text) {
-  const std::filesystem::path path =
-      std::filesystem::temp_directory_path() /
-      ("pickygit-" + std::to_string(std::random_device{}()) + ".json");
-  {
-    std::ofstream out(path);
-    out << text;
-  }
-  std::string bytes{};
-  {
-    std::ifstream in(path, std::ios::binary);
-    bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-  }
-  static_cast<void>(std::filesystem::remove(path));
-  return bytes;
 }
 
 bool posix() { return std::filesystem::path::preferred_separator == '/'; }
@@ -127,14 +112,11 @@ Folder::~Folder() {
 
 const std::string& Folder::path() const { return path_; }
 
-PathVariable::PathVariable(const std::vector<std::string>& folders) {
-  for (const std::filesystem::path& candidate : git_candidates()) {
-    old_.push_back(utf8(candidate.parent_path()));
-  }
-  CHECK(set_variable("PATH", joined(folders)));
+PathVariable::PathVariable(const std::vector<std::string>& folders) : old_(environment("PATH")) {
+  CHECK(set_environment("PATH", joined(folders)));
 }
 
-PathVariable::~PathVariable() { static_cast<void>(set_variable("PATH", joined(old_))); }
+PathVariable::~PathVariable() { static_cast<void>(set_environment("PATH", old_)); }
 
 Folder temp_folder() { return Folder(new_temp_folder()); }
 
@@ -254,15 +236,22 @@ bool path_exists(const std::string& path) {
 }
 
 bool holds_non_utf8_names() {
-  const Folder folder = temp_folder();
-  const std::string name = folder.path() + "/caf" + '\xFF' + "e";
-  return posix() && std::ofstream(native(name)).good();
+  if (!posix()) {
+    return false;
+  }
+  std::error_code error{};
+  const std::filesystem::path name =
+      std::filesystem::temp_directory_path(error) /
+      native("pickygit-" + std::to_string(std::random_device{}()) + "-caf" + '\xFF' + "e");
+  const bool held = std::ofstream(name).good();
+  static_cast<void>(std::filesystem::remove(name, error));
+  return held;
 }
 
 std::vector<std::string> path_without_git() {
   std::vector<std::string> kept;
-  for (const std::filesystem::path& candidate : git_candidates()) {
-    const std::filesystem::path folder = candidate.parent_path();
+  for (const auto part : std::views::split(environment("PATH"), path_separator())) {
+    const std::filesystem::path folder = native(std::string(part.begin(), part.end()));
     std::error_code error;
     if (!std::filesystem::is_regular_file(folder / "git", error) &&
         !std::filesystem::is_regular_file(folder / "git.exe", error)) {

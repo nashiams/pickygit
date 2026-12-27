@@ -30,7 +30,7 @@ class PathVariable {
   ~PathVariable();
 
  private:
-  std::vector<std::string> old_{};
+  std::string old_{};
 };
 
 enum class Full { none, out, err };
@@ -43,7 +43,6 @@ struct Ran {
 };
 std::ostream& operator<<(std::ostream& stream, const Ran& ran);
 
-std::string through_file(std::string_view text);
 bool posix();
 void link_file(const std::string& target, const std::string& path);
 std::string stat_error(const std::string& path);
@@ -66,6 +65,8 @@ std::string file_text(const std::string& path);
 bool path_exists(const std::string& path);
 bool holds_non_utf8_names();
 std::vector<std::string> path_without_git();
+std::string environment(const std::string& name);
+bool set_environment(const std::string& name, const std::string& value);
 std::vector<std::string> names_in(const std::string& folder);
 std::int64_t file_time(const std::string& path);
 void set_file_time(const std::string& path, std::int64_t seconds);
