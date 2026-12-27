@@ -35,10 +35,6 @@ struct Tally {
   bool migration{};
 };
 
-std::string many(std::uint64_t count, std::string_view noun) {
-  return std::to_string(count) + " " + std::string(noun) + (count == 1 ? "" : "s");
-}
-
 std::string size_of(std::uint64_t bytes) {
   const auto tenths = [bytes](std::uint64_t unit) { return (bytes * 10 + unit / 2) / unit; };
   const bool small = tenths(kibi) < kibi * 10;
@@ -162,6 +158,10 @@ std::vector<std::int64_t> dependents(const Graph& edges) {
   std::ranges::reverse(reached);
   return reached;
 }
+}
+
+std::string many(std::uint64_t count, std::string_view noun) {
+  return std::to_string(count) + " " + std::string(noun) + (count == 1 ? "" : "s");
 }
 
 std::vector<Facts> facts(std::span<const ChangedFile> files, const Plan& planned,

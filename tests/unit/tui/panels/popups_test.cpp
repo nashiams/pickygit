@@ -1,0 +1,106 @@
+#include <doctest/doctest.h>
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+#include "tui/screens.hpp"
+#include "tui/tui.hpp"
+
+namespace pickygit {
+namespace {
+constexpr std::string_view edge = "│";
+constexpr std::size_t list_start = edge.size() + 47;
+
+State opened_with(const Popup& popup) {
+  State state{};
+  state.view = View::full;
+  state.popup = popup;
+  return state;
+}
+
+std::vector<std::string> listed(Panel focus) {
+  std::vector<std::string> out{};
+  for (const std::string& row : rows_of(render(opened_with(key_list(focus)), {160, 45}))) {
+    if (row.find(edge, list_start) == list_start) {
+      const std::string text = row.substr(list_start + edge.size());
+      const std::string inside = text.substr(0, text.find(edge));
+      out.push_back(inside.substr(0, inside.find_last_not_of(' ') + 1));
+    }
+  }
+  return out;
+}
+}
+
+TEST_CASE("? lists every key that works in the panel, and nothing else") {
+  using Rows = std::vector<std::string>;
+  CHECK(listed(Panel::status) == Rows{"tab  go to the next panel", "+    bigger screen",
+                                      "_    smaller screen", "z    undo", "Z    redo",
+                                      "q    quit and keep your place"});
+  CHECK(listed(Panel::commits) == Rows{"tab  go to the next panel", "/    search",
+                                       "+    bigger screen", "_    smaller screen", "z    undo",
+                                       "Z    redo", "q    quit and keep your place"});
+  CHECK(listed(Panel::files) ==
+        Rows{"tab     go to the next panel", "enter   go in", "space   select a hunk or line",
+             "ctrl+p  patch options", "d       leave out",
+             "e       open the file at this line in your editor", "/       search",
+             "+       bigger screen", "_       smaller screen", "z       undo", "Z       redo",
+             "q       quit and keep your place"});
+  CHECK(listed(Panel::patch) == Rows{"tab     go to the next panel",
+                                     "esc     back",
+                                     "x       reviewed",
+                                     "space   select a hunk or line",
+                                     "a       hunks or single lines",
+                                     "ctrl+p  patch options",
+                                     "d       leave out",
+                                     "c       comment",
+                                     "e       open the file at this line in your editor",
+                                     "h       previous hunk",
+                                     "l       next hunk",
+                                     "n       next file",
+                                     "N       previous file",
+                                     "W       side by side",
+                                     "{       less context",
+                                     "}       more context",
+                                     "ctrl+w  hide whitespace changes",
+                                     "+       bigger screen",
+                                     "_       smaller screen",
+                                     "z       undo",
+                                     "Z       redo",
+                                     "q       quit and keep your place"});
+}
+
+TEST_CASE("a list longer than the window scrolls and leaves the screen's edge in view") {
+  Menu menu = key_list(Panel::patch);
+  menu.at = 12;
+  const std::vector<std::string> rows = rows_of(render(opened_with(menu), {60, 16}));
+  CHECK(rows ==
+        std::vector<std::string>{"╭─Patch────────────────────────────────────────────────────╮",
+                                 "│                                                          │",
+                                 "│ ╭─Keys─────────────────────────────────────────────────╮ │",
+                                 "│ │c       comment                                       │ │",
+                                 "│ │e       open the file at this line in your editor     │ │",
+                                 "│ │h       previous hunk                                 │ │",
+                                 "│ │l       next hunk                                     │ │",
+                                 "│ │n       next file                                     │ │",
+                                 "│ │N       previous file                                 │ │",
+                                 "│ │W       side by side                                  │ │",
+                                 "│ │{       less context                                  │ │",
+                                 "│ │}       more context                                  │ │",
+                                 "│ │ctrl+w  hide whitespace changes                       │ │",
+                                 "╰─╰─────────────────────────────────────────────13 of 22─╯─╯", "",
+                                 "Execute: enter | Close: esc"});
+}
+
+TEST_CASE("a title as wide as its box fits, and a longer one is cut before the corner") {
+  const auto top = [](const std::string& title) {
+    return rows_of(render(opened_with(Prompt{.title = title, .text = "why?"}), {60, 16}))[6];
+  };
+  CHECK(top("Comment on src/middleware/language/language.test.ts:4") ==
+        "│ ╭─Comment on src/middleware/language/language.test.ts:4╮ │");
+  CHECK(top("Comment on src/middleware/language/language.test.ts:42") ==
+        "│ ╭─Comment on src/middleware/language/language.test.ts:…╮ │");
+}
+}

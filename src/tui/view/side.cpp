@@ -15,10 +15,11 @@ void both(Canvas& canvas, Pen& old_pen, Pen& new_pen, const Item& old_item, cons
 }
 }
 
-void side_by_side(Canvas& canvas, const Area& area, const FileDiff& file) {
+void side_by_side(Canvas& canvas, const Area& area, const FileDiff& file, bool focused) {
   const std::size_t half = area.width / 2;
-  Pen old_pen{framed(canvas, {area.left, area.top, half, area.height}, "Old")};
-  Pen new_pen{framed(canvas, {area.left + half, area.top, area.width - half, area.height}, "New")};
+  Pen old_pen{framed(canvas, {area.left, area.top, half, area.height}, "Old", {}, focused)};
+  Pen new_pen{framed(canvas, {area.left + half, area.top, area.width - half, area.height}, "New",
+                     {}, focused)};
   both(canvas, old_pen, new_pen, {" ", Look::plain, {{file.old_path, Look::strong}}},
        {" ", Look::plain, {{file.new_path, Look::strong}}});
   if (mode_changed(file)) {

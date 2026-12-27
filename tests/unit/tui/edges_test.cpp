@@ -47,7 +47,7 @@ TEST_CASE("below 60 x 16 the screen only asks for a bigger window") {
   CHECK(render(state, {0, 0}).empty());
   CHECK(looks(state, {0, 0}).empty());
   CHECK(rows_of(render(state, {60, 16})).front() ==
-        std::string(24, ' ') + "╭─Patch" + repeated("─", 28) + "╮");
+        "╭─[1]-Status" + repeated("─", 11) + "╮╭─Patch" + repeated("─", 28) + "╮");
 }
 
 TEST_CASE("side by side starts at 120 columns, and only in full") {

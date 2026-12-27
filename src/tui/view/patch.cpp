@@ -41,8 +41,8 @@ void draw(Canvas& canvas, Pen& pen, const Item& shown) {
   }
 }
 
-void unified(Canvas& canvas, const Area& area, const FileDiff& file) {
-  Pen pen{framed(canvas, area, "Patch")};
+void unified(Canvas& canvas, const Area& area, const FileDiff& file, bool focused) {
+  Pen pen{framed(canvas, area, "Patch", {}, focused)};
   const std::string path =
       file.old_path == file.new_path ? file.new_path : file.old_path + " → " + file.new_path;
   draw(canvas, pen, {" ", Look::plain, {{path, Look::strong}}});

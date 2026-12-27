@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/order/order.hpp"
@@ -16,6 +17,7 @@ struct Facts {
   std::vector<std::uint32_t> imports{};
   bool operator==(const Facts&) const = default;
 };
+std::string many(std::uint64_t count, std::string_view noun);
 std::vector<Facts> facts(std::span<const ChangedFile> files, const Plan& planned,
                          const Links& links);
 }

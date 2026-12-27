@@ -1,6 +1,8 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <nlohmann/json.hpp>
@@ -26,6 +28,11 @@ std::string shown(const State& state, Size size) {
                                     {"looks", rows_of(looks(state, size))}};
   return json.dump(2, ' ', false, nlohmann::ordered_json::error_handler_t::replace) + "\n";
 }
+
+std::size_t cells_of(std::string_view text) {
+  return static_cast<std::size_t>(std::ranges::count_if(
+      text, [](char byte) { return (static_cast<unsigned char>(byte) & 0xC0U) != 0x80U; }));
+}
 }
 
 std::vector<std::string> rows_of(std::string_view text) {
@@ -35,6 +42,19 @@ std::vector<std::string> rows_of(std::string_view text) {
   }
   rows.pop_back();
   return rows;
+}
+
+std::vector<std::string> left_side(const State& state, Size size) {
+  std::vector<std::string> out{};
+  for (const std::string& row : rows_of(render(state, size))) {
+    out.push_back(row.substr(0, row.find("│", 1) + std::string_view("│").size()));
+  }
+  return out;
+}
+
+std::string boxed(std::string_view left, std::string_view right, std::size_t inside) {
+  return "│" + std::string(left) + std::string(inside - cells_of(left) - cells_of(right), ' ') +
+         std::string(right) + "│";
 }
 
 bool approved(std::string_view screen, const State& state) {
