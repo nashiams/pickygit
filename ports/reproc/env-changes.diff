@@ -1,0 +1,212 @@
+diff --git a/reproc/src/process.posix.c b/reproc/src/process.posix.c
+--- a/reproc/src/process.posix.c
++++ b/reproc/src/process.posix.c
+@@ -386,5 +386,5 @@ int process_start(pid_t *process,
+   char *const *parent = options.env.behavior == REPROC_ENV_EMPTY ? NULL
+                                                                  : environ;
+-  env = strv_concat(parent, options.env.extra);
++  env = strv_env(parent, options.env.extra);
+   if (env == NULL) {
+     goto finish;
+diff --git a/reproc/src/process.windows.c b/reproc/src/process.windows.c
+--- a/reproc/src/process.windows.c
++++ b/reproc/src/process.windows.c
+@@ -247,4 +247,26 @@ static LPPROC_THREAD_ATTRIBUTE_LIST setup_attribute_list(HANDLE *handles,
+   for ((i) = (l); (i) && *(i) != L'\0'; (i) = wcschr((i), L'\0') + 1)
+ 
++static size_t env_name_size(const wchar_t *entry)
++{
++  const wchar_t *equals = wcschr(entry + 1, L'=');
++  return equals == NULL ? wcslen(entry) : (size_t) (equals - entry);
++}
++
++static bool env_changed(const wchar_t *entry, const wchar_t *changes)
++{
++  const wchar_t *i = NULL;
++  size_t size = env_name_size(entry);
++
++  NULSTR_FOREACH(i, changes) {
++    if (env_name_size(i) == size &&
++        CompareStringOrdinal(entry, (int) size, i, (int) size, TRUE) ==
++            CSTR_EQUAL) {
++      return true;
++    }
++  }
++
++  return false;
++}
++
+ static wchar_t *env_concat(const wchar_t *a, const wchar_t *b)
+ {
+@@ -269,4 +291,8 @@ static wchar_t *env_concat(const wchar_t *a, const wchar_t *b)
+ 
+   NULSTR_FOREACH(i, a) {
++    if (env_changed(i, b)) {
++      continue;
++    }
++
+     wcscpy(c, i);
+     c += wcslen(i) + 1;
+@@ -274,4 +300,8 @@ static wchar_t *env_concat(const wchar_t *a, const wchar_t *b)
+ 
+   NULSTR_FOREACH(i, b) {
++    if (env_name_size(i) == wcslen(i)) {
++      continue;
++    }
++
+     wcscpy(c, i);
+     c += wcslen(i) + 1;
+diff --git a/reproc/src/strv.c b/reproc/src/strv.c
+--- a/reproc/src/strv.c
++++ b/reproc/src/strv.c
+@@ -1,4 +1,5 @@
+ #include "strv.h"
+ 
++#include <stdbool.h>
+ #include <stddef.h>
+ #include <stdlib.h>
+@@ -75,4 +76,73 @@ finish:
+ }
+ 
++static size_t env_name_size(const char *entry)
++{
++  const char *equals = strchr(entry, '=');
++  return equals == NULL ? strlen(entry) : (size_t) (equals - entry);
++}
++
++static bool env_changed(const char *entry, const char *const *changes)
++{
++  const char *const *j = NULL;
++  size_t size = env_name_size(entry);
++
++  STRV_FOREACH(j, changes) {
++    if (env_name_size(*j) == size && strncmp(entry, *j, size) == 0) {
++      return true;
++    }
++  }
++
++  return false;
++}
++
++char **strv_env(char *const *parent, const char *const *changes)
++{
++  char *const *i = NULL;
++  const char *const *j = NULL;
++  size_t size = 1;
++  size_t c = 0;
++
++  STRV_FOREACH(i, parent) {
++    size++;
++  }
++
++  STRV_FOREACH(j, changes) {
++    size++;
++  }
++
++  char **r = calloc(size, sizeof(char *));
++  if (!r) {
++    return NULL;
++  }
++
++  STRV_FOREACH(i, parent) {
++    if (env_changed(*i, changes)) {
++      continue;
++    }
++
++    r[c] = str_dup(*i);
++    if (!r[c]) {
++      return strv_free(r);
++    }
++
++    c++;
++  }
++
++  STRV_FOREACH(j, changes) {
++    if (strchr(*j, '=') == NULL) {
++      continue;
++    }
++
++    r[c] = str_dup(*j);
++    if (!r[c]) {
++      return strv_free(r);
++    }
++
++    c++;
++  }
++
++  return r;
++}
++
+ char **strv_free(char **l)
+ {
+diff --git a/reproc/src/strv.h b/reproc/src/strv.h
+--- a/reproc/src/strv.h
++++ b/reproc/src/strv.h
+@@ -5,3 +5,5 @@
+ char **strv_concat(char *const *a, const char *const *b);
+ 
++char **strv_env(char *const *parent, const char *const *changes);
++
+ char **strv_free(char **l);
+diff --git a/reproc++/include/reproc++/env.hpp b/reproc++/include/reproc++/env.hpp
+--- a/reproc++/include/reproc++/env.hpp
++++ b/reproc++/include/reproc++/env.hpp
+@@ -1,4 +1,7 @@
+ #pragma once
+ 
++#include <cstddef>
++#include <string>
++
+ #include <reproc++/detail/array.hpp>
+ #include <reproc++/detail/type_traits.hpp>
+@@ -35,4 +38,16 @@ private:
+   template <typename Env>
+   static const char *const *from(const Env &env);
++
++  static std::string entry(const std::string &line)
++  {
++    return line;
++  }
++
++  template <typename Pair>
++  static std::string entry(const Pair &pair)
++  {
++    return std::string(pair.first.begin(), pair.first.end()) + '=' +
++           std::string(pair.second.begin(), pair.second.end());
++  }
+ };
+ 
+@@ -40,28 +55,15 @@ template <typename Env>
+ const char *const *env::from(const Env &env)
+ {
+-  using name_size_type = typename Env::value_type::first_type::size_type;
+-  using value_size_type = typename Env::value_type::second_type::size_type;
+-
+   const char **envp = new const char *[env.size() + 1];
+   std::size_t current = 0;
+ 
+-  for (const auto &entry : env) {
+-    const auto &name = entry.first;
+-    const auto &value = entry.second;
+-
+-    // We add 2 to the size to reserve space for the '=' sign and the NUL
+-    // terminator at the end of the string.
+-    char *string = new char[name.size() + value.size() + 2];
++  for (const auto &item : env) {
++    const std::string line = entry(item);
++    char *string = new char[line.size() + 1];
+ 
+     envp[current++] = string;
+ 
+-    for (name_size_type i = 0; i < name.size(); i++) {
+-      *string++ = name[i];
+-    }
+-
+-    *string++ = '=';
+-
+-    for (value_size_type i = 0; i < value.size(); i++) {
+-      *string++ = value[i];
++    for (std::size_t i = 0; i < line.size(); i++) {
++      *string++ = line[i];
+     }
+ 
