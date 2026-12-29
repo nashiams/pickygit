@@ -51,6 +51,4 @@ void status(Canvas& canvas, const Area& area, const State& state);
 void plan_list(Canvas& canvas, const Area& area, const State& state);
 void file_tree(Canvas& canvas, const Area& area, const State& state);
 void real_log(Canvas& canvas, const Area& area, const State& state);
-std::size_t note(Canvas& canvas, const Area& area, const State& state);
-void popup(Canvas& canvas, const State& state);
 }

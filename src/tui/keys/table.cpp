@@ -1,19 +1,13 @@
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <span>
 #include <string>
 #include <string_view>
-#include <variant>
-#include <vector>
 
-#include "frame/frame.hpp"
 #include "tui/tui.hpp"
-#include "view/view.hpp"
 namespace pickygit {
 namespace tui_detail {
 namespace {
-constexpr std::size_t widest = 64;
 constexpr std::array anywhere{Panel::status, Panel::files, Panel::plan, Panel::commits,
                               Panel::patch};
 constexpr std::array on_plan{Panel::plan};
@@ -61,46 +55,6 @@ constexpr std::array keys{
     Key{"Z", "redo", anywhere},
     Key{"q", "quit and keep your place", anywhere},
 };
-
-Area centred(Canvas& canvas, std::size_t rows) {
-  const std::size_t width = std::min(canvas.size.width - 4, widest);
-  const std::size_t height = std::min(rows + 2, canvas.size.height - 4);
-  const Area area{(canvas.size.width - width) / 2, (canvas.size.height - height) / 2, width,
-                  height};
-  for (std::size_t top = area.top; top < area.top + area.height; ++top) {
-    put(canvas, area.left, top, Line(area.width, Cell{}));
-  }
-  return area;
-}
-
-void shown(Canvas&, const std::monostate&) {}
-
-void shown(Canvas& canvas, const Menu& menu) {
-  const Area inner = framed(canvas, centred(canvas, menu.choices.size()), menu.title,
-                            position(menu.at, menu.choices.size()), true);
-  std::size_t keyed{};
-  for (const Choice& choice : menu.choices) {
-    keyed = std::max(keyed, choice.key.size());
-  }
-  listed(canvas, inner, menu.choices.size(), menu.at, true, [&](std::size_t line) {
-    const Choice& choice = menu.choices[line];
-    return Row{{{choice.key, Look::hunk},
-                {std::string(keyed + 2 - choice.key.size(), ' '), Look::plain},
-                {choice.label, Look::plain}},
-               {}};
-  });
-}
-
-void shown(Canvas& canvas, const Prompt& prompt) {
-  const Area inner = framed(canvas, centred(canvas, 1), prompt.title, {}, true);
-  const std::vector<Line> lines = wrapped({{prompt.text, Look::plain}}, inner.width - 1, none);
-  put(canvas, inner.left, inner.top, lines.back());
-  put(canvas, inner.left + lines.back().size(), inner.top, {{"▏", Look::good}});
-}
-}
-
-void popup(Canvas& canvas, const State& state) {
-  std::visit([&canvas](const auto& open) { shown(canvas, open); }, state.popup);
 }
 }
 
