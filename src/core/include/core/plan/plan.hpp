@@ -74,6 +74,10 @@ using Graph = std::vector<std::vector<std::uint32_t>>;
 inline auto indexes(std::size_t count) {
   return std::views::iota(std::uint32_t{}, static_cast<std::uint32_t>(count));
 }
+inline std::vector<std::uint32_t> index_list(std::size_t count) {
+  const auto all = indexes(count);
+  return {all.begin(), all.end()};
+}
 std::string folder_of(std::string_view path);
 bool added(const FileDiff& diff);
 bool deleted(const FileDiff& diff);

@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <iterator>
 #include <map>
-#include <numeric>
 #include <ranges>
 #include <set>
 #include <span>
@@ -172,8 +171,7 @@ std::vector<std::uint32_t> groups_of(std::span<const Weights> files) {
   for (Entries& entries : found.files) {
     groups.push_back(Group{.entries = std::move(entries), .files = 1});
   }
-  std::vector<std::uint32_t> leader(files.size());
-  std::iota(leader.begin(), leader.end(), std::uint32_t{});
+  std::vector<std::uint32_t> leader = plan_detail::index_list(files.size());
   std::vector<std::uint32_t> live = leader;
   const auto rounds = 2 * static_cast<std::size_t>(std::bit_width(files.size()));
   for ([[maybe_unused]] const std::size_t step : std::views::iota(std::size_t{}, rounds)) {
@@ -212,8 +210,7 @@ std::vector<std::uint32_t> content_groups(std::span<const ChangedFile> files,
   for (const std::size_t at : std::views::iota(std::size_t{}, changed.size())) {
     weights.push_back(weights_of(files[changed[at]].diff.new_path, words[at], documents));
   }
-  std::vector<std::uint32_t> group(files.size());
-  std::iota(group.begin(), group.end(), std::uint32_t{});
+  std::vector<std::uint32_t> group = plan_detail::index_list(files.size());
   const std::vector<std::uint32_t> leaders = groups_of(weights);
   for (const std::size_t at : std::views::iota(std::size_t{}, changed.size())) {
     group[changed[at]] = changed[leaders[at]];

@@ -2,7 +2,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
-#include <numeric>
 #include <ranges>
 #include <span>
 #include <string>
@@ -52,8 +51,7 @@ std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files, std::
     paths.emplace(file.diff.new_path, at);
     ++at;
   }
-  std::vector<std::uint32_t> group(nodes);
-  std::iota(group.begin(), group.end(), std::uint32_t{});
+  std::vector<std::uint32_t> group = index_list(nodes);
   for (const auto& [path, owner] : paths) {
     for (const auto& inside :
          std::ranges::subrange(paths.lower_bound(path + "/"), paths.lower_bound(path + "0"))) {

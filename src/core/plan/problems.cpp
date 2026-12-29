@@ -2,7 +2,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
-#include <numeric>
 #include <ranges>
 #include <span>
 #include <string>
@@ -35,8 +34,7 @@ std::vector<std::uint32_t> highest(const Graph& next, std::span<const std::uint3
 }
 
 std::vector<std::uint32_t> commit_groups(std::span<const std::uint32_t> last, std::size_t nodes) {
-  std::vector<std::uint32_t> group(nodes);
-  std::iota(group.begin(), group.end(), std::uint32_t{});
+  std::vector<std::uint32_t> group = plan_detail::index_list(nodes);
   std::map<std::uint32_t, std::uint32_t> first_file;
   for (const std::uint32_t file : indexes(last.size())) {
     group[file] = last[file] == 0 ? file : first_file.try_emplace(last[file], file).first->second;

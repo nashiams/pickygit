@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cstdint>
 #include <vector>
 
 #include "changes.hpp"
@@ -57,5 +58,10 @@ TEST_CASE("the same input gives the same plan") {
   CHECK(plan(shuffled) == placed({0, 2, 2, 1}));
   CHECK(shown(files) == Shown{"lib/c.cpp", "src/a.cpp", "src/b.cpp"});
   CHECK(shown(shuffled) == Shown{"lib/c.cpp", "src/a.cpp", "src/b.cpp"});
+}
+
+TEST_CASE("the list of indexes counts from 0, and nothing has no index") {
+  CHECK(plan_detail::index_list(3) == std::vector<std::uint32_t>{0, 1, 2});
+  CHECK(plan_detail::index_list(0).empty());
 }
 }

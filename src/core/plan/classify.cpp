@@ -2,7 +2,6 @@
 #include <compare>
 #include <cstdint>
 #include <map>
-#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
@@ -85,8 +84,7 @@ std::vector<Place> group_places(std::span<const ChangedFile> files,
 }
 
 std::vector<std::uint32_t> ordered(std::span<const Key> keys) {
-  std::vector<std::uint32_t> order(keys.size());
-  std::iota(order.begin(), order.end(), std::uint32_t{});
+  std::vector<std::uint32_t> order = index_list(keys.size());
   std::ranges::sort(order, {}, [&keys](std::uint32_t at) -> const Key& { return keys[at]; });
   return order;
 }
