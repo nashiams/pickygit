@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -188,7 +189,11 @@ std::vector<std::string> edit_args(const std::string& editor, const std::string&
   const std::string_view rest = std::string_view(editor).substr(static_cast<std::size_t>(quoted));
   const std::string_view program = rest.substr(0, rest.find(quoted ? editor.front() : ' '));
   const std::string_view base = program.substr(program.find_last_of("/\\") + 1);
-  const std::vector<std::string> shaped = line_args(base.substr(0, base.rfind('.')), file, line);
+  std::string name(base.substr(0, base.rfind('.')));
+  for (char& letter : name) {
+    letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
+  }
+  const std::vector<std::string> shaped = line_args(name, file, line);
   std::vector<std::string> args{"-c", "alias.pickygit-edit=!" + editor, "pickygit-edit"};
   args.insert(args.end(), shaped.begin(), shaped.end());
   return args;

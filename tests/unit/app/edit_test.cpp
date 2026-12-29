@@ -83,6 +83,7 @@ TEST_CASE("e gives the line in the form lazygit's presets use, and other editors
       {"subl", colon},
       {"zed", colon},
       {"code", {"--goto", "--", at}},
+      {"Code.exe", {"--goto", "--", at}},
       {"xed", {"--line", "7", "--", file}},
       {"notepad", {file}},
       {"emacsclient", {file}},
