@@ -6,6 +6,7 @@
 
 #include "app/editor.hpp"
 #include "core/base.hpp"
+#include "core/diff/utf8.hpp"
 #include "files.hpp"
 #include "git/git.hpp"
 #include "git/repo.hpp"
@@ -38,8 +39,10 @@ Result<std::string> edit_message(const Repo& repo, const std::string& message) {
       })
       .and_then([&repo](const std::string& text) { return stripped(repo, text); })
       .and_then([&repo, &message](const std::string& edited) -> Result<std::string> {
-        if (stripped(repo, message) == edited) {
-          return std::unexpected(Error{Exit::usage, "title unchanged"});
+        const bool same = stripped(repo, message) == edited;
+        if (same || escape_non_utf8(edited) != edited) {
+          return std::unexpected(
+              Error{Exit::usage, same ? "title unchanged" : "the message is not UTF-8"});
         }
         return edited;
       });

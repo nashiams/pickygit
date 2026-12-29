@@ -201,6 +201,7 @@ TEST_CASE("R keeps no message when the editor leaves it as it was or fails") {
       {"exit 0\n", "title unchanged"},
       {"printf '\\n\\n' >> \"$3\"\n", "title unchanged"},
       {"printf 'new\\n' > \"$3\"\nexit 3\n", "the editor ended with exit 3"},
+      {"printf 'fix: caf\\351\\n' > \"$3\"\n", "the message is not UTF-8"},
       {"printf 'new\\n' > \"$3\"\n", "(not a usage error)"},
   };
   for (const auto& [body, message] : editors) {
