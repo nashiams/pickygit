@@ -95,21 +95,18 @@ if(WIN32)
 else()
   set(corpus "$ENV{HOME}/.cache/pickygit-corpus")
 endif()
-file(GLOB unit_entries LIST_DIRECTORIES true RELATIVE ${PROJECT_SOURCE_DIR}/tests/unit CONFIGURE_DEPENDS
-  ${PROJECT_SOURCE_DIR}/tests/unit/*)
-set(unit_folders "")
-foreach(entry IN LISTS unit_entries)
-  if(IS_DIRECTORY ${PROJECT_SOURCE_DIR}/tests/unit/${entry})
-    add_test(NAME unit.${entry} COMMAND pickygit_unit ${corpus} --test-suite-exclude=heavy
-      "--source-file=*unit?${entry}?*" WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
-    set_tests_properties(unit.${entry} PROPERTIES FIXTURES_REQUIRED corpus)
-    list(APPEND unit_folders "*unit?${entry}?*")
-  endif()
-endforeach()
-list(JOIN unit_folders "," unit_folders)
-add_test(NAME unit COMMAND pickygit_unit ${corpus} --test-suite-exclude=heavy
-  "--source-file-exclude=${unit_folders}" WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
-set_tests_properties(unit PROPERTIES FIXTURES_REQUIRED corpus)
+function(pickygit_test_files sources)
+  foreach(source IN LISTS sources)
+    file(RELATIVE_PATH path ${PROJECT_SOURCE_DIR}/tests ${source})
+    if(path MATCHES "^(.+)_test\\.cpp$")
+      string(REPLACE "/" "." name ${CMAKE_MATCH_1})
+      string(REPLACE "/" "?" pattern ${path})
+      add_test(NAME ${name} COMMAND ${ARGN} "--source-file=*${pattern}" WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+      set_tests_properties(${name} PROPERTIES FIXTURES_REQUIRED corpus)
+    endif()
+  endforeach()
+endfunction()
+pickygit_test_files("${unit_sources}" pickygit_unit ${corpus} --test-suite-exclude=heavy)
 if(PICKYGIT_HEAVY)
   add_test(NAME heavy.unit COMMAND pickygit_unit ${corpus} --test-suite=heavy
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
@@ -141,10 +138,9 @@ target_include_directories(pickygit_bin PRIVATE tests/unit)
 target_compile_definitions(pickygit_bin PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_bin PRIVATE pickygit_core pickygit_git reproc++ doctest::doctest
   nlohmann_json::nlohmann_json ApprovalTests::ApprovalTests)
-add_test(NAME bin COMMAND pickygit_bin ${corpus} $<TARGET_FILE:pickygit>
+pickygit_test_files("${bin_sources}" pickygit_bin ${corpus} $<TARGET_FILE:pickygit>
   $<TARGET_FILE:pickygit_assert_probe> $<TARGET_FILE:pickygit_bug_probe> $<TARGET_FILE:pickygit_unit>
-  $<TARGET_FILE:pickygit_keys_probe> ${missing_handle} WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
-set_tests_properties(bin PROPERTIES FIXTURES_REQUIRED corpus)
+  $<TARGET_FILE:pickygit_keys_probe> ${missing_handle})
 
 foreach(fuzz_target IN ITEMS diff_parser plan_json)
   add_executable(pickygit_fuzz_${fuzz_target} fuzz/${fuzz_target}.cpp)

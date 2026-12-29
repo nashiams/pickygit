@@ -26,7 +26,7 @@ FILES = {
                        "add_executable(calc_test tests/calc_test.cpp src/calc.cpp src/twin/half.cpp)",
                        "add_test(NAME unit COMMAND calc_test)",
                        "add_executable(pickygit_unit tests/unit/twin/half_test.cpp src/twin/half.cpp)",
-                       "add_test(NAME unit.twin COMMAND pickygit_unit)",
+                       "add_test(NAME unit.twin.half COMMAND pickygit_unit)",
                        "add_executable(grow_test tests/grow_test.cpp)", "add_test(NAME grow COMMAND grow_test)",
                        "add_test(NAME nap COMMAND ${CMAKE_COMMAND} -E sleep 1)",
                        "add_test(NAME gate.probe COMMAND ${CMAKE_COMMAND} -P ${PROJECT_SOURCE_DIR}/tests/gate/probe.cmake)",

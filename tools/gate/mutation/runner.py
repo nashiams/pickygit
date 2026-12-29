@@ -175,7 +175,7 @@ def first_try(d, exes, edits, limit):
     module = own_unit(d, exes, edits)
     if not module or run(["ninja", "-C", "build/check", "-k", "0", UNIT], cwd=d, timeout=1800)[0] != 0:
         return None
-    rc, out, err = ctest(d, ("-R", rf"^unit\.{module}$"), limit, True)
+    rc, out, err = ctest(d, ("-R", rf"^unit\.{module}\."), limit, True)
     return (rc, out, err) if rc != 0 else None
 
 

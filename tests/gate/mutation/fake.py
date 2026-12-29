@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 EXES = ["calc_test", "grow_test", "pickygit_unit"]
-NAMES = ["unit", "unit.twin", "nap", "gate.probe", "lint.loop", "lint.nap", "grow"]
+NAMES = ["unit", "unit.twin.half", "nap", "gate.probe", "lint.loop", "lint.nap", "grow"]
 WARNINGS = ["maybe-uninitialized", "array-bounds", "stringop-overflow", "stringop-overread", "stringop-truncation", "dangling-pointer",
             "use-after-free", "restrict", "free-nonheap-object", "null-dereference"]
 POSIX = ["-DCMAKE_CXX_CLANG_TIDY=", "-DPICKYGIT_SANITIZE=OFF", "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1 "]
@@ -36,7 +36,7 @@ def outcome(d, name, limit):
     calc = [x.strip() for x in text(d, "build/check/calc.cpp").split("\n")]
     step = [x.strip() for x in text(d, "tools/lint.cmake").split("\n") if x.strip().startswith("math(")]
     half = [x.strip() for x in text(d, "build/check/half.cpp").split("\n")]
-    if name == "unit.twin":
+    if name == "unit.twin.half":
         return "Passed" if half[1:2] == ["return a / 2;"] else "Failed"
     if name == "unit":
         tested = "== 5" in text(d, "build/check/calc_test.cpp") and half[4:5] == ["return a / 3;"]
