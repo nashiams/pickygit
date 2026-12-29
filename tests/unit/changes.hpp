@@ -95,8 +95,15 @@ class Change {
 
   Change& hunk(std::uint32_t old_start, std::uint32_t new_start,
                const std::vector<std::string>& lines = {}) {
-    file_.diff.hunks.push_back(
-        Hunk{.old_start = old_start, .new_start = new_start, .lines = lines});
+    const auto count = [&lines](char sign) {
+      return static_cast<std::uint32_t>(std::ranges::count_if(
+          lines, [sign](const std::string& line) { return line[0] == ' ' || line[0] == sign; }));
+    };
+    file_.diff.hunks.push_back(Hunk{.old_start = old_start,
+                                    .old_count = count('-'),
+                                    .new_start = new_start,
+                                    .new_count = count('+'),
+                                    .lines = lines});
     return *this;
   }
 
