@@ -261,9 +261,19 @@ std::string spelled(const Reader& reader, const Marks& marks, const Capture& cap
   return quoted;
 }
 
+std::string_view go_head(std::string_view code) {
+  const std::size_t last = code.rfind("import");
+  return code.substr(0, std::min({code.find("\nfunc ", last), code.find("\ntype ", last),
+                                  code.find("\nvar ", last), code.find("\nconst ", last)}));
+}
+
 std::optional<Read> read(const Reader& reader, std::string_view text, std::size_t& left) {
-  const Tree tree = parse(reader.row.grammar,
-                          reader.row.defused ? without_unclosed_comments(text) : std::string(text));
+  const std::string code = reader.row.defused ? without_unclosed_comments(text) : std::string(text);
+  const bool go = reader.row.modules == Modules::folder;
+  Tree tree = parse(reader.row.grammar, go ? go_head(code) : code);
+  if (go && ts_node_has_error(ts_tree_root_node(tree.get()))) {
+    tree = parse(reader.row.grammar, code);
+  }
   const TSNode root = ts_tree_root_node(tree.get());
   const std::optional<std::vector<Match>> matches = matches_of(reader, root, text);
   if (!matches) {

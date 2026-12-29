@@ -125,7 +125,7 @@ const std::vector<Read> broken_paths{
 const std::vector<Read> no_imports{
     {Modules::include, "a.cpp", "int x = 1;\n", {}},
     {Modules::include, "a.cpp", "", {}},
-    {Modules::folder, "cmd/main.go", "package main\n", {}},
+    {Modules::folder, "cmd/main.go", "package main\nfunc main() {}\n", {}},
     {Modules::folder, "cmd/main.go", "", {}},
     {Modules::dotted, "p/q.py", "x = 1\n", {}},
     {Modules::dotted, "p/q.py", "", {}},
@@ -235,6 +235,14 @@ TEST_CASE("imports are kept with just room for the parse's work, and one byte le
           std::optional(Code{.modules = row.modules, .imports = {row.import}}));
     CHECK(languages().code_of(row.path, text + std::string(row.room - 1, 'x') + "\n") ==
           std::optional(Code{.modules = row.modules, .imports = {}}));
+  }
+}
+
+TEST_CASE("go imports above code that is too much work to parse are found") {
+  const std::optional<Code> z = Code{.modules = Modules::folder, .imports = {"z"}};
+  for (const std::string head : {"func x() {}\n", "type x y\n", "var x y\n", "const x = 1\n"}) {
+    const std::string text = "package main\nimport \"z\"\n" + head + times("[]{", 300);
+    CHECK(languages().code_of("cmd/main.go", text) == z);
   }
 }
 }

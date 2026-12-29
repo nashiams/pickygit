@@ -33,4 +33,15 @@ TEST_CASE("an import after an unclosed /* is found") {
   CHECK(languages().code_of("cmd/main.go", "package main\ntype T struct { /*\nimport \"a\"\n") ==
         go({"a"}));
 }
+
+TEST_CASE("every import is found whatever stands around it") {
+  for (const std::string text :
+       {"package main\nimport (\n\t\"a\"\n/*\nfunc f\n*/\n\t\"b\"\n)\n",
+        "package main\nimport (\n\t\"a\"\n\t\"b\"\n)\n/*\nfunc f\n*/\nfunc main() {}\n",
+        "package main\nimport (\n\t\"a\"\n\t\"b\"\n)\nfunc main( {\n\tif {\ntype T struct\n",
+        "package main\r\nimport \"a\"\r\nvar x = 1\r\nimport \"b\"\r\nfunc main() {}\r\n"}) {
+    CAPTURE(text);
+    CHECK(languages().code_of("cmd/main.go", text) == go({"a", "b"}));
+  }
+}
 }
