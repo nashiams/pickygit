@@ -1,5 +1,4 @@
 #include <array>
-#include <cerrno>
 #include <chrono>
 #include <cstddef>
 #include <expected>
@@ -58,7 +57,7 @@ std::error_code appended(const std::filesystem::path& path, const std::string& t
   if (out << text << std::flush) {
     return {};
   }
-  return {errno, std::generic_category()};
+  return app_detail::stream_error();
 }
 
 Result<void> replaced(const Session& session, std::string_view name, const std::string& text) {
@@ -82,6 +81,9 @@ auto locked(const Session& session, const Work& work) -> decltype(work()) {
     if (std::filesystem::create_directory(lock, error)) {
       auto result = work();
       static_cast<void>(std::filesystem::remove(lock, error));
+      if (error) {
+        return cannot("delete", session, "plan.lock", error.message());
+      }
       return result;
     }
     if (std::chrono::steady_clock::now() >= deadline) {

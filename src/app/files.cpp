@@ -18,6 +18,11 @@ bool written(const std::filesystem::path& path, const std::string& text) {
 }
 }
 
+std::error_code stream_error() {
+  const std::error_code error(errno, std::generic_category());
+  return error ? error : std::make_error_code(std::errc::io_error);
+}
+
 std::error_code replaced(const std::filesystem::path& path, const std::string& text) {
   std::filesystem::path temp = path;
   temp += ".tmp";
@@ -29,7 +34,7 @@ std::error_code replaced(const std::filesystem::path& path, const std::string& t
   if (written(temp, text)) {
     std::filesystem::rename(temp, path, error);
   } else {
-    error = std::error_code(errno, std::generic_category());
+    error = stream_error();
   }
   if (error) {
     std::error_code ignored;
@@ -47,7 +52,7 @@ std::expected<std::string, std::error_code> read_text(const std::filesystem::pat
   std::string text(static_cast<std::size_t>(size), '\0');
   std::ifstream in(path, std::ios::binary);
   if (!in.read(text.data(), static_cast<std::streamsize>(size))) {
-    return std::unexpected(std::error_code(errno, std::generic_category()));
+    return std::unexpected(stream_error());
   }
   return text;
 }

@@ -2,7 +2,9 @@
 
 #include <chrono>
 #include <string>
+#include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "app/plan.hpp"
@@ -39,6 +41,16 @@ SavedPlan start_of(const Session& session) {
                    .plan = plan(session.files, *sample)};
 }
 
+std::string system_reason(std::errc posix_code, int windows_code) {
+  return std::error_code(posix() ? static_cast<int>(posix_code) : windows_code,
+                         std::system_category())
+      .message();
+}
+
+constexpr int access_denied = 5;
+const std::string denied = std::make_error_code(std::errc::permission_denied).message();
+const std::string not_empty = system_reason(std::errc::directory_not_empty, 145);
+const std::string is_folder = system_reason(std::errc::is_a_directory, access_denied);
 const Edit reword{Reword{.commit = 0, .title = "feat: one"}};
 const Edit note{SetNote{.commit = 0, .note = "why"}};
 }
@@ -92,8 +104,8 @@ TEST_CASE("a torn last line is cut before the next edit is written") {
   set_read_only(log, true);
   const std::string refused = usage_error(open_session(repo.path()));
   set_read_only(log, false);
-  CHECK(refused.starts_with("cannot write .git/pickygit/ops.jsonl: "));
-  CHECK(refused.size() > std::string("cannot write .git/pickygit/ops.jsonl: ").size());
+  CHECK(refused == "cannot write .git/pickygit/ops.jsonl: " +
+                       system_reason(std::errc::permission_denied, access_denied));
   Session again = opened(repo.path());
   CHECK(saved_file(repo, "ops.jsonl") == kept);
   CHECK(again.history.now == session.history.now);
@@ -166,10 +178,28 @@ TEST_CASE("a lock that can't be made gives the system's reason" * doctest::test_
   set_read_only(repo.path() + "/.git/pickygit", true);
   const std::string refused = usage_error(take(session, reword));
   set_read_only(repo.path() + "/.git/pickygit", false);
-  const std::string prefix = "cannot write .git/pickygit/plan.lock: ";
-  CHECK(refused.starts_with(prefix));
-  CHECK(refused != prefix + "another pickygit is writing; delete it if none is");
+  CHECK(refused == "cannot write .git/pickygit/plan.lock: " + denied);
   CHECK(session.history.now.version == 1);
+}
+
+TEST_CASE("a lock that can't be deleted gives the system's reason" * doctest::skip(!posix())) {
+  const Folder repo = real_change("cobra", "4f9ef8cdbb..ceb39aba25");
+  const Session session = opened(repo.path());
+  const std::string folder = repo.path() + "/.git/pickygit";
+  const Folder fake = temp_folder();
+  const std::string program = git_in(repo.path()).program;
+  make_script(fake.path() + "/git", "#!/bin/sh\ncase \" $* \" in *\" log \"*) /bin/chmod a-w '" +
+                                        folder + "' ;; esac\nexec '" + program + "' \"$@\"\n");
+  std::string refused;
+  {
+    const Variables path(
+        {{"PATH", joined({fake.path(), program.substr(0, program.find_last_of('/'))})}});
+    refused = usage_error(open_session(repo.path()));
+  }
+  set_read_only(folder, false);
+  CHECK(refused == "cannot delete .git/pickygit/plan.lock: " + denied);
+  remove_file(folder + "/plan.lock");
+  CHECK(opened(repo.path()).history.now == session.history.now);
 }
 
 TEST_CASE("a disk error leaves the plan and the log as they were") {
@@ -178,7 +208,7 @@ TEST_CASE("a disk error leaves the plan and the log as they were") {
   const std::string folder = repo.path() + "/.git/pickygit/";
   const std::string log = saved_file(repo, "ops.jsonl");
   write_file(folder + "plan.json.tmp/keep", "");
-  CHECK(usage_error(take(session, reword)).starts_with("cannot write .git/pickygit/plan.json: "));
+  CHECK(usage_error(take(session, reword)) == "cannot write .git/pickygit/plan.json: " + not_empty);
   CHECK(saved_file(repo, "ops.jsonl") == log);
   CHECK(session.history.now == start_of(session));
   remove_file(folder + "plan.json.tmp/keep");
@@ -186,8 +216,7 @@ TEST_CASE("a disk error leaves the plan and the log as they were") {
   set_read_only(folder + "ops.jsonl", true);
   const std::string refused = usage_error(take(session, reword));
   set_read_only(folder + "ops.jsonl", false);
-  CHECK(refused.starts_with("cannot write .git/pickygit/ops.jsonl: "));
-  CHECK(refused.size() > std::string("cannot write .git/pickygit/ops.jsonl: ").size());
+  CHECK(refused == "cannot write .git/pickygit/ops.jsonl: " + denied);
   CHECK(saved_file(repo, "ops.jsonl") == log);
   CHECK(session.history.now == start_of(session));
   took(session, reword);
@@ -198,15 +227,17 @@ TEST_CASE("a disk error leaves the plan and the log as they were") {
 TEST_CASE("a log or plan file that can't be written gives the path and the system's reason") {
   const Folder repo = real_change("cobra", "4f9ef8cdbb..ceb39aba25");
   const std::string folder = repo.path() + "/.git/pickygit/";
-  for (const std::string name : {"ops.jsonl", "ops.jsonl.tmp", "plan.json", "plan.json.tmp"}) {
+  const std::string folder_read =
+      posix() ? std::make_error_code(std::errc::is_a_directory).message() : denied;
+  const std::vector<std::pair<std::string, std::string>> messages{
+      {"ops.jsonl", "cannot read .git/pickygit/ops.jsonl: " + folder_read},
+      {"ops.jsonl.tmp", "cannot write .git/pickygit/ops.jsonl: " + not_empty},
+      {"plan.json", "cannot write .git/pickygit/plan.json: " + is_folder},
+      {"plan.json.tmp", "cannot write .git/pickygit/plan.json: " + not_empty}};
+  for (const auto& [name, message] : messages) {
     CAPTURE(name);
     write_file(folder + name + "/keep", "x");
-    const std::string message = usage_error(plan_uncommitted(repo.path()));
-    const std::string prefix = (name == "ops.jsonl" ? "cannot read" : "cannot write") +
-                               std::string(" .git/pickygit/") + name.substr(0, name.find(".tmp")) +
-                               ": ";
-    CHECK(message.starts_with(prefix));
-    CHECK(message.size() > prefix.size());
+    CHECK(usage_error(plan_uncommitted(repo.path())) == message);
     const bool logged = name.starts_with("plan");
     std::vector<std::string> names{"files.index", "files.index.log", name};
     if (logged) {
@@ -228,11 +259,9 @@ TEST_CASE("from a subfolder, the message names the git dir as git prints it ther
   const std::string git_dir = run_git(folder, {"rev-parse", "--git-dir"}).out;
   REQUIRE(git_dir.ends_with("/.git\n"));
   REQUIRE(git_dir != ".git\n");
-  const std::string prefix =
-      "cannot write " + git_dir.substr(0, git_dir.size() - 1) + "/pickygit/plan.json: ";
-  const std::string message = usage_error(plan_uncommitted(folder));
-  CHECK(message.starts_with(prefix));
-  CHECK(message.size() > prefix.size());
+  CHECK(usage_error(plan_uncommitted(folder)) == "cannot write " +
+                                                     git_dir.substr(0, git_dir.size() - 1) +
+                                                     "/pickygit/plan.json: " + is_folder);
 }
 
 TEST_CASE(
@@ -307,9 +336,7 @@ TEST_CASE("a log that can't be read stops with the reason and replaces nothing" 
   const std::string refused = usage_error(open_session(repo.path()));
   const std::string taken = usage_error(take(session, note));
   set_write_only(log, false);
-  const std::string prefix = "cannot read .git/pickygit/ops.jsonl: ";
-  CHECK(refused.starts_with(prefix));
-  CHECK(refused.size() > prefix.size());
+  CHECK(refused == "cannot read .git/pickygit/ops.jsonl: " + denied);
   CHECK(taken == refused);
   CHECK(saved_file(repo, "ops.jsonl") == kept);
   CHECK(opened(repo.path()).history.now == session.history.now);
@@ -322,8 +349,8 @@ TEST_CASE("plan.json left behind the log is written on the next open, and one in
   const std::string folder = repo.path() + "/.git/pickygit/";
   write_file(repo.path() + "/doc/new.md", "one\n");
   write_file(folder + "plan.json.tmp/keep", "");
-  CHECK(
-      usage_error(open_session(repo.path())).starts_with("cannot write .git/pickygit/plan.json: "));
+  CHECK(usage_error(open_session(repo.path())) ==
+        "cannot write .git/pickygit/plan.json: " + not_empty);
   remove_file(folder + "plan.json.tmp/keep");
   remove_file(folder + "plan.json.tmp");
   const Session carried_over = opened(repo.path());
