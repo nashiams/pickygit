@@ -44,6 +44,7 @@ struct Budget {
 };
 
 const std::vector<Read> syntax_errors{
+    {Modules::crate, "src/lib.rs", "if x {\n) mod z;\n", {}},
     {Modules::include,
      "a.cpp",
      "#include \"a.hpp\"\nint f( {\n#include \"in.hpp\"\n}\n#include \"out.hpp\"\n",

@@ -208,7 +208,7 @@ std::vector<std::uint32_t> set_aside(TSNode root) {
       edges.push_back(ts_node_start_byte(node));
       edges.push_back(ts_node_end_byte(node));
     }
-    return !ts_node_is_extra(node);
+    return !ts_node_is_extra(node) && ts_node_has_error(node);
   });
   return edges;
 }
