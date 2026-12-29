@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.0
+
+The review: in a terminal, `pickygit` now opens a screen where you read and change the plan.
+
+- The screen is laid out and keyed like lazygit: `[1] Status`, `[2] Files`, `[3] Plan`,
+  `[4] Commits`, and a main view with each commit's note and patch.
+- You can mark a commit reviewed with `x`, move hunks or lines, squash, reorder, reword, leave
+  changes out and comment. `z` undoes and `Z` redoes.
+- Every edit is saved at once in `<git dir>/pickygit/`. Nothing is written to git: applying the
+  plan comes in 0.3.0.
+- Each commit has a draft title in the style of the repository's own commits, and a note with
+  facts pickygit can prove.
+- Files that change for one reason are grouped by their content.
+- When stdin or stdout is not a terminal, or `TERM` is `dumb`, the plan is printed as one line of
+  JSON, now schema 2, with titles, notes and problems. It exits with 1 when there are problems,
+  and with 0 otherwise.
+- Opening a Go change is faster than in 0.1.0: Kubernetes v1.20.0 to v1.30.0 without vendor
+  (20,696 files) went from 52.6 to 29.9 s on Windows and from 27.3 to 17.9 s on Linux, both on
+  GitHub's machines.
+- Python, TypeScript and C++ changes open 11 to 20% slower than in 0.1.0: Django 5.0 to 5.1
+  (1,140 files) went from 6.9 to 8.0 s on Windows and from 3.5 to 3.9 s on Linux.
+- The release archives now carry the notice for FTXUI, which draws the screen.
+
 ## 0.1.0
 
 The plan: run with no arguments in a git repository, `pickygit` now plans your uncommitted change.
