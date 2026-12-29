@@ -147,6 +147,8 @@ ROWS = [
       'tests/unit/p_test.cpp: test names a prose or source file: "plan.txt"']),
     (TESTS, [("tests/unit/q_test.cpp", None, 'TEST_CASE("empty") {\n  int x = 1;\n}\nTEST_CASE("checked") {\n  CHECK(x == 1);\n}\n')],
      ['tests/unit/q_test.cpp: TEST_CASE("empty") { has no CHECK or REQUIRE']),
+    *((TESTS, [(rel, None, 'TEST_CASE("t") {\n  CHECK(f() == 1);\n}\n')],
+       [f"{rel}: a TEST_CASE outside a *_test.cpp file, so no ctest entry runs it"]) for rel in ("tests/bin/t.cpp", "tests/unit/a/t.hpp")),
     (TESTS, [("tests/unit/r_test.cpp", None, 'TEST_CASE("r") {\n  CHECK(true);\n  REQUIRE(1);\n  CHECK(!false);\n}\n')],
      [f"tests/unit/r_test.cpp: assertion that cannot fail: {a}" for a in ("CHECK(true)", "REQUIRE(1)", "CHECK(!false)")]),
     (TESTS, [("tests/s.cmake", None, f"{FLOOR}\nfile(READ ${{ROOT}}/src/a.cpp text)\nfile(STRINGS ${{ROOT}}/README.md lines)\n")],

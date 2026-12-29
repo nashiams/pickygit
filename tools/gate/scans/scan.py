@@ -100,6 +100,8 @@ def scan_tests(root, files):
                         if not (corpus_readme.fullmatch(text[m.start():m.end()])
                                 and any(first <= m.start() < end for first, end in carried))]
             errs += [f"{rel}: test names a prose or source file: {x[:80]}" for x in literals if prose.search(x)]
+            if re.match(r"tests/(unit|bin)/", rel) and not rel.endswith("_test.cpp") and re.search(r"\bTEST_CASE\w*\s*\(", code):
+                errs.append(f"{rel}: a TEST_CASE outside a *_test.cpp file, so no ctest entry runs it")
             for chunk in re.split(r"\bTEST_CASE\s*\(", text)[1:]:
                 if not re.search(r"\b(CHECK|REQUIRE)\w*\s*\(", chunk):
                     errs.append(f"{rel}: TEST_CASE({chunk.split(chr(10), 1)[0][:60]} has no CHECK or REQUIRE")
