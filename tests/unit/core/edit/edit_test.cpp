@@ -210,6 +210,25 @@ TEST_CASE("undo replays the edits that stand; redo goes until a new edit") {
   CHECK(history.now.plan.commits[0].note == "n");
 }
 
+TEST_CASE("words and marks replay as they were made; a move that empties a commit drops it") {
+  std::vector<Edit> edits{
+      MarkReviewed{.commit = 0, .reviewed = false}, SetNote{.commit = 1, .note = "n"},
+      AddComment{.commit = 0, .comment = {.text = "x"}}, Reword{.commit = 1, .title = "fix: c"}};
+  Plan made = start();
+  for (const Edit& edit : edits) {
+    made = after(edit, made).value_or(Plan{});
+  }
+  CHECK(replayed(slots, start(), edits) == made);
+  CHECK(made.spots == start().spots);
+  edits.emplace_back(moving({"b.cpp:7", "c.png:0"}, in(0)));
+  edits.emplace_back(Reword{.commit = 1, .title = "gone"});
+  edits.emplace_back(Reword{.commit = 0, .title = "kept"});
+  const Plan replay = replayed(slots, start(), edits);
+  CHECK(laid_out(files, replay) == Laid{"#1 a.cpp:3 a.cpp:20 b.cpp:7 c.png:0"});
+  REQUIRE(replay.commits.size() == 1);
+  CHECK(replay.commits[0].title == "kept");
+}
+
 TEST_CASE("carried over, whole files stay, lines past a deleted one move up, comments follow") {
   const auto noted = [](Commit commit, const std::vector<Comment>& comments) {
     commit.comments = comments;

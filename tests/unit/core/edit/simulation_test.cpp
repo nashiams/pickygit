@@ -231,6 +231,56 @@ TEST_CASE("random edits, undos and redos on real changes keep the plan whole") {
                      2, 80) == every_kind);
 }
 
+TEST_CASE("a long mixed list of edits, replayed at once, ends where doing them one by one does") {
+  const Folder folder = real_change("cobra", "adbc881390..7e34714457");
+  const Planned planned = planned_in(folder.path());
+  const std::vector<Slot> slots = slots_of(planned.files);
+  Dice dice{.random = std::mt19937(7)};
+  std::vector<Edit> edits;
+  std::set<std::size_t> kinds;
+  std::size_t refused = 0;
+  Plan one_by_one = planned.plan;
+  for (std::uint32_t at = 0; at < 1000; ++at) {
+    const Step step = random_step(dice, slots, one_by_one.commits.size());
+    if (!std::holds_alternative<Edit>(step)) {
+      continue;
+    }
+    edits.push_back(std::get<Edit>(step));
+    std::optional<Plan> next = edited(slots, one_by_one, edits.back());
+    if (next) {
+      kinds.insert(edits.back().index());
+      one_by_one = std::move(*next);
+    } else {
+      ++refused;
+    }
+  }
+  CHECK(kinds.size() == std::variant_size_v<Edit>);
+  CHECK(refused > 0);
+  CHECK(replayed(slots, planned.plan, edits) == one_by_one);
+}
+
+TEST_CASE("a long run of squashes, replayed at once, ends where one by one does, none empty") {
+  const Folder folder = real_change("hono", "602ee7762c..92a154668f");
+  const std::vector<Slot> slots = slots_of(planned_in(folder.path()).files);
+  REQUIRE(slots.size() > 50);
+  Plan apart{.commits = std::vector<Commit>(slots.size()), .spots = {}};
+  for (std::uint32_t slot = 0; slot < slots.size(); ++slot) {
+    apart.spots.push_back({in(slot)});
+  }
+  Dice dice{.random = std::mt19937(7)};
+  std::vector<Edit> edits;
+  Plan one_by_one = apart;
+  for (std::size_t left = slots.size(); left > 2; --left) {
+    edits.emplace_back(Squash{.commit = 1 + dice.below(left - 1), .keep_lower = true});
+    one_by_one = edited(slots, one_by_one, edits.back()).value_or(Plan{});
+    REQUIRE(one_by_one.commits.size() == left - 1);
+  }
+  const Plan replay = replayed(slots, apart, edits);
+  CHECK(replay == one_by_one);
+  CHECK(replay.commits.size() == 2);
+  CHECK(pieces_of(replay).size() == 2);
+}
+
 TEST_CASE("random edits on every quick change, longer" * doctest::timeout(600) *
           doctest::test_suite("heavy")) {
   Changes changes;

@@ -51,14 +51,15 @@ void drop_empty(Plan& plan) {
     }
   }
   std::vector<std::uint32_t> to(holds.size());
-  std::vector<Commit> kept;
+  std::uint32_t kept = 0;
   for (const std::uint32_t at : indexes(holds.size())) {
-    to[at] = static_cast<std::uint32_t>(kept.size());
-    if (holds[at]) {
-      kept.push_back(std::move(plan.commits[at]));
+    to[at] = kept;
+    kept += holds[at] ? 1U : 0U;
+    if (to[at] != at) {
+      plan.commits[to[at]] = std::move(plan.commits[at]);
     }
   }
-  plan.commits = std::move(kept);
+  plan.commits.resize(kept);
   renumber(plan, [&to](std::uint32_t at) { return to[at]; });
 }
 
@@ -249,11 +250,16 @@ void follow_comments(Plan& plan, const std::map<Anchor, Anchor>& anchors) {
     }
   }
 }
+
+void carry_out(std::span<const Slot> slots, Plan& plan, const Edit& edit) {
+  std::visit([&slots, &plan](const auto& each) { perform(slots, plan, each); }, edit);
+  drop_empty(plan);
+}
 }
 
 Plan replayed(std::span<const Slot> slots, Plan plan, std::span<const Edit> edits) {
   for (const Edit& edit : edits) {
-    plan = edited(slots, plan, edit).value_or(plan);
+    carry_out(slots, plan, edit);
   }
   return plan;
 }
@@ -277,8 +283,7 @@ bool record(EditHistory& history, const Step& step) {
 
 std::optional<Plan> edited(std::span<const Slot> slots, const Plan& plan, const Edit& edit) {
   Plan next = plan;
-  std::visit([&slots, &next](const auto& each) { perform(slots, next, each); }, edit);
-  drop_empty(next);
+  carry_out(slots, next, edit);
   if (next == plan) {
     return std::nullopt;
   }
