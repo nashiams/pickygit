@@ -31,6 +31,7 @@ FILES = {
                        "add_test(NAME nap COMMAND ${CMAKE_COMMAND} -E sleep 1)",
                        "add_test(NAME gate.probe COMMAND ${CMAKE_COMMAND} -P ${PROJECT_SOURCE_DIR}/tests/gate/probe.cmake)",
                        "add_test(NAME lint.loop COMMAND ${CMAKE_COMMAND} -P ${PROJECT_SOURCE_DIR}/tools/lint.cmake)",
+                       "set_tests_properties(lint.loop PROPERTIES LABELS quick)",
                        "add_test(NAME lint.nap COMMAND ${CMAKE_COMMAND} -E sleep 1)"],
     "tests/gate/probe.cmake": ["cmake_minimum_required(VERSION 3.29)", "set(ok 1)", "if(NOT ok)", "  message(FATAL_ERROR wrong)",
                                "endif()"],

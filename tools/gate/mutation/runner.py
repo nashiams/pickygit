@@ -26,7 +26,7 @@ UNIT = "pickygit_unit"
 MEMORY_MB = os.environ.get("GATE_MEMORY_MB", "4096" if os.name == "nt" else "3072")
 CAPPED = [sys.executable, str(Path(__file__).resolve().parents[1] / "capped.py"), MEMORY_MB]
 PASSED = re.compile(r"Test +#\d+: (\S+) [ .]*Passed +([\d.]+) sec")
-TIMED_OUT = re.compile(r"(?m)^\s*\d+ - (\S+) \(Timeout\)\s*$")
+TIMED_OUT = re.compile(r"(?m)^\s*\d+ - (\S+) \(Timeout\)")
 
 
 class Result(NamedTuple):

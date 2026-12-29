@@ -102,7 +102,7 @@ def ctest(d, args, env):
         if stop and found[-1][1] != "Passed":
             break
     out = "".join(f"Test #{NAMES.index(n) + 1}: {n} ... {r} {s:.2f} sec\n" for n, r, s in found)
-    out += "".join(f"  {NAMES.index(n) + 1} - {n} ({r.strip('*')})\n" for n, r, _ in found if r != "Passed")
+    out += "".join(f"  {NAMES.index(n) + 1} - {n} ({r.strip('*')}){'    quick' * (n == 'lint.loop')}\n" for n, r, _ in found if r != "Passed")
     return (8 if any(r != "Passed" for _, r, _ in found) else 0), out, ""
 
 
