@@ -107,7 +107,7 @@ jobs:
             echo
             cat build/release/vcpkg_installed/*/share/nlohmann-json/copyright
             for port in tree-sitter tree-sitter-cpp tree-sitter-go tree-sitter-python \
-              tree-sitter-rust tree-sitter-typescript reproc; do
+              tree-sitter-rust tree-sitter-typescript reproc ftxui; do
               echo
               echo "pickygit includes $port, under this license:"
               echo
