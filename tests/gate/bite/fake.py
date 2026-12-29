@@ -59,8 +59,11 @@ def ctest(root, args):
 def clang_format(root, args):
     if setup().get("unformatted"):
         return 1, "", "clang-format: broken"
-    if args[:1] != ["-i"] or not args[1:] or not all((root / rel).is_file() for rel in args[1:]):
+    paths = [Path(name) for name in args[2:]]
+    if args[:2] != ["-i", f"--style=file:{root / '.clang-format'}"] or not paths or not all(p.is_file() for p in paths):
         return 1, "", f"clang-format: unexpected {args}"
+    if any(p.name != "stdin.cpp" for p in paths):
+        return 1, "", f"clang-format: sorts includes by {paths}, the lint by stdin.cpp"
     return 0, "", ""
 
 

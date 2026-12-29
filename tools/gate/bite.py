@@ -1,6 +1,7 @@
 import json
 import math
 import re
+import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
@@ -199,9 +200,17 @@ def trial(root, edits, new_files, fmt_paths, tests):
                 d.mkdir()
             (root / rel).write_bytes(content.encode())
         if fmt_paths:
-            code, out, err = run(["clang-format", "-i", *sorted(fmt_paths)], cwd=root)
-            if code != 0:
-                raise RuntimeError("clang-format failed on the probes:\n" + tail(out + err, 20))
+            with tempfile.TemporaryDirectory() as folder:
+                copies = {rel: Path(folder, str(at), "stdin.cpp") for at, rel in enumerate(sorted(fmt_paths))}
+                for rel, copy in copies.items():
+                    copy.parent.mkdir()
+                    copy.write_bytes((root / rel).read_bytes())
+                code, out, err = run(["clang-format", "-i", f"--style=file:{root / '.clang-format'}",
+                                      *map(str, copies.values())], cwd=root)
+                if code != 0:
+                    raise RuntimeError("clang-format failed on the probes:\n" + tail(out + err, 20))
+                for rel, copy in copies.items():
+                    (root / rel).write_bytes(copy.read_bytes())
         rc, out, err = run(["cmake", "--build", "build/check", "--", "-k", "0"], cwd=root, timeout=1800)
         if rc != 0 or not tests:
             return rc, out + err, None, ""
