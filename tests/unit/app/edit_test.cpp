@@ -199,10 +199,13 @@ TEST_CASE("R keeps no message when the editor leaves it as it was or fails") {
   write_file(editing.repo.path() + "/.git/pickygit/COMMIT_EDITMSG", "");
   const std::vector<std::pair<std::string, std::string>> editors{
       {"exit 0\n", "title unchanged"},
+      {"exit 130\n", "title unchanged"},
       {"printf '\\n\\n' >> \"$3\"\n", "title unchanged"},
       {"printf 'new\\n' > \"$3\"\nexit 3\n", "the editor ended with exit 3"},
       {"printf 'fix: caf\\351\\n' > \"$3\"\n", "the message is not UTF-8"},
       {"printf 'new\\n' > \"$3\"\n", "(not a usage error)"},
+      {"printf 'new\\n' > \"$3\"\nexit 130\n", "(not a usage error)"},
+      {"printf 'new\\n' > \"$3\"\nexit 131\n", "(not a usage error)"},
   };
   for (const auto& [body, message] : editors) {
     CAPTURE(body);

@@ -1,7 +1,9 @@
 #include <windows.h>
 
+#include <csignal>
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -33,5 +35,18 @@ std::vector<std::filesystem::path> git_candidates() {
     found.push_back(std::filesystem::path(folder.begin(), folder.end()) / "git.exe");
   }
   return found;
+}
+
+std::function<void()> lend_terminal() {
+  DWORD in{};
+  DWORD out{};
+  static_cast<void>(GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &in));
+  static_cast<void>(GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &out));
+  static_cast<void>(std::signal(SIGINT, SIG_IGN));
+  return [in, out] {
+    static_cast<void>(std::signal(SIGINT, SIG_DFL));
+    static_cast<void>(SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), in));
+    static_cast<void>(SetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), out));
+  };
 }
 }

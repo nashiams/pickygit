@@ -276,13 +276,16 @@ Result<void> Git::edit(const std::string& file, std::size_t line) const {
   options.redirect.parent = true;
   options.working_directory = folder.c_str();
   reproc::process process{};
+  const auto give_back = lend_terminal();
   const std::error_code started = process.start(command, options);
   const auto [status, waited] = process.wait(reproc::infinite);
+  give_back();
   const std::error_code error = started ? started : waited;
   if (error) {
     return failure(args, error.message());
   }
-  if (status != 0) {
+  constexpr std::array fine_or_ctrl_c{0, 130, 131};
+  if (!std::ranges::contains(fine_or_ctrl_c, status)) {
     return std::unexpected(
         Error{Exit::usage, "the editor ended with exit " + std::to_string(status)});
   }

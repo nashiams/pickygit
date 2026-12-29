@@ -1,5 +1,10 @@
+#include <termios.h>
+#include <unistd.h>
+
+#include <csignal>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <ranges>
 #include <string>
@@ -21,5 +26,17 @@ std::vector<std::filesystem::path> git_candidates() {
     found.push_back(std::filesystem::path(folder.begin(), folder.end()) / "git");
   }
   return found;
+}
+
+std::function<void()> lend_terminal() {
+  termios modes{};
+  static_cast<void>(tcgetattr(STDIN_FILENO, &modes));
+  static_cast<void>(std::signal(SIGINT, SIG_IGN));
+  static_cast<void>(std::signal(SIGQUIT, SIG_IGN));
+  return [modes] {
+    static_cast<void>(std::signal(SIGINT, SIG_DFL));
+    static_cast<void>(std::signal(SIGQUIT, SIG_DFL));
+    static_cast<void>(tcsetattr(STDIN_FILENO, TCSANOW, &modes));
+  };
 }
 }
