@@ -70,6 +70,6 @@ TEST_CASE("a base that git cannot list gives git's error") {
   const Folder folder = fixture_from(commit("first", blob("c.txt", "new\n")));
   const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
   const Uncommitted change{.base = std::string(40, 'f'), .tree = {}, .diff = {}, .branch = {}};
-  CHECK(!read_sample(repo, change));
+  CHECK(usage_error(read_sample(repo, change)) == "git ls-tree failed: fatal: not a tree object");
 }
 }

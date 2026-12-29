@@ -25,11 +25,12 @@ TEST_CASE("with no git on PATH, pickygit says so") {
 
 TEST_CASE("a git older than 2.36 first on PATH is refused, where a script can stand in for git" *
           doctest::skip(!posix())) {
-  const Folder repo = fixture("states/old_git");
-  const std::string program = git_in(repo.path()).program;
+  const Folder folder = temp_folder();
+  const std::string program = git_in(folder.path()).program;
+  make_script(folder.path() + "/git", "#!/bin/sh\necho 'git version 2.35.9'\n");
   const Variables path(
-      {{"PATH", joined({repo.path(), program.substr(0, program.find_last_of("/\\"))})}});
-  CHECK(pickygit_in(repo.path()) ==
+      {{"PATH", joined({folder.path(), program.substr(0, program.find_last_of("/\\"))})}});
+  CHECK(pickygit_in(folder.path()) ==
         Ran{2, "", "pickygit: git 2.36 or newer is needed, found 2.35.9\n"});
 }
 

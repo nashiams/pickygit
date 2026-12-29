@@ -56,6 +56,10 @@ TEST_CASE("a failing run names the subcommand and git's first fatal or error lin
         "git checkout failed: error: pathspec 'HEAD~1000' did not match any file(s) known to git");
   CHECK(usage_error(git.run({"cat-file"})) ==
         "git cat-file failed: usage: git cat-file <type> <object>");
+  CHECK(run_git(repo.path(), {"branch", "twin"}).status == 0);
+  CHECK(run_git(repo.path(), {"tag", "twin"}).status == 0);
+  CHECK(usage_error(git.run({"rev-parse", "--verify", "twin~1000"})) ==
+        "git rev-parse failed: fatal: Needed a single revision");
   CHECK(usage_error(git.run({"rev-parse", "--verify", "--quiet", "nope"})) ==
         "git rev-parse failed: ");
   CHECK(git.run({"rev-parse", "HEAD"}) == "db3ddb5cf4968b320ea21f6ee5c2d2202a2e7b22\n");
@@ -192,11 +196,12 @@ TEST_CASE("a folder named git on PATH is passed over") {
 }
 
 TEST_CASE("the first git on PATH must be 2.36 or newer") {
-  const Folder repo = fixture("states/old_git");
-  const std::string program = git_in(repo.path()).program;
+  const Folder folder = temp_folder();
+  const std::string program = git_in(folder.path()).program;
+  make_script(folder.path() + "/git", "#!/bin/sh\necho 'git version 2.35.9'\n");
   const Variables path(
-      {{"PATH", joined({repo.path(), program.substr(0, program.find_last_of("/\\"))})}});
-  const Result<Git> found = find_git(repo.path());
+      {{"PATH", joined({folder.path(), program.substr(0, program.find_last_of("/\\"))})}});
+  const Result<Git> found = find_git(folder.path());
   if (posix()) {
     CHECK(usage_error(found) == "git 2.36 or newer is needed, found 2.35.9");
   } else {
