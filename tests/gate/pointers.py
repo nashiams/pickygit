@@ -8,6 +8,9 @@ from scans.scan import scan_cpp
 POINTER = "pointer type, which rule 9 allows only in main's argv and the fuzz entry point"
 HIDDEN = "pointer held without a written *, which rule 9 forbids"
 TWO = "two levels of indirection"
+NULLED = "compares with nullptr, which only a pointer needs"
+CALLED = "dereferences a call's result, where a pointer can hide"
+SHIFTED = "arithmetic on .data() or .c_str(), which is pointer arithmetic"
 APPLE = "missing from Apple clang's libc++ on macos-15, so the macOS CI build fails (CI run 48951705967)"
 WORDS = ["int", "char", "core::Plan", "const char", "std::uint8_t", "Hunk"]
 TEMPLATES = ["std::vector<int>", "std::optional<Plan>", "std::array<int, 2>"]
@@ -25,7 +28,13 @@ KEEP = ["int main(int argc, char* argv[]) {",
         "  bool both = left && right;",
         "  const auto [written, error] = process.write(rest.data(), rest.size());",
         "  for (auto& item : items) {",
-        "  for (std::size_t i = 0; i < items.size(); ++i) {"]
+        "  for (std::size_t i = 0; i < items.size(); ++i) {",
+        "  const std::size_t total = count * size(items);",
+        "  const std::size_t area = (width) * height(x);",
+        "  const int tail = items[at] * scale(x);",
+        "  const std::size_t past = text.size() + offset(x) - text.size();",
+        "  const bool same = left == right;",
+        "  options.redirect.err.path = log.empty() ? nullptr : log.c_str();"]
 FUNCTIONS = ["getenv", "strchr", "strrchr", "strstr", "strpbrk", "memchr", "fopen", "tmpfile", "setlocale", "strerror",
              "localtime", "gmtime", "asctime", "ctime"]
 CALLS = ["source.c_str()", "buffer.data()", "tree_sitter_python()", "tree_sitter_typescript()"] + [
@@ -66,6 +75,25 @@ LEXED = [('  auto s = "a\\"b"; int* p = make();', 'auto s = "    "; int* p = mak
          ('  auto r = R"(x)"; int* p = make();', 'auto r = R"( )"; int* p = make();'),
          ("  auto c = L'a'; int* p = make();", "auto c = L' '; int* p = make();"),
          ('  auto r = R"x(a)"b)x"; int* p = make();', 'auto r = R"x(    )x"; int* p = make();')]
+HELD_FORMS = [
+    ("  if (entries[at] == nullptr) {", "  if (entries.empty()) {", NULLED),
+    ("  if (nullptr != found) {", "  if (found) {", NULLED),
+    ("  const bool gone = at ==\n      nullptr;", "  const bool gone = at ==\n      0;", NULLED),
+    ("  return environment_of(*_NSGetEnviron());", "  return environment_of(own_environment());", CALLED),
+    ("  const TSLanguage& language = *tree_sitter_go();", "  const Language& language = go_language();", CALLED),
+    ("  planned.plan = *std::move(saved);", "  planned.plan = std::move(*saved);", CALLED),
+    ("  return *items.begin();", "  return items.front();", CALLED),
+    ("  use(**table());", "  use(table());", CALLED),
+    ("  use(*(make()));", "  use(make());", CALLED),
+    ("  const int first = *std::get<0>(pair);", "  const int first = std::get<0>(pair);", CALLED),
+    ("  const bool full = !*ready->all.at(key)();", "  const bool full = !ready->all.at(key)();", CALLED),
+    ("  entry = std::wstring_view(entry.data() + entry.size() + 1);", "  entry = entry.substr(entry.size() + 1);", SHIFTED),
+    ("  std::string_view rest(text.data() + at, size);", "  std::string_view rest = text.substr(at, size);", SHIFTED),
+    ("  const std::size_t gap = end.data() - start.data();", "  const std::size_t gap = end.size() - start.size();", SHIFTED),
+    ("  const char first = name.c_str()[0];", "  const char first = name[0];", SHIFTED),
+    ("  view = std::string_view(1 + name.c_str());", "  view = std::string_view(name).substr(1);", SHIFTED),
+    ("  const char last = buffer->data()[size - 1];", "  const char last = buffer->back();", SHIFTED),
+    ("  view = std::string_view(at +\n      items[0]->data());", "  view = std::string_view(at +\n      items[0]->size());", SHIFTED)]
 WIDE = ["int wmain(int argc, wchar_t* argv[]) {", "  const std::span<wchar_t*> args(argv, count);"]
 
 
@@ -81,6 +109,9 @@ def pointer_forms(rng):
         (f"  auto {name} = source.c_str();", f"  auto {name} = source.size();", [HIDDEN]),
         (f"  const auto {name} = buffer.data();", f"  const auto {name} = buffer.size();", [HIDDEN]),
         (f'  auto {name} = std::getenv("{var}");', f'  auto {name} = std::string("{var}");', [HIDDEN]),
+        (f"  if ({name} == nullptr) {{", f"  if ({name}.empty()) {{", [NULLED]),
+        (f"  use(*make_{name}());", f"  use(make_{name}());", [CALLED]),
+        (f"  view = std::string_view({name}.data() + 1);", f"  view = std::string_view({name}).substr(1);", [SHIFTED]),
         ("int main(int argc, char** argv) {", "int main(int argc, char* argv[]) {", [POINTER]),
         (f"  goto {name};", "  break;", ["goto"]),
         (f"  setjmp({name});", f"  set_mode({name});", ["setjmp/longjmp"]),
@@ -146,6 +177,7 @@ def fixed():
     plan = "src/core/plan/plan.cpp"
     found = [(plan, bad, [f"{HIDDEN}: {bad.split(chr(10))[0].strip()}"], good) for bad, good in HIDDEN_FORMS]
     found += [(plan, bad, [f"loop without a bound: {bad.split(chr(10))[0].strip()}"], good) for bad, good in LOOPS]
+    found += [(plan, bad, [f"{what}: {bad.split(chr(10))[0].strip()}"], good) for bad, good, what in HELD_FORMS]
     found += [(plan, bad, [f"{what}: {bad.strip()}"], good) for bad, good, what in CALL_FORMS]
     found += [("src/core/plan/plan.cpp", bad, [f"{POINTER}: {masked}"], bad.replace("int*", "int&")) for bad, masked in LEXED]
     found += [(rel, line, [f"{POINTER}: {line.strip()}"], None) for line in WIDE

@@ -28,6 +28,15 @@ HIDDEN_POINTERS = re.compile(
     r"(?:std::(?:make_)?(?:pair|tuple)\b[^;(){]*)?[({][^;()]*\.(c_str|data)\s*\("
     r"|\bauto\b[^;=({:)]*(=|\{|\()\s*[^;]*\.(c_str|data)\s*\(\s*\)\s*[)}]?\s*$"
     r"|\bauto\b[^;=({:)]*(=|\{|\()\s*(" + POINTER_FUNCTIONS + r")\s*\(")
+HELD_POINTERS = [
+    (re.compile(r"[=!]=\s*nullptr\b|\bnullptr\s*[=!]="), "compares with nullptr, which only a pointer needs"),
+    (re.compile(r"(?:[-(\[{,;?:!=&|+<~%^/]|\b(?:return|co_return|co_yield|throw))\s*(\*)(?:\s*\*)*\s*(?:\(|(?:::)?\w+"
+                r"(?:\s*(?:::|\.|->)\s*~?\w+|\[[^\]\[]*\])*\s*(?:<[^<>;{}()]*(?:<[^<>;{}()]*>[^<>;{}()]*)*>)?\s*\()"),
+     "dereferences a call's result, where a pointer can hide"),
+    (re.compile(r"(?:\.|->)(?:data|c_str)\s*\(\s*\)\s*(?:[-+](?![-+=>])|\[)"
+                r"|(?<![-+])[-+](?![-+=>])\s*(?:[\w:.\[\]]|->)*(?:\.|->)(?:data|c_str)\s*\(\s*\)"),
+     "arithmetic on .data() or .c_str(), which is pointer arithmetic"),
+]
 ALWAYS = r"(?:true|1|!\s*false|!\s*0)"
 UNBOUNDED = re.compile(rf"\bwhile\s*\(\s*{ALWAYS}\s*\)|\bfor\s*\((?:[^;()]|\([^()]*\))*;\s*(?:{ALWAYS}\s*)?;")
 APPLE_MISSING = re.compile(r"\bstride_view\b|::stride\b")
@@ -49,6 +58,8 @@ def scan_cpp(rel, text):
     hidden = {line_of(starts, statement.start() + m.start())
               for statement in re.finditer(r"[^;]+", code) for m in HIDDEN_POINTERS.finditer(statement.group(0))}
     unbounded = {line_of(starts, m.start()) for m in UNBOUNDED.finditer(code)}
+    held = {(line_of(starts, m.start(1) if pattern.groups else m.start()), what)
+            for pattern, what in HELD_POINTERS for m in pattern.finditer(code)}
     rules = RULES + (SRC_RULES if rel.startswith("src/") else [])
     wide = WINDOWS_TEST.fullmatch(rel)
     errs = []
@@ -63,6 +74,7 @@ def scan_cpp(rel, text):
             found.append("pointer type, which rule 9 allows only in main's argv and the fuzz entry point")
         if no in hidden:
             found.append("pointer held without a written *, which rule 9 forbids")
+        found += [what for _, what in HELD_POINTERS if (no, what) in held]
         if APPLE_MISSING.search(line):
             found.append("missing from Apple clang's libc++ on macos-15, so the macOS CI build fails "
                          "(CI run 48951705967)")

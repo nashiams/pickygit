@@ -78,6 +78,9 @@ ROOT_LINES = sum(text.count("\n") for rel, text in CLEAN.items() if "/" not in r
 LOOSE = "loosens a warning or tidy"
 OUTSIDE = "C++ outside src/, tests/ and fuzz/, where no lint looks"
 POINTER = "pointer type, which rule 9 allows only in main's argv and the fuzz entry point"
+NULLED = "compares with nullptr, which only a pointer needs"
+CALLED = "dereferences a call's result, where a pointer can hide"
+SHIFTED = "arithmetic on .data() or .c_str(), which is pointer arithmetic"
 FLOORED = f"a cmake -P script must start with {FLOOR}, or older CMake runs it with OLD policies"
 PRESET_TIDY = "CMakePresets.json: check preset must set CMAKE_CXX_CLANG_TIDY with --config-file= the root .clang-tidy"
 NO_TESTS = "CMakePresets.json: test preset check lacks noTestsAction error"
@@ -117,6 +120,14 @@ ROWS = [
     *[(FILE, [(f"{top}/f.cmake", None, "cmake_minimum_required(VERSION 3.28)\n")], [f"{top}/f.cmake: {FLOORED}"]) for top in ("tools", "tests")],
     (FILE, [("docs/VCPKG_Installed/x.txt", None, "x\n")], ["docs/VCPKG_Installed/x.txt: vcpkg_installed in a path hides the file from clang-tidy"]),
     (FILE, [("fuzz/k", None, "int* k;\n")], [f"fuzz/k:1: {POINTER}: int* k;"]),
+    (FILE, [("src/held/null.cpp", None, "bool gone() { return entries()[0] == nullptr; }\n")],
+     [f"src/held/null.cpp:1: {NULLED}: bool gone() {{ return entries()[0] == nullptr; }}"]),
+    (FILE, [("src/held/call.cpp", None, "int first() {\n  return use(1,\n             *environment());\n}\n")],
+     [f"src/held/call.cpp:3: {CALLED}: *environment());"]),
+    (FILE, [("tests/held/data.cpp", None, "std::string_view rest(std::string_view text) { return {text.data() + 1, 2}; }\n")],
+     [f"tests/held/data.cpp:1: {SHIFTED}: std::string_view rest(std::string_view text) {{ return {{text.data() + 1, 2}}; }}"]),
+    (FILE, [("src/held/plain.cpp", None, "bool gone() { return entries().empty(); }\nint first() { return use(1, 2 * environment()); }\n"
+             "std::string_view rest(std::string_view text) { return text.substr(1, 2); }\nint area = width * height(1);\n")], []),
     (FILE, [("docs/latin.txt", None, b"a\xff\n")], ["docs/latin.txt: not UTF-8: invalid start byte at byte 1"]),
     (FILE, [("docs/n.txt", None, "NOLIN" "T\n")], ["docs/n.txt: NOLIN" "T"]),
     (FILE, [("src/notes", "int g();\n", "int* \u4e2d;\n")], [f"src/notes:1: {POINTER}: int* \u4e2d;"]),
