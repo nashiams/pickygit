@@ -12,9 +12,9 @@ namespace pickygit {
 using Words = std::vector<std::string>;
 
 TEST_CASE("a word starts with a letter or underscore, goes on with digits too, and is lowercased") {
-  CHECK(words_in("abc zyx ABD ZYW _uv q09 0rst 9tuv @bcd[deg`fgh{hij/jkl:lmn") ==
+  CHECK(words_in("abc zyx ABD ZYW _uv q09 0123456789rst 9tuv xyz @bcd[deg`fgh{hij/jkl:lmn") ==
         Words{"_uv", "abc", "abd", "bcd", "deg", "fgh", "hij", "jkl", "lmn", "q09", "rst", "tuv",
-              "zyw", "zyx"});
+              "xyz", "zyw", "zyx"});
 }
 
 TEST_CASE("words are sorted, each once, three letters or more, and never a language keyword") {
@@ -79,6 +79,21 @@ TEST_CASE("documents count base blobs without a NUL in their first 8000 bytes") 
   const std::vector<Words> changed{{"alpha", "beta"}, {"beta", "delta"}};
   CHECK(documents_of(sample, changed) ==
         Documents{.count = 3, .holding = {{"alpha", 2}, {"beta", 2}}});
+}
+
+TEST_CASE("each of a thousand changed words is counted once per base blob that holds it") {
+  Words words;
+  std::string every;
+  std::string others;
+  Documents want{.count = 3, .holding = {}};
+  for (int at = 0; at < 1000; ++at) {
+    words.push_back("word" + std::to_string(at));
+    every += words.back() + " ";
+    others += "other" + std::to_string(at) + " ";
+    want.holding[words.back()] = at == 7 ? 3 : 2;
+  }
+  const std::vector<std::string> sample{every + every, others + "word7", others + every};
+  CHECK(documents_of(sample, std::vector<Words>{words, {"word7"}}) == want);
 }
 
 TEST_CASE("with no base, the changed files with words are the documents") {

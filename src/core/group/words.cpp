@@ -2,8 +2,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <ranges>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -36,36 +36,43 @@ constexpr std::size_t binary_prefix = 8000;
 constexpr std::uint64_t largest_sampled_blob = std::uint64_t{1} << 20;
 constexpr std::uint64_t sampled_bytes_at_most = std::uint64_t{16} << 20;
 
-bool starts_word(char letter) {
-  return letter == '_' || (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z');
-}
-
-bool in_word(char letter) { return starts_word(letter) || (letter >= '0' && letter <= '9'); }
-
-char lowered(char letter) {
-  return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
-}
-
-void keep(std::vector<std::string>& words, std::string& word) {
-  if (word.size() >= shortest_word &&
-      !std::ranges::binary_search(keywords, std::string_view(word))) {
-    words.push_back(word);
+char folded(char letter) {
+  if (letter >= 'A' && letter <= 'Z') {
+    return static_cast<char>(letter - 'A' + 'a');
   }
-  word.clear();
+  const bool kept =
+      letter == '_' || (letter >= 'a' && letter <= 'z') || (letter >= '0' && letter <= '9');
+  return kept ? letter : ' ';
 }
+
+void each_word(std::string_view text, const auto& visit) {
+  std::string letters = std::string(text) + ' ';
+  for (char& letter : letters) {
+    letter = folded(letter);
+  }
+  std::size_t at = 0;
+  for (std::size_t end = letters.find(' '); end != std::string::npos; end = letters.find(' ', at)) {
+    const std::size_t start = letters.find_first_not_of("0123456789", at);
+    if (end - start >= shortest_word) {
+      visit(std::string_view(letters).substr(start, end - start));
+    }
+    at = end + 1;
+  }
+}
+
+struct Counted {
+  std::uint64_t texts{};
+  std::uint64_t last{};
+};
 }
 
 std::vector<std::string> words_in(std::string_view text) {
   std::vector<std::string> words;
-  std::string word;
-  for (const char letter : text) {
-    if (word.empty() ? starts_word(letter) : in_word(letter)) {
-      word += lowered(letter);
-    } else {
-      keep(words, word);
+  each_word(text, [&words](std::string_view word) {
+    if (!std::ranges::binary_search(keywords, word)) {
+      words.emplace_back(word);
     }
-  }
-  keep(words, word);
+  });
   std::ranges::sort(words);
   const auto repeated = std::ranges::unique(words);
   words.erase(repeated.begin(), repeated.end());
@@ -100,24 +107,36 @@ std::vector<std::size_t> sample_within(std::span<const std::uint64_t> sizes) {
 Documents documents_of(std::span<const std::string> sample,
                        std::span<const std::vector<std::string>> changed) {
   Documents documents;
-  std::set<std::string, std::less<>> vocabulary;
+  std::map<std::string_view, Counted> known;
   for (const std::vector<std::string>& words : changed) {
-    vocabulary.insert(words.begin(), words.end());
     if (sample.empty() && !words.empty()) {
       ++documents.count;
-      for (const std::string& word : words) {
-        ++documents.holding[word];
+    }
+    for (const std::string& word : words) {
+      Counted& found = known[word];
+      if (sample.empty()) {
+        ++found.texts;
       }
     }
   }
   for (const std::string& text : sample) {
     if (!std::string_view(text).substr(0, binary_prefix).contains('\0')) {
       ++documents.count;
-      for (const std::string& word : words_in(text)) {
-        if (vocabulary.contains(word)) {
-          ++documents.holding[word];
+      each_word(text, [&](std::string_view word) {
+        const auto found = known.find(word);
+        if (found != known.end()) {
+          Counted& counted = found->second;
+          if (counted.last != documents.count) {
+            ++counted.texts;
+          }
+          counted.last = documents.count;
         }
-      }
+      });
+    }
+  }
+  for (const auto& [word, counted] : known) {
+    if (counted.texts > 0) {
+      documents.holding.emplace(word, counted.texts);
     }
   }
   return documents;
