@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -59,6 +60,9 @@ constexpr std::string_view typescript_query = R"query(
   (expression_statement
     (parenthesized_expression . [(string) @string ((comment)+ . (string) @string)]))
   (#eq? @_call "require") (#not-eq? @_end ";")))query";
+
+using Grammar =
+    std::unique_ptr<const TSLanguage, decltype([](auto grammar) { ts_language_delete(grammar); })>;
 
 constexpr std::array tsx_tests{TestName{.suffix = ".spec.tsx"}, TestName{.suffix = ".test.tsx"}};
 
@@ -120,10 +124,10 @@ std::optional<std::vector<Import>> Languages::imports_of(std::string_view path,
   if (!code) {
     return std::nullopt;
   }
-  const Language language = *language_of(path);
+  const std::optional<Language> language = language_of(path);
   std::vector<Import> imports;
   for (const std::string& import : code->imports) {
-    for (Import& candidate : candidates(language, path, import)) {
+    for (Import& candidate : candidates(*language, path, import)) {
       imports.push_back(std::move(candidate));
     }
   }
@@ -131,53 +135,59 @@ std::optional<std::vector<Import>> Languages::imports_of(std::string_view path,
 }
 
 std::span<const Row> language_rows() {
+  static const Grammar cpp(tree_sitter_cpp());
+  static const Grammar go(tree_sitter_go());
+  static const Grammar python(tree_sitter_python());
+  static const Grammar rust(tree_sitter_rust());
+  static const Grammar tsx(tree_sitter_tsx());
+  static const Grammar typescript(tree_sitter_typescript());
   static const std::array rows{
       Row{.modules = Modules::script,
           .extensions = {".ts"},
           .tests = {{.suffix = ".spec.ts"}, {.suffix = ".test.ts"}},
-          .grammar = *tree_sitter_typescript(),
+          .grammar = *typescript,
           .query = typescript_query,
           .defused = true},
       Row{.modules = Modules::script,
           .extensions = {".tsx"},
           .tests = {tsx_tests.begin(), tsx_tests.end()},
-          .grammar = *tree_sitter_tsx(),
+          .grammar = *tsx,
           .query = typescript_query,
           .defused = true},
       Row{.modules = Modules::script,
           .extensions = {".mts", ".cts"},
           .tests = {module_tests.begin(), module_tests.end()},
-          .grammar = *tree_sitter_typescript(),
+          .grammar = *typescript,
           .query = typescript_query,
           .defused = true},
       Row{.modules = Modules::script,
           .extensions = {".js", ".jsx", ".mjs", ".cjs"},
           .tests = {js_tests.begin(), js_tests.end()},
-          .grammar = *tree_sitter_tsx(),
+          .grammar = *tsx,
           .query = typescript_query,
           .defused = true},
       Row{.modules = Modules::include,
           .extensions = {".cpp", ".hpp", ".h", ".cc", ".cxx", ".ipp"},
           .tests = {{.suffix = "_test.cpp"}, {.suffix = ".test.cpp"}},
-          .grammar = *tree_sitter_cpp(),
+          .grammar = *cpp,
           .query = cpp_query,
           .defused = true},
       Row{.modules = Modules::crate,
           .extensions = {".rs"},
-          .grammar = *tree_sitter_rust(),
+          .grammar = *rust,
           .query = rust_query,
           .defused = false,
           .raw = "r#"},
       Row{.modules = Modules::dotted,
           .extensions = {".py"},
           .tests = {{.prefix = "test_"}, {.suffix = "_test.py"}},
-          .grammar = *tree_sitter_python(),
+          .grammar = *python,
           .query = python_query,
           .defused = false},
       Row{.modules = Modules::folder,
           .extensions = {".go"},
           .tests = {{.suffix = "_test.go"}},
-          .grammar = *tree_sitter_go(),
+          .grammar = *go,
           .query = go_query,
           .defused = true},
   };
