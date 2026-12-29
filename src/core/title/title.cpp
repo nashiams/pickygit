@@ -48,7 +48,8 @@ std::optional<Shape> shape_of(std::string_view subject) {
   if (colon == std::string_view::npos || colon + 2 == subject.size()) {
     return std::nullopt;
   }
-  const std::string_view head = subject.substr(0, colon);
+  std::string_view head = subject.substr(0, colon);
+  head.remove_suffix(head.ends_with('!') ? 1U : 0U);
   const std::size_t open = std::min(head.find('('), head.size());
   Shape shape{.type = std::string(head.substr(0, open)), .scope = {}};
   if (open < head.size()) {

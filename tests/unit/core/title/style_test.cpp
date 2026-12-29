@@ -59,18 +59,21 @@ TEST_CASE("a capital counts when more than half of all subjects start with one")
   CHECK(!style_of(logged({{1, "Fix a"}, {1, "iOS: fix b"}, {1, "eSLint"}})).capital);
 }
 
-TEST_CASE("only the eleven types count as a type, in any case, with an optional scope") {
+TEST_CASE("only the eleven types count as a type, in any case, with an optional scope and one !") {
   for (const std::string_view type : {"build", "chore", "ci", "docs", "feat", "fix", "perf",
                                       "refactor", "revert", "style", "test"}) {
     CAPTURE(type);
     CHECK(shaped(std::string(type) + ": a"));
     CHECK(shaped(std::string(type) + "(x): a"));
+    CHECK(shaped(std::string(type) + "!: a"));
+    CHECK(shaped(std::string(type) + "(x)!: a"));
   }
   CHECK(shaped("FEAT: a"));
   CHECK(shaped("Fix(Core): a: b"));
   for (const std::string_view subject :
        {"feature: a", "fixes: a", "wip: a", ": a", "fix:a", "fix: ", "fix(x): ", "fix(): a",
-        "fix(core: a", "fix core): a", "fix (core): a", "fix(core)x: a", "fix"}) {
+        "fix(core: a", "fix core): a", "fix (core): a", "fix(core)x: a", "fix", "!: a", "fix!!: a",
+        "fix!(x): a", "fix(x)!!: a", "fix!: ", "wip!: a"}) {
     CAPTURE(subject);
     CHECK(!shaped(std::string(subject)));
   }
@@ -132,14 +135,17 @@ TEST_CASE("the newest code commit that touched a file teaches its type, any shap
                                {"lib/d/", {5, "y"}}});
 }
 
-TEST_CASE("three real subjects in a row teach their files' types and scopes") {
+TEST_CASE("three real subjects in a row teach their files' types and scopes, breaking ones too") {
   const std::vector<Logged> commits =
       real_history("hono", "92a154668f..e5918fd32b", corpus_folder() + "/hono.git").commits;
   REQUIRE(commits.size() == 300);
-  const std::span<const Logged> three = std::span(commits).first(3);
-  const Style newest = style_of(History{.commits = std::vector<Logged>(three.begin(), three.end()),
-                                        .commitlint = false,
-                                        .template_line = ""});
+  const auto taught = [&commits](std::size_t newer) {
+    const std::span<const Logged> three = std::span(commits).subspan(newer, 3);
+    return style_of(History{.commits = std::vector<Logged>(three.begin(), three.end()),
+                            .commitlint = false,
+                            .template_line = ""});
+  };
+  const Style newest = taught(0);
   CHECK(newest.conventional);
   CHECK(newest.scoped);
   CHECK(!newest.capital);
@@ -157,6 +163,27 @@ TEST_CASE("three real subjects in a row teach their files' types and scopes") {
                                 {"src/helper/ssg/utils.ts", {0, "ssg"}},
                                 {"src/jsx/", {1, "deps"}},
                                 {"src/jsx/utils.ts", {1, "deps"}}});
+  const Style breaking = taught(204);
+  CHECK(breaking.conventional);
+  CHECK(breaking.scoped);
+  CHECK(!breaking.capital);
+  CHECK(breaking.types == Types{{"docs/MIGRATION.md", "feat"},
+                                {"src/context.test.ts", "feat"},
+                                {"src/context.ts", "feat"},
+                                {"src/hono.test.ts", "feat"},
+                                {"src/request.test.ts", "feat"},
+                                {"src/request.ts", "feat"},
+                                {"src/validator/validator.ts", "feat"}});
+  CHECK(breaking.scopes == Scopes{{"docs/", {0, "context"}},
+                                  {"docs/MIGRATION.md", {0, "context"}},
+                                  {"src/", {0, "context"}},
+                                  {"src/context.test.ts", {0, "context"}},
+                                  {"src/context.ts", {0, "context"}},
+                                  {"src/hono.test.ts", {2, "request"}},
+                                  {"src/request.test.ts", {1, "request"}},
+                                  {"src/request.ts", {1, "request"}},
+                                  {"src/validator/", {2, "request"}},
+                                  {"src/validator/validator.ts", {2, "request"}}});
 }
 
 TEST_CASE("each real repo's last 300 subjects say whether its titles are conventional") {
