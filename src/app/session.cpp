@@ -45,7 +45,7 @@ std::unexpected<Error> cannot(std::string_view verb, const Session& session, std
 Result<std::string> text_of(const Session& session, std::string_view name) {
   std::expected<std::string, std::error_code> text = app_detail::read_text(session.place / name);
   if (text) {
-    return *std::move(text);
+    return std::move(*text);
   }
   if (text.error() == std::errc::no_such_file_or_directory) {
     return std::string();
@@ -164,7 +164,7 @@ Result<void> opened(const Repo& repo, const Uncommitted& change, Session& sessio
   std::optional<Log> log =
       same_base && start[1] == now.tree ? read_log(*text, session.files) : std::nullopt;
   if (log) {
-    return logged(session, *std::move(log), *text);
+    return logged(session, std::move(*log), *text);
   }
   const Result<std::vector<std::string>> sample = read_sample(repo, change);
   if (!sample) {
@@ -172,7 +172,7 @@ Result<void> opened(const Repo& repo, const Uncommitted& change, Session& sessio
   }
   std::optional<EditHistory> moved =
       same_base ? carry(repo, session, *text, start[1], *sample) : std::nullopt;
-  session.history = moved ? *std::move(moved)
+  session.history = moved ? std::move(*moved)
                           : begun(SavedPlan{.base = now.base,
                                             .tree = now.tree,
                                             .version = 1,
@@ -262,7 +262,7 @@ Result<void> take(Session& session, const Step& step) {
   if (!again) {
     return std::unexpected(again.error());
   }
-  session = *std::move(again);
+  session = std::move(*again);
   return std::unexpected(Error{Exit::usage, "the plan changed in another pickygit; press again"});
 }
 }

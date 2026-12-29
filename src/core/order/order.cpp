@@ -60,10 +60,12 @@ void remove(Ready& ready, const Key& key, const std::string& folder) {
   }
 }
 
+Key first_of(const std::set<Key>& keys) { return std::views::all(keys).front(); }
+
 Key best_of(const Ready& ready, const std::string& previous) {
-  const Key first = *ready.all.begin();
+  const Key first = first_of(ready.all);
   if (first.tie && ready.in_folder.contains({previous, first.place})) {
-    return *ready.in_folder.at({previous, first.place}).begin();
+    return first_of(ready.in_folder.at({previous, first.place}));
   }
   return first;
 }
@@ -307,7 +309,7 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph
   }
   std::optional<std::string> previous;
   for (const std::uint32_t step : indexes(left.size())) {
-    const Key best = previous ? best_of(queue.ready, *previous) : *queue.ready.all.begin();
+    const Key best = previous ? best_of(queue.ready, *previous) : first_of(queue.ready.all);
     const std::uint32_t node = left[best.position];
     remove(queue.ready, best, ties.folder[node]);
     rank[node] = step;

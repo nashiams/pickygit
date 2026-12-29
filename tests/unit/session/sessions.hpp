@@ -15,7 +15,7 @@ inline Session opened(const std::string& folder) {
   CHECK(set_environment("GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS", "1"));
   Result<Session> session = open_session(folder);
   REQUIRE(session);
-  return *std::move(session);
+  return std::move(*session);
 }
 
 inline void took(Session& session, const Step& step) {

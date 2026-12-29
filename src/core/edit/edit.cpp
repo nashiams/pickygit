@@ -296,7 +296,7 @@ bool take_step(std::span<const Slot> slots, EditHistory& history, const Step& st
   if (!plan) {
     return false;
   }
-  next.now.plan = *std::move(plan);
+  next.now.plan = std::move(*plan);
   history = std::move(next);
   return true;
 }

@@ -193,7 +193,8 @@ inline std::vector<std::string> matched(std::vector<std::string> changed,
   }
   const PathIndex index = index_paths(changed, packaged);
   std::set<std::uint32_t> found;
-  for (const Import& import : candidates(*languages().language_of(importer), importer, text)) {
+  for (const Import& import :
+       candidates(languages().language_of(importer).value_or(Language{}), importer, text)) {
     for (const std::span<const PathKey> range : ranges_of(index, import)) {
       for (const PathKey& key : range) {
         found.insert(key.path);

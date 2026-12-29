@@ -61,7 +61,7 @@ std::optional<std::vector<Piece>> pieces_named(const Reading& reading, const nlo
     if (!piece) {
       return std::nullopt;
     }
-    pieces.push_back(*std::move(piece));
+    pieces.push_back(std::move(*piece));
   }
   return pieces;
 }
@@ -321,7 +321,7 @@ std::optional<SavedPlan> read_plan_json(std::string_view text, std::span<const C
         !place_all(reading, hunks, Spot{.held = Held::commit, .commit = number})) {
       return std::nullopt;
     }
-    saved.plan.commits.push_back(*std::move(commit));
+    saved.plan.commits.push_back(std::move(*commit));
   }
   if (!place_all(reading, field(json, "unplaced"), Spot{.held = Held::unplaced}) ||
       !place_all(reading, field(json, "left_out"), Spot{.held = Held::left_out}) ||

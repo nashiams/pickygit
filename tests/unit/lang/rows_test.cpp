@@ -1,8 +1,8 @@
 #include <doctest/doctest.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,7 +15,9 @@
 namespace pickygit {
 namespace {
 const Row& cpp_row() {
-  return *std::ranges::find(language_rows(), Modules::include, &Row::modules);
+  return (language_rows() |
+          std::views::filter([](const Row& row) { return row.modules == Modules::include; }))
+      .front();
 }
 
 ChangedFile read(const Languages& table, const std::string& path, std::string_view text) {

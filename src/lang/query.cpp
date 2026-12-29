@@ -76,7 +76,7 @@ Pattern pattern_of(const TSQuery& query, std::uint32_t index) {
     const auto form = std::ranges::find_if(
         forms, [&words](const Form& known) { return std::ranges::equal(known.words, words); });
     PICKYGIT_ASSERT(form != forms.end());
-    const std::string text(*word_of(query, steps[at - 1]));
+    const std::string text(word_of(query, steps[at - 1]).value_or(std::string_view()));
     switch (form->predicate) {
       case Predicate::prefix:
         pattern.prefix = text;

@@ -94,8 +94,8 @@ std::string verb_of(const FileDiff& diff, const Holding& holding) {
   return holding.creates && diff.old_path != diff.new_path ? "rename" : "update";
 }
 
-const Holding& main_of(std::span<const ChangedFile> files, std::span<const Holding> held) {
-  return *std::ranges::min_element(held, {}, [&files](const Holding& holding) {
+Holding main_of(std::span<const ChangedFile> files, std::span<const Holding> held) {
+  return std::ranges::min(held, {}, [&files](const Holding& holding) {
     const ChangedFile& file = files[holding.file];
     return std::tuple(!file.code || plan_detail::is_test(file),
                       -static_cast<std::int64_t>(holding.added + holding.removed),
@@ -126,7 +126,7 @@ std::string drafted(std::span<const ChangedFile> files, std::span<const Holding>
       return wanted(files[holding.file], assets[holding.file].has_value());
     });
   };
-  const Holding& main = main_of(files, held);
+  const Holding main = main_of(files, held);
   const FileDiff& diff = files[main.file].diff;
   const std::string verb = verb_of(diff, main);
   std::string_view name = stem_of(diff.new_path);
