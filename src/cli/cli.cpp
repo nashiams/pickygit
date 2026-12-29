@@ -5,7 +5,9 @@
 #include <utility>
 #include <vector>
 
+#include "app/editor.hpp"
 #include "app/plan.hpp"
+#include "app/session.hpp"
 #include "cli/cli.hpp"
 #include "core/base.hpp"
 #include "core/diff/utf8.hpp"
@@ -15,12 +17,19 @@
 #include "core/plan/problems.hpp"
 #include "core/title/title.hpp"
 #include "core/version.hpp"
+#include "screen.hpp"
+#include "terminal.hpp"
 
 namespace pickygit {
 namespace {
 int usage() {
   std::cerr << "usage: pickygit [--version]\n";
   return static_cast<int>(Exit::usage);
+}
+
+int refused(const Error& error) {
+  std::cerr << "pickygit: " << error.message << '\n';
+  return static_cast<int>(error.exit);
 }
 
 int to_stdout(const std::string& text) {
@@ -100,10 +109,14 @@ int run_cli(const std::vector<std::string>& args) {
   if (args.size() != 1) {
     return usage();
   }
+  if (in_a_terminal() && !dumb_terminal()) {
+    const Result<int> shown =
+        open_session(".").and_then([](Session session) { return open_screen(std::move(session)); });
+    return shown ? *shown : refused(shown.error());
+  }
   const Result<Planned> planned = plan_uncommitted(".");
   if (!planned) {
-    std::cerr << "pickygit: " << planned.error().message << '\n';
-    return static_cast<int>(planned.error().exit);
+    return refused(planned.error());
   }
   const Links links = links_of(planned->files);
   const Problems found = problems(planned->files, planned->plan, links);
