@@ -2,7 +2,7 @@ name: toolchain
 description: Install the pinned CMake, Ninja, clang-format and clang-tidy, vcpkg at the manifest's baseline, the dependencies the deps job built for this compiler, and the test corpus.
 inputs:
   deps:
-    description: restore restores the dependencies; build builds and saves them when no cache holds them yet, and skips the rest.
+    description: restore restores the dependencies; build builds and saves them when no cache holds them yet, and skips the rest; fresh builds them here and neither restores nor saves them.
     default: restore
 runs:
   using: composite
@@ -24,6 +24,7 @@ runs:
         echo "VCPKG_DEFAULT_BINARY_CACHE=$archives" >> "$GITHUB_ENV"
         echo "key=deps-$RUNNER_OS-${CXX:-c++}-$FILES-$compiler" >> "$GITHUB_OUTPUT"
     - id: found
+      if: inputs.deps != 'fresh'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: ${{ runner.temp }}/vcpkg-archives
@@ -44,10 +45,12 @@ runs:
     - if: runner.os == 'macOS'
       shell: bash
       run: echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
-    - if: inputs.deps == 'build' && steps.found.outputs.cache-hit != 'true'
+    - if: inputs.deps == 'fresh' || (inputs.deps == 'build' && steps.found.outputs.cache-hit != 'true')
       shell: bash
+      env:
+        PRESETS: ${{ inputs.deps == 'fresh' && 'release' || 'check release' }}
       run: |
-        for preset in check release; do
+        for preset in $PRESETS; do
           cmake --preset "$preset" || cmake --preset "$preset"
         done
     - if: inputs.deps == 'build' && steps.found.outputs.cache-hit != 'true'
