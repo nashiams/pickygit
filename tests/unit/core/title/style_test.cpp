@@ -3,15 +3,20 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "core/title/title.hpp"
+#include "corpus.hpp"
 
 namespace pickygit {
 namespace {
+using Types = std::map<std::string, std::string>;
+using Scopes = std::map<std::string, std::pair<std::uint32_t, std::string>>;
+
 History logged(const std::vector<std::pair<std::size_t, std::string>>& runs) {
   History history{};
   for (const auto& [times, subject] : runs) {
@@ -112,20 +117,71 @@ TEST_CASE("the newest code commit that touched a file teaches its type, any shap
       .commitlint = false,
       .template_line = ""};
   const Style style = style_of(history);
-  CHECK(style.types == std::map<std::string, std::string>{{"src/a.ts", "fix"},
-                                                          {"lib/b.ts", "feat"},
-                                                          {"lib/e.ts", "refactor"},
-                                                          {"lib/c.ts", "perf"}});
-  CHECK(style.scopes ==
-        std::map<std::string, std::pair<std::uint32_t, std::string>>{{"src/a.ts", {0, "guide"}},
-                                                                     {"guide.md", {0, "guide"}},
-                                                                     {"src/", {0, "guide"}},
-                                                                     {"", {0, "guide"}},
-                                                                     {"lib/b.ts", {2, "api"}},
-                                                                     {"lib/", {2, "api"}},
-                                                                     {"lib/c.ts", {4, "x"}},
-                                                                     {"lib/d/f.ts", {5, "y"}},
-                                                                     {"lib/d/", {5, "y"}}});
+  CHECK(style.types == Types{{"src/a.ts", "fix"},
+                             {"lib/b.ts", "feat"},
+                             {"lib/e.ts", "refactor"},
+                             {"lib/c.ts", "perf"}});
+  CHECK(style.scopes == Scopes{{"src/a.ts", {0, "guide"}},
+                               {"guide.md", {0, "guide"}},
+                               {"src/", {0, "guide"}},
+                               {"", {0, "guide"}},
+                               {"lib/b.ts", {2, "api"}},
+                               {"lib/", {2, "api"}},
+                               {"lib/c.ts", {4, "x"}},
+                               {"lib/d/f.ts", {5, "y"}},
+                               {"lib/d/", {5, "y"}}});
+}
+
+TEST_CASE("three real subjects in a row teach their files' types and scopes") {
+  const std::vector<Logged> commits =
+      real_history("hono", "92a154668f..e5918fd32b", corpus_folder() + "/hono.git").commits;
+  REQUIRE(commits.size() == 300);
+  const std::span<const Logged> three = std::span(commits).first(3);
+  const Style newest = style_of(History{.commits = std::vector<Logged>(three.begin(), three.end()),
+                                        .commitlint = false,
+                                        .template_line = ""});
+  CHECK(newest.conventional);
+  CHECK(newest.scoped);
+  CHECK(!newest.capital);
+  CHECK(newest.types == Types{{"src/helper/ssg/ssg.test.tsx", "fix"},
+                              {"src/helper/ssg/ssg.ts", "fix"},
+                              {"src/helper/ssg/utils.ts", "fix"}});
+  CHECK(newest.scopes == Scopes{{"", {1, "deps"}},
+                                {"docs/", {1, "deps"}},
+                                {"docs/MIGRATION.md", {1, "deps"}},
+                                {"package.json", {1, "deps"}},
+                                {"pnpm-lock.yaml", {1, "deps"}},
+                                {"src/helper/ssg/", {0, "ssg"}},
+                                {"src/helper/ssg/ssg.test.tsx", {0, "ssg"}},
+                                {"src/helper/ssg/ssg.ts", {0, "ssg"}},
+                                {"src/helper/ssg/utils.ts", {0, "ssg"}},
+                                {"src/jsx/", {1, "deps"}},
+                                {"src/jsx/utils.ts", {1, "deps"}}});
+}
+
+TEST_CASE("each real repo's last 300 subjects say whether its titles are conventional") {
+  struct Expected {
+    std::string_view repo;
+    std::string_view range;
+    bool conventional;
+    bool scoped;
+    bool capital;
+  };
+  for (const Expected& expected :
+       {Expected{"hono", "92a154668f..e5918fd32b", true, true, false},
+        Expected{"ripgrep", "b674410666..4a51093f78", false, false, false},
+        Expected{"flask", "514fc6b3e8..7203feabf7", false, false, false},
+        Expected{"cobra", "adbc881390..7e34714457", false, false, true},
+        Expected{"tigerbeetle", "50ff094547..af734adf50", false, false, false},
+        Expected{"fmt", "427452b47f..ec3aa082b5", false, false, true}}) {
+    CAPTURE(expected.repo);
+    const Style style =
+        style_of(real_history(expected.repo, expected.range,
+                              corpus_folder() + "/" + std::string(expected.repo) + ".git"));
+    CHECK(style.conventional == expected.conventional);
+    CHECK(style.scoped == expected.scoped);
+    CHECK(style.capital == expected.capital);
+  }
 }
 
 TEST_CASE("a commit that touched more than 100 files teaches no type and no scope") {

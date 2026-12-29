@@ -134,10 +134,13 @@ TEST_CASE("a conventional draft's type: tests, docs, config, an added file, then
   CHECK(one({text("intro.md", 3), text("docs/guide.txt"), text("notes.rst"), text("a.adoc")},
             conventional()) == "docs: update intro");
   CHECK(one({text("a/docs/Makefile")}, conventional()) == "docs: update Makefile");
-  for (const std::string path : {"docsite/a.txt", "a/docsite/a.txt", "mydocs/a.txt",
-                                 "notes.markdown", "a.mdx", ".md", "doc/a.txt"}) {
+  const std::vector<std::pair<std::string, std::string>> chores{
+      {"docsite/a.txt", "a"},      {"a/docsite/a.txt", "a"}, {"mydocs/a.txt", "a"},
+      {"notes.markdown", "notes"}, {"a.mdx", "a"},           {".md", ".md"},
+      {"doc/a.txt", "a"}};
+  for (const auto& [path, name] : chores) {
     CAPTURE(path);
-    CHECK(one({text(path)}, conventional()).starts_with("chore: update "));
+    CHECK(one({text(path)}, conventional()) == "chore: update " + name);
   }
   Style learned = conventional(true);
   learned.types = {{"src/parser.cpp", "fix"}, {"src/lexer.cpp", "perf"}};
