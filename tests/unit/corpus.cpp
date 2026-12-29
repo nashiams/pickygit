@@ -61,6 +61,7 @@ std::vector<FileDiff> diffed(std::string_view repo, const std::string& base, con
                                 "-U3",
                                 "--inter-hunk-context=0",
                                 "-O/dev/null",
+                                "--ignore-submodules=none",
                                 "-M",
                                 "-l1000",
                                 base,
