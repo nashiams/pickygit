@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <numeric>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,8 @@ State plan_of(std::size_t commits) {
   State state = change_of(10, 400);
   state.view = View::normal;
   state.plan.assign(commits, PlanRow{.title = "feat(router): add a route", .lines = 120});
+  state.listed.resize(commits);
+  std::iota(state.listed.begin(), state.listed.end(), 0U);
   state.tree.assign(commits, FileRow{.name = "a.ts", .change = 'M', .commits = {0, 1}});
   state.log.assign(commits, LogRow{.id = "1543b823", .subject = "fix(router): keep the slash"});
   state.at = {0, commits / 2, commits / 2, commits / 2, 0};

@@ -21,7 +21,7 @@ enum class Look {
   chosen
 };
 struct Span {
-  std::string_view text{};
+  std::string text{};
   Look look{};
 };
 struct Cell {
@@ -44,6 +44,7 @@ Canvas blank(Size size);
 void put(Canvas& canvas, std::size_t left, std::size_t top, const Line& line);
 Area framed(Canvas& canvas, const Area& area, std::string_view title, std::string_view footer = {},
             bool focused = false);
+Line lit(Line line, std::size_t width);
 Line clipped(const std::vector<Span>& spans, std::size_t width);
 std::string text_of(const Canvas& canvas);
 std::string looks_of(const Canvas& canvas);

@@ -23,7 +23,7 @@
     "│602ee776 chore(adapters): rel…││     \"rolldown\": \"^1.2.10\",                   │",
     "╰──────────────────────1 of 12─╯╰──────────────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "See its hunks: enter | This one's misplaced: space | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmm       mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -49,6 +49,6 @@
     "mwwwwwwww                      mm                                              m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "               hhhhhmmm                      hhhhhmmm     h"
   ]
 }

@@ -1,15 +1,15 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <span>
+#include <ranges>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
-#include "core/diff/diff.hpp"
 #include "frame/frame.hpp"
+#include "keys/keys.hpp"
+#include "state/state.hpp"
 #include "tui/tui.hpp"
 #include "view/view.hpp"
 namespace pickygit {
@@ -18,87 +18,86 @@ namespace {
 constexpr Size smallest{60, 16};
 constexpr std::size_t side_by_side_from = 120;
 constexpr std::array left_tenths{4UZ, 5UZ, 0UZ};
-struct Offer {
-  std::string_view label{};
-  std::string_view key{};
-};
-constexpr std::array offers{Offer{"Looks right", "x"}, Offer{"Hunk in the wrong place", "enter"},
-                            Offer{"Comment", "c"}, Offer{"All", "?"}};
-constexpr std::array popup_offers{Offer{"Execute", "enter"}, Offer{"Close", "esc"}};
-constexpr std::size_t status_rows = 6;
-constexpr std::size_t least_rows = 2;
+constexpr std::size_t tall_from = 23;
 constexpr std::size_t label_width = 12;
 constexpr std::size_t widest = 64;
-
-std::vector<Span> bar(std::span<const Offer> shown) {
-  std::vector<Span> spans{};
-  for (const Offer& offer : shown) {
-    if (!spans.empty()) {
-      spans.push_back({" | ", Look::muted});
-    }
-    spans.push_back({offer.label, Look::plain});
-    spans.push_back({": ", Look::plain});
-    spans.push_back({offer.key, Look::hunk});
-  }
-  return spans;
-}
+constexpr std::size_t least_rows = 3;
 
 struct Said {
   bool flagged{};
-  std::string_view who{};
+  std::string who{};
   std::string text{};
   Look look{};
 };
 
 std::vector<Said> said(const PlanRow& shown) {
   std::vector<Said> out{{.who = "title", .text = shown.title + (shown.draft ? " · draft" : "")}};
-  for (const std::string& line : shown.facts.lines) {
-    const bool first = out.size() == 1;
-    out.push_back(
-        {.flagged = first && shown.facts.flag, .who = first ? "pickygit" : "", .text = line});
-  }
   if (!shown.problem.empty()) {
     out.push_back({.flagged = true, .text = shown.problem, .look = Look::bad});
   }
+  const std::size_t noted = out.size();
+  for (const std::string& line : shown.facts.lines) {
+    out.push_back({.flagged = shown.facts.flag && out.size() == noted, .text = line});
+  }
   const std::size_t yours = out.size();
-  if (!shown.note.empty()) {
-    out.push_back({.text = shown.note});
+  for (const auto line : std::views::split(shown.note, '\n')) {
+    if (!line.empty()) {
+      out.push_back({.text = std::string(line.begin(), line.end())});
+    }
   }
   for (const std::string& comment : shown.comments) {
     out.push_back({.text = "comment: " + comment});
   }
   out.push_back(shown.reviewed ? Said{.text = "reviewed · x unmarks it", .look = Look::good}
                                : Said{.text = "not reviewed yet · x marks it reviewed"});
+  out[1].who = "pickygit";
   out[yours].who = "you";
   return out;
 }
 
+std::vector<std::pair<Line, Line>> laid(const std::vector<Said>& parts, std::size_t width,
+                                        std::size_t room) {
+  std::vector<std::pair<Line, Line>> rows{};
+  for (const Said& part : parts) {
+    Line label = clipped({{part.flagged ? "! " : "  ", part.flagged ? Look::bad : Look::plain},
+                          {part.who, Look::muted}},
+                         label_width);
+    const std::vector<Span> text{{part.text, part.look}};
+    std::vector<Line> lines = wrapped(text, width, none);
+    const std::size_t most = part.look == Look::bad || room == none ? room : 1;
+    if (lines.size() > most) {
+      lines.front() = clipped(text, width);
+      lines.erase(lines.begin() + 1, lines.end() - static_cast<std::ptrdiff_t>(most - 1));
+    }
+    for (Line& line : lines) {
+      rows.emplace_back(std::exchange(label, {}), std::move(line));
+    }
+  }
+  return rows;
+}
+
 std::size_t note(Canvas& canvas, const Area& area, const State& state) {
-  const std::size_t at = state.at[static_cast<std::size_t>(std::to_underlying(Panel::plan))];
-  if (at >= state.plan.size()) {
+  const std::size_t at = state.at[nth(Panel::plan)];
+  if (at >= state.plan.size() || state.from != Panel::plan) {
     return 0;
   }
   const std::size_t most = area.height / 2 - 2;
-  std::vector<std::pair<Line, Line>> rows{};
-  for (const Said& part : said(state.plan[at])) {
-    const Line label =
-        clipped({{part.flagged ? "! " : "  ", part.flagged ? Look::bad : Look::plain},
-                 {part.who, Look::muted}},
-                label_width);
-    const std::vector<Line> lines =
-        wrapped({{part.text, part.look}}, area.width - 2 - label_width, most);
-    for (std::size_t line = 0; line < lines.size(); ++line) {
-      rows.emplace_back(line == 0 ? label : Line{}, lines[line]);
-    }
+  const std::size_t width = area.width - 2 - label_width;
+  std::vector<Said> parts = said(state.plan[at]);
+  std::vector<std::pair<Line, Line>> rows = laid(parts, width, none);
+  if (rows.size() > most) {
+    parts.back().text += " …";
+    rows = laid(parts, width, most - 2);
+    const auto last = static_cast<std::ptrdiff_t>(std::min(rows.size(), most)) - 1;
+    rows.erase(rows.begin() + last, rows.end() - 1);
   }
-  const std::size_t shown = std::min(rows.size(), most);
-  const Area inner = framed(canvas, {area.left, area.top, area.width, shown + 2},
+  const Area inner = framed(canvas, {area.left, area.top, area.width, rows.size() + 2},
                             "Note #" + std::to_string(at + 1));
-  for (std::size_t row = 0; row < shown; ++row) {
+  for (std::size_t row = 0; row < rows.size(); ++row) {
     put(canvas, inner.left, inner.top + row, rows[row].first);
     put(canvas, inner.left + label_width, inner.top + row, rows[row].second);
   }
-  return shown + 2;
+  return rows.size() + 2;
 }
 
 Area centred(Canvas& canvas, std::size_t rows) {
@@ -117,10 +116,8 @@ void shown(Canvas&, const std::monostate&) {}
 void shown(Canvas& canvas, const Menu& menu) {
   const Area inner = framed(canvas, centred(canvas, menu.choices.size()), menu.title,
                             position(menu.at, menu.choices.size()), true);
-  std::size_t keyed{};
-  for (const Choice& choice : menu.choices) {
-    keyed = std::max(keyed, choice.key.size());
-  }
+  const std::size_t keyed = std::ranges::max(
+      menu.choices | std::views::transform([](const Choice& each) { return each.key.size(); }));
   listed(canvas, inner, menu.choices.size(), menu.at, true, [&](std::size_t line) {
     const Choice& choice = menu.choices[line];
     return Row{{{choice.key, Look::hunk},
@@ -137,19 +134,29 @@ void shown(Canvas& canvas, const Prompt& prompt) {
   put(canvas, inner.left + lines.back().size(), inner.top, {{"▏", Look::good}});
 }
 
-void popup(Canvas& canvas, const State& state) {
-  std::visit([&canvas](const auto& open) { shown(canvas, open); }, state.popup);
+std::vector<Span> bar(const State& state) {
+  std::vector<Span> spans{};
+  for (const Offer& offer : offers(state)) {
+    if (!spans.empty()) {
+      spans.push_back({" | ", Look::muted});
+    }
+    spans.push_back({std::string(offer.words) + ": ", Look::plain});
+    spans.push_back({std::string(offer.key), Look::hunk});
+  }
+  return spans;
 }
 
 void sides(Canvas& canvas, const State& state, std::size_t width, std::size_t body) {
+  const std::size_t status_rows = canvas.size.height < tall_from ? least_rows : 2 * least_rows;
   const std::size_t free = body - status_rows;
   const std::size_t log_rows = std::max(free / 5, least_rows);
-  const std::size_t file_rows = (free - log_rows) / 3;
+  const std::size_t file_rows = std::max((free - log_rows) / 3, least_rows);
   const std::size_t plan_rows = free - log_rows - file_rows;
   status(canvas, {0, 0, width, status_rows}, state);
   file_tree(canvas, {0, status_rows, width, file_rows}, state);
   plan_list(canvas, {0, status_rows + file_rows, width, plan_rows}, state);
   real_log(canvas, {0, status_rows + file_rows + plan_rows, width, log_rows}, state);
+}
 }
 
 Canvas drawn(const State& state, Size size) {
@@ -163,29 +170,17 @@ Canvas drawn(const State& state, Size size) {
     return canvas;
   }
   const std::size_t body = size.height - 2;
-  const std::size_t left =
-      size.width * left_tenths[static_cast<std::size_t>(std::to_underlying(state.view))] / 10;
+  const std::size_t left = size.width * left_tenths[nth(state.view)] / 10;
   if (state.view != View::full) {
     sides(canvas, state, left, body);
   }
   const std::size_t noted = note(canvas, {left, 0, size.width - left, body}, state);
-  const Area patch{left, noted, size.width - left, body - noted};
-  const FileDiff nothing{};
-  const FileDiff& file = state.open < state.files.size() ? state.files[state.open] : nothing;
-  const bool focused = state.focus == Panel::patch;
-  if (state.view == View::full && size.width >= side_by_side_from) {
-    side_by_side(canvas, patch, file, focused);
-  } else {
-    unified(canvas, patch, file, focused);
-  }
-  const bool open = !std::holds_alternative<std::monostate>(state.popup);
+  const bool wide = state.view == View::full && size.width >= side_by_side_from;
+  patch(canvas, {left, noted, size.width - left, body - noted}, state, wide != state.flipped);
   put(canvas, 0, body, clipped({{state.message, Look::plain}}, size.width));
-  put(canvas, 0, body + 1,
-      wrapped(bar(open ? std::span<const Offer>(popup_offers) : std::span<const Offer>(offers)),
-              size.width, size.height)[0]);
-  popup(canvas, state);
+  put(canvas, 0, body + 1, clipped(bar(state), size.width));
+  std::visit([&canvas](const auto& open) { shown(canvas, open); }, state.popup);
   return canvas;
-}
 }
 }
 

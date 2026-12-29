@@ -35,8 +35,9 @@ FileRow folder(const std::string& name, std::size_t depth) {
   return {.name = name, .depth = depth, .folder = true};
 }
 
-FileRow file(const std::string& name, std::size_t depth, std::vector<std::uint32_t> commits) {
-  return {.name = name, .depth = depth, .change = 'M', .commits = std::move(commits)};
+FileRow file(const std::string& name, std::size_t depth, std::vector<std::uint32_t> commits,
+             std::uint32_t at) {
+  return {.name = name, .depth = depth, .change = 'M', .commits = std::move(commits), .file = at};
 }
 }
 
@@ -113,12 +114,13 @@ TEST_CASE("the file tree folds single folders and lists each file's commits") {
       Change("web/api/y.ts").hunk(1, 1, {"+y"}),
       Change("web/ui/z.ts").hunk(1, 1, {"+z"})};
   const State state = opened(files, placed({0, 1, 2, 3, 0, 1, 2, 0, 1}), Style{});
-  CHECK(state.tree == std::vector<FileRow>{
-                          folder("docs/guide", 0), file("x.md", 1, {1}), file("notes.txt", 0, {3}),
-                          folder("src", 0), folder("core", 1), file("a.cpp", 2, {1, 2}),
-                          file("b.cpp", 2, {0}), file("core-old.cpp", 1, {2}), folder("tui", 1),
-                          file("c.cpp", 2, {0}), folder("web", 0), folder("api", 1),
-                          file("y.ts", 2, {0}), folder("ui", 1), file("z.ts", 2, {1})});
+  CHECK(state.tree ==
+        std::vector<FileRow>{folder("docs/guide", 0), file("x.md", 1, {1}, 4),
+                             file("notes.txt", 0, {3}, 2), folder("src", 0), folder("core", 1),
+                             file("a.cpp", 2, {1, 2}, 1), file("b.cpp", 2, {0}, 3),
+                             file("core-old.cpp", 1, {2}, 5), folder("tui", 1),
+                             file("c.cpp", 2, {0}, 0), folder("web", 0), folder("api", 1),
+                             file("y.ts", 2, {0}, 6), folder("ui", 1), file("z.ts", 2, {1}, 7)});
 }
 
 TEST_CASE("the file tree marks added, deleted and renamed files and unplaced hunks") {
@@ -129,13 +131,13 @@ TEST_CASE("the file tree marks added, deleted and renamed files and unplaced hun
   const State state = after(files, placed({0, 0, 0, 0}),
                             {Move{.pieces = named(files, {"e.ts:1"}), .to = unplaced}});
   REQUIRE(state.tree.size() == 4);
-  CHECK(state.tree[0].change == 'A');
-  CHECK(state.tree[1].change == 'D');
-  CHECK(state.tree[2].change == 'R');
-  CHECK(state.tree[3].change == 'M');
-  CHECK(state.tree[3].unplaced);
-  CHECK(state.tree[3].commits.empty());
-  CHECK(!state.tree[2].unplaced);
+  CHECK(state.tree[0].change == 'M');
+  CHECK(state.tree[0].unplaced);
+  CHECK(state.tree[0].commits.empty());
+  CHECK(state.tree[1].change == 'A');
+  CHECK(state.tree[2].change == 'D');
+  CHECK(state.tree[3].change == 'R');
+  CHECK(!state.tree[3].unplaced);
   CHECK(state.problems == 1);
 }
 

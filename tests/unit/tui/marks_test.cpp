@@ -53,8 +53,7 @@ TEST_CASE("reviewed marks, a problem, a note and comments show on the plan") {
       std::ranges::find_if(state.plan, [](const PlanRow& row) { return !row.problem.empty(); });
   REQUIRE(red != state.plan.end());
   state.at[plan_panel] = static_cast<std::size_t>(red - state.plan.begin());
-  state.focus = Panel::patch;
-  state.message = "✓ #2 reviewed · undo: z";
+  state.message = "✓ #2 reviewed · next that changes existing code: #3 · undo: z";
   CHECK(approved("marked", state));
 }
 }

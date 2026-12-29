@@ -101,7 +101,7 @@ TEST_CASE("the message and the bar take the last two rows") {
   CHECK(marks[15] == std::string(13, ' ') + "hmmm" + std::string(25, ' ') + "hhhhhmmm" +
                          std::string(9, ' ') + "hmmm" + std::string(5, ' ') + "h");
   CHECK(rows_of(render(state, {60, 16}))[15] ==
-        "Looks right: x | Hunk in the wrong place: enter | Comment: c");
+        "Looks right: x | Hunk in the wrong place: enter | Comment: …");
 }
 
 TEST_CASE("removed lines at the start of a hunk pair with the added lines after them") {

@@ -46,6 +46,7 @@ State twelve() {
   for (std::uint32_t at = 0; at < 12; ++at) {
     const std::string number = std::to_string(at + 1);
     state.plan.push_back({.title = "feat(router): add route " + number, .lines = 100});
+    state.listed.push_back(at);
     state.tree.push_back({.name = "route" + number + ".ts", .change = 'M', .commits = {at}});
     state.log.push_back({.id = "602ee77", .subject = "fix(router): route " + number});
   }
@@ -63,28 +64,38 @@ TEST_CASE("the smallest window still shows every panel") {
                 PlanRow{.title = "fix(router): keep the slash",
                         .lines = 12,
                         .facts = {.lines = {"changes 4 existing lines"}}}};
+  state.listed = {0, 1};
   state.reviewed = 1;
   state.changing = 1;
   state.log = {LogRow{.id = "602ee776", .subject = "chore: bump"}};
   state.at = {0, 0, 1, 0, 0};
   CHECK(rows_of(render(state, {60, 16})) ==
         std::vector<std::string>{"╭─[1]-Status───────────╮╭─Note #2──────────────────────────╮",
-                                 "│hono → main           ││  title     fix(router): keep the │",
-                                 "│2 planned · 1 reviewe…││            slash                 │",
-                                 "│1 left that changes e…││  pickygit  changes 4 existing lin│",
-                                 "│nothing is written un…││            es                    │",
-                                 "╰──────────────────────╯│  you       not reviewed yet · x m│",
-                                 "╭─[2]-Files────────────╮╰──────────────────────────────────╯",
+                                 "│2 planned · 1 reviewe…││  title     fix(router): keep the…│",
+                                 "╰──────────────────────╯│  pickygit  changes 4 existing li…│",
+                                 "╭─[2]-Files────────────╮│  you       not reviewed yet · x …│",
+                                 "│no uncommitted changes│╰──────────────────────────────────╯",
                                  "╰──────────────────────╯╭─Patch────────────────────────────╮",
                                  "╭─[3]-Plan─────────────╮│                                  │",
                                  "│2 commits to create ·…││                                  │",
                                  "│#2   fix(router): … 12││                                  │",
+                                 "│#1 ✓ docs: explain … 3││                                  │",
                                  "╰───────────────2 of 2─╯│                                  │",
                                  "╭─[4]-Commits──────────╮│                                  │",
+                                 "│602ee776 chore: bump  ││                                  │",
                                  "╰───────────────1 of 1─╯╰──────────────────────────────────╯",
                                  "✓ #1 reviewed · undo: z",
-                                 "Looks right: x | Hunk in the wrong place: enter | Comment: c"});
-  CHECK(left_side(state, {60, 20})[7] == "│no uncommitted changes│");
+                                 "Looks right: x | Hunk in the wrong place: enter | Comment: …"});
+  const auto status = [&state](std::size_t height, std::size_t row) {
+    return left_side(state, {60, height})[row];
+  };
+  CHECK(status(22, 1) == boxed("2 planned · 1 reviewe…", "", 22));
+  CHECK(status(23, 1) == boxed("hono → main", "", 22));
+  CHECK(status(23, 2) == boxed("2 planned · 1 reviewe…", "", 22));
+  CHECK(status(23, 4) == boxed("nothing is written un…", "", 22));
+  state.problems = 2;
+  CHECK(status(16, 1) == boxed("2 problems · 2 planne…", "", 22));
+  CHECK(status(23, 2) == boxed("2 problems · 2 planne…", "", 22));
 }
 
 TEST_CASE("each panel keeps its own cursor and shows it when it has the focus") {
@@ -110,6 +121,7 @@ TEST_CASE("the line count's colour says how closely to read a commit") {
                 PlanRow{.title = "refactor(router): share the trie",
                         .lines = 48,
                         .facts = {.flag = true, .reading = ReadingLevel::closely}}};
+  state.listed = {0, 1, 2};
   const std::vector<std::string> text = left_side(state);
   CHECK(text[18] == boxed("#3 ! refactor(router): share the trie", "48"));
   CHECK(text[19] == boxed("#2   feat(router): add groups", "120"));
@@ -118,6 +130,19 @@ TEST_CASE("the line count's colour says how closely to read a commit") {
   CHECK(marks[18] == marked("mmmb", "ww"));
   CHECK(marks[19] == marked("mmm", ""));
   CHECK(marks[20] == marked("mmm", "m"));
+  state.plan[2].reviewed = true;
+  CHECK(left_side(state)[18] == boxed("#3 ✓ refactor(router): share the trie", "48"));
+  state.plan[2].problem = "needs #2 first · move it up: ctrl+k";
+  CHECK(left_side(state)[18] == boxed("#3 ✗ refactor(router): share the trie", "48"));
+}
+
+TEST_CASE("a commit of binary files alone shows their size instead of a line count") {
+  const std::vector<ChangedFile> files{asset("logo.png").bytes(2'097'152),
+                                       asset("icon.png").bytes(2'097'152),
+                                       Change("a.ts").hunk(1, 1, {"-a", "+b"})};
+  const std::vector<std::string> text = left_side(opened(files, placed({0, 1, 1}), Style{}));
+  CHECK(text[18].ends_with(" 2│"));
+  CHECK(text[19].ends_with(" 2.0 MB│"));
 }
 
 TEST_CASE("the files panel says what happened to each file and where its hunks went") {
@@ -139,18 +164,18 @@ TEST_CASE("the files panel says what happened to each file and where its hunks w
       opened(files, replayed(slots_of(files), placed({0, 1, 0, 2, 2, 2, 1, 1, 1}), edits), Style{});
   const std::vector<std::string> text = left_side(state);
   CHECK(text[7] == boxed("▼ src"));
-  CHECK(text[8] == boxed("  A cache.ts", "#1"));
-  CHECK(text[9] == boxed("  D cookie.ts", "#2"));
-  CHECK(text[10] == boxed("  M index.ts", "#1 #3 ? left out"));
-  CHECK(text[11] == boxed("  R router.ts", "#2"));
-  CHECK(text[12] == boxed("  M types.ts", "?"));
+  CHECK(text[8] == boxed("  M index.ts", "? #1 #3 left out"));
+  CHECK(text[9] == boxed("  M types.ts", "?"));
+  CHECK(text[10] == boxed("  A cache.ts", "#1"));
+  CHECK(text[11] == boxed("  D cookie.ts", "#2"));
+  CHECK(text[12] == boxed("  R router.ts", "#2"));
   CHECK(text[13] == boxed("  M url.ts", "left out"));
   const std::vector<std::string> marks = left_looks(state);
-  CHECK(marks[8] == marked("  a", "hh"));
-  CHECK(marks[9] == marked("  r", "hh"));
-  CHECK(marks[10] == marked("  w", "hhhhhbbmmmmmmmmm"));
-  CHECK(marks[11] == marked("  w", "hh"));
-  CHECK(marks[12] == marked("  w", "b"));
+  CHECK(marks[8] == marked("  w", "bhhhhhhmmmmmmmmm"));
+  CHECK(marks[9] == marked("  w", "b"));
+  CHECK(marks[10] == marked("  a", "hh"));
+  CHECK(marks[11] == marked("  r", "hh"));
+  CHECK(marks[12] == marked("  w", "hh"));
   CHECK(marks[13] == marked("  w", "mmmmmmmm"));
 }
 

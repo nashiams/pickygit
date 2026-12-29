@@ -1,14 +1,21 @@
 #pragma once
 #include <array>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <span>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
 #include "core/diff/diff.hpp"
+#include "core/edit/edit.hpp"
 #include "core/note/facts.hpp"
+#include "core/order/order.hpp"
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/title/title.hpp"
 namespace pickygit {
@@ -27,6 +34,7 @@ struct PlanRow {
   std::string note{};
   std::vector<std::string> comments{};
   bool reviewed{};
+  std::vector<std::uint32_t> files{};
 };
 struct FileRow {
   std::string name{};
@@ -36,6 +44,7 @@ struct FileRow {
   std::vector<std::uint32_t> commits{};
   bool unplaced{};
   bool left_out{};
+  std::uint32_t file{};
   bool operator==(const FileRow&) const = default;
 };
 struct LogRow {
@@ -50,12 +59,19 @@ struct Menu {
   std::string title{};
   std::vector<Choice> choices{};
   std::size_t at{};
+  std::string key{};
 };
 struct Prompt {
   std::string title{};
   std::string text{};
+  std::string key{};
 };
 using Popup = std::variant<std::monostate, Menu, Prompt>;
+struct Mark {
+  std::uint32_t slot{};
+  std::uint32_t line{};
+  auto operator<=>(const Mark&) const = default;
+};
 struct State {
   std::vector<FileDiff> files{};
   std::size_t open{};
@@ -72,8 +88,48 @@ struct State {
   Panel focus{Panel::plan};
   std::array<std::size_t, 5> at{};
   Popup popup{};
+  Plan planned{};
+  std::vector<Slot> slots{};
+  Links links{};
+  std::vector<std::string> drafts{};
+  std::vector<bool> unplaced{};
+  std::vector<std::vector<Spot>> filled{};
+  Panel from{Panel::plan};
+  std::size_t hunk{};
+  std::vector<Mark> selected{};
+  bool by_line{};
+  bool leaving{};
+  bool flipped{};
+  bool loose{};
+  std::size_t context{3};
+  std::string text{};
+  std::size_t filter{};
+  std::vector<std::uint32_t> listed{};
+  std::string search{};
+  std::map<std::string, std::size_t> uses{};
+};
+struct Quit {};
+struct OpenFile {
+  std::string path{};
+  std::uint64_t line{};
+};
+struct EditMessage {
+  std::uint32_t commit{};
+};
+struct ReadText {
+  std::size_t file{};
+};
+using Action = std::variant<std::monostate, Quit, Step, OpenFile, EditMessage, ReadText>;
+struct Turn {
+  State state{};
+  Action action{};
 };
 State opened(std::span<const ChangedFile> files, const Plan& planned, const Style& style);
+Turn pressed(State state, std::string_view key);
+State reopened(State shown, std::span<const ChangedFile> files, const Plan& planned,
+               const Style& style);
+using Respond = std::function<State(State, const Action&)>;
+int review(State state, const Respond& respond);
 Menu key_list(Panel focus);
 std::string render(const State& state, Size size);
 std::string looks(const State& state, Size size);

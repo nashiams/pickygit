@@ -55,10 +55,19 @@ Area framed(Canvas& canvas, const Area& area, std::string_view title, std::strin
     put(canvas, area.left, top, {{"│", look}});
     put(canvas, inner.left + inner.width, top, {{"│", look}});
   }
-  put(canvas, area.left + 2, area.top, clipped({{title, Look::plain}}, inner.width - 1));
-  const Line end = clipped({{footer, look}}, inner.width);
+  put(canvas, area.left + 2, area.top,
+      clipped({{std::string(title), Look::plain}}, inner.width - 1));
+  const Line end = clipped({{std::string(footer), look}}, inner.width);
   put(canvas, inner.left + inner.width - 1 - end.size(), bottom, end);
   return inner;
+}
+
+Line lit(Line line, std::size_t width) {
+  line.resize(width);
+  for (Cell& cell : line) {
+    cell.look = Look::chosen;
+  }
+  return line;
 }
 
 Line clipped(const std::vector<Span>& spans, std::size_t width) {

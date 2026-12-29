@@ -16,7 +16,7 @@ TEST_CASE("status counts the plan, the reviewed, the problems and what is left t
   state.problems = 1;
   const std::vector<std::string> one = left_side(state);
   CHECK(one[1] == boxed("hono → detached HEAD"));
-  CHECK(one[2] == boxed("1 planned · 0 reviewed · 1 problem"));
+  CHECK(one[2] == boxed("1 problem · 1 planned · 0 reviewed"));
   CHECK(one[3] == boxed("start with the 1 that changes existing code"));
   CHECK(one[4] == boxed("nothing is written until you apply"));
   CHECK(one[17] == boxed("1 commit to create · nothing written yet"));
@@ -27,7 +27,7 @@ TEST_CASE("status counts the plan, the reviewed, the problems and what is left t
   state.problems = 2;
   const std::vector<std::string> some = left_side(state);
   CHECK(some[1] == boxed("hono → main"));
-  CHECK(some[2] == boxed("3 planned · 1 reviewed · 2 problems"));
+  CHECK(some[2] == boxed("2 problems · 3 planned · 1 reviewed"));
   CHECK(some[3] == boxed("2 left that change existing code"));
   CHECK(some[17] == boxed("3 commits to create · nothing written yet"));
   state.changing = 1;
