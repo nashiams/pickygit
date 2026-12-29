@@ -8,6 +8,7 @@
 
 #include "changes.hpp"
 #include "core/note/facts.hpp"
+#include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 
@@ -18,12 +19,12 @@ constexpr std::string_view none = " \u00B7 nothing later depends on it";
 Spot in(std::uint32_t commit) { return Spot{.held = Held::commit, .commit = commit}; }
 
 std::vector<Facts> noted(const std::vector<ChangedFile>& files, const Plan& planned) {
-  return facts(files, planned);
+  return facts(files, planned, links_of(files));
 }
 
 Facts one(const std::vector<ChangedFile>& files) {
   const std::vector<Facts> found =
-      facts(files, placed(std::vector<std::uint32_t>(slots_of(files).size(), 0)));
+      noted(files, placed(std::vector<std::uint32_t>(slots_of(files).size(), 0)));
   REQUIRE(found.size() == 1);
   return found.front();
 }

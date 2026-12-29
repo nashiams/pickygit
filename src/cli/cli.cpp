@@ -10,6 +10,7 @@
 #include "core/base.hpp"
 #include "core/diff/utf8.hpp"
 #include "core/note/facts.hpp"
+#include "core/order/order.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/problems.hpp"
 #include "core/title/title.hpp"
@@ -45,10 +46,11 @@ nlohmann::ordered_json problems_json(const Problems& found) {
   return listed;
 }
 
-nlohmann::ordered_json commits_json(const Planned& planned, const Counts& counts) {
+nlohmann::ordered_json commits_json(const Planned& planned, const Counts& counts,
+                                    const Links& links) {
   const std::vector<bool> assets = mechanical(planned.files, planned.plan);
   const std::vector<std::string> titles = drafts(planned.files, planned.plan, planned.style);
-  const std::vector<Facts> noted = facts(planned.files, planned.plan);
+  const std::vector<Facts> noted = facts(planned.files, planned.plan, links);
   nlohmann::ordered_json commits = nlohmann::ordered_json::array();
   for (std::size_t at = 0; at < counts.commits.size(); ++at) {
     const std::string& title = planned.plan.commits[at].title;
@@ -70,7 +72,7 @@ nlohmann::ordered_json commits_json(const Planned& planned, const Counts& counts
   return commits;
 }
 
-std::string plan_json(const Planned& planned, const Problems& found) {
+std::string plan_json(const Planned& planned, const Problems& found, const Links& links) {
   const Counts counts = count(planned.files, planned.plan);
   nlohmann::ordered_json branch = nullptr;
   if (planned.branch) {
@@ -86,7 +88,7 @@ std::string plan_json(const Planned& planned, const Problems& found) {
       {"binary", {{"files", counts.binary_files}, {"bytes", counts.binary_bytes}}},
       {"problems", problems_json(found)},
       {"left_out", found.left_out_ids},
-      {"commits", commits_json(planned, counts)}};
+      {"commits", commits_json(planned, counts, links)}};
   return json.dump() + "\n";
 }
 }
@@ -103,8 +105,9 @@ int run_cli(const std::vector<std::string>& args) {
     std::cerr << "pickygit: " << planned.error().message << '\n';
     return static_cast<int>(planned.error().exit);
   }
-  const Problems found = problems(planned->files, planned->plan);
-  const int written = to_stdout(plan_json(*planned, found));
+  const Links links = links_of(planned->files);
+  const Problems found = problems(planned->files, planned->plan, links);
+  const int written = to_stdout(plan_json(*planned, found, links));
   return found == Problems{.left_out_ids = found.left_out_ids} ? written
                                                                : static_cast<int>(Exit::problems);
 }

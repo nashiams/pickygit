@@ -69,7 +69,7 @@ bool brings_path(const FileDiff& diff) {
 }
 }
 
-Problems problems(std::span<const ChangedFile> files, const Plan& planned) {
+Problems problems(std::span<const ChangedFile> files, const Plan& planned, const Links& links) {
   const std::vector<Slot> slots = slots_of(files);
   Pieces pieces = pieces_of(planned);
   const CommitNumbers numbers = commit_numbers(files, slots, planned, pieces);
@@ -85,13 +85,10 @@ Problems problems(std::span<const ChangedFile> files, const Plan& planned) {
       gone[file] = static_cast<std::uint32_t>(found.left_out_ids.size());
     }
   }
-  const order_detail::Imports imports = order_detail::import_edges(files);
-  const Graph imported = order_detail::all_edges(imports);
-  Graph next = imported;
-  order_detail::add_deletion_edges(files, next);
-  order_detail::drop_cycle_closers(imports, next, commit_groups(numbers.last, next.size()));
+  Graph next = links.next;
+  order_detail::drop_cycle_closers(links.imports, next, commit_groups(numbers.last, next.size()));
   const std::vector<std::uint32_t> needed = highest(next, numbers.first);
-  const std::vector<std::uint32_t> missed = highest(imported, gone);
+  const std::vector<std::uint32_t> missed = highest(links.imported, gone);
   const std::vector<std::uint32_t> mate = mates(std::move(next), numbers, planned.commits.size());
   for (const std::uint32_t at : indexes(planned.commits.size())) {
     const std::uint32_t number = at + 1;

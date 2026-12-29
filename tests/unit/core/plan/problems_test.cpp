@@ -58,7 +58,7 @@ TEST_CASE("a plan from the rules has no problem") {
   for (std::uint32_t round = 0; round < 3000; ++round) {
     const std::vector<ChangedFile> files = random_change(random);
     CAPTURE(round);
-    REQUIRE(problems(files, plan(files)) == Problems{});
+    REQUIRE(problems_of(files, plan(files)) == Problems{});
   }
 }
 
@@ -66,85 +66,87 @@ TEST_CASE("a commit before what it imports is one problem, naming the highest co
   const std::vector<ChangedFile> files{Change("a.cpp").uses({"b.cpp", "c.cpp"}),
                                        Change("a2.cpp").uses({"b.cpp"}), Change("b.cpp"),
                                        Change("c.cpp").uses({"b.cpp"}), Change("d.cpp")};
-  CHECK(problems(files, placed({2, 2, 0, 1, 3})) == Problems{});
-  CHECK(problems(files, placed({0, 0, 1, 2, 3})) == Problems{.order = {{.n = 1, .needs = 3}}});
-  CHECK(problems(files, placed({1, 1, 3, 0, 2})) ==
+  CHECK(problems_of(files, placed({2, 2, 0, 1, 3})) == Problems{});
+  CHECK(problems_of(files, placed({0, 0, 1, 2, 3})) == Problems{.order = {{.n = 1, .needs = 3}}});
+  CHECK(problems_of(files, placed({1, 1, 3, 0, 2})) ==
         Problems{.order = {{.n = 1, .needs = 4}, {.n = 2, .needs = 4}}});
-  CHECK(problems(files, placed({0, 0, 0, 0, 0})) == Problems{});
+  CHECK(problems_of(files, placed({0, 0, 0, 0, 0})) == Problems{});
 }
 
 TEST_CASE("an import that several files answer needs all of them") {
   const std::vector<ChangedFile> files{Change("main.cpp").tails({"x.hpp"}), Change("a/x.hpp"),
                                        Change("b/x.hpp")};
-  CHECK(problems(files, placed({2, 0, 1})) == Problems{});
-  CHECK(problems(files, placed({1, 0, 2})) == Problems{.order = {{.n = 2, .needs = 3}}});
-  CHECK(problems(files, placed({1, 2, 0})) == Problems{.order = {{.n = 2, .needs = 3}}});
+  CHECK(problems_of(files, placed({2, 0, 1})) == Problems{});
+  CHECK(problems_of(files, placed({1, 0, 2})) == Problems{.order = {{.n = 2, .needs = 3}}});
+  CHECK(problems_of(files, placed({1, 2, 0})) == Problems{.order = {{.n = 2, .needs = 3}}});
   std::vector<ChangedFile> kept = files;
   kept[0].old_imports = kept[0].imports;
-  CHECK(problems(kept, placed({1, 0, 2})) == Problems{.order = {{.n = 2, .needs = 3}}});
+  CHECK(problems_of(kept, placed({1, 0, 2})) == Problems{.order = {{.n = 2, .needs = 3}}});
 }
 
 TEST_CASE("a split file is out of order only when all of it comes before all of the other") {
   const std::vector<ChangedFile> files{Change("a.cpp").uses({"b.cpp"}).hunk(1, 1).hunk(9, 9),
                                        Change("b.cpp").hunk(1, 1).hunk(9, 9)};
-  CHECK(problems(files, placed({0, 2, 1, 1})) == Problems{});
-  CHECK(problems(files, placed({1, 1, 0, 2})) == Problems{});
-  CHECK(problems(files, placed({0, 1, 2, 3})) == Problems{.order = {{.n = 2, .needs = 3}}});
+  CHECK(problems_of(files, placed({0, 2, 1, 1})) == Problems{});
+  CHECK(problems_of(files, placed({1, 1, 0, 2})) == Problems{});
+  CHECK(problems_of(files, placed({0, 1, 2, 3})) == Problems{.order = {{.n = 2, .needs = 3}}});
 }
 
 TEST_CASE("commits that import each other in a ring need each other, whatever lies between them") {
   const std::vector<ChangedFile> pair{Change("a.ts").uses({"b.ts"}), Change("b.ts").uses({"a.ts"}),
                                       Change("c.ts"), Change("d.ts")};
-  CHECK(problems(pair, placed({0, 3, 1, 2})) ==
+  CHECK(problems_of(pair, placed({0, 3, 1, 2})) ==
         Problems{.order = {{.n = 1, .needs = 4, .mate = 4}}});
   const std::vector<ChangedFile> three{Change("a.ts").uses({"b.ts"}), Change("b.ts").uses({"c.ts"}),
                                        Change("c.ts").uses({"a.ts"})};
-  CHECK(problems(three, placed({0, 1, 2})) ==
+  CHECK(problems_of(three, placed({0, 1, 2})) ==
         Problems{.order = {{.n = 1, .needs = 2, .mate = 2}, {.n = 2, .needs = 3, .mate = 3}}});
-  CHECK(problems(three, placed({0, 0, 1})) == Problems{.order = {{.n = 1, .needs = 2, .mate = 2}}});
-  CHECK(problems(three, placed({0, 0, 0})) == Problems{});
+  CHECK(problems_of(three, placed({0, 0, 1})) ==
+        Problems{.order = {{.n = 1, .needs = 2, .mate = 2}}});
+  CHECK(problems_of(three, placed({0, 0, 0})) == Problems{});
   const std::vector<ChangedFile> several{Change("main.cpp").tails({"x.hpp"}), Change("a/x.hpp"),
                                          Change("b/x.hpp").uses({"main.cpp"})};
-  CHECK(problems(several, placed({0, 1, 2})) ==
+  CHECK(problems_of(several, placed({0, 1, 2})) ==
         Problems{.order = {{.n = 1, .needs = 3, .mate = 3}}});
 }
 
 TEST_CASE("a commit in a ring names the nearest later commit of that ring") {
   const std::vector<ChangedFile> two{Change("a.ts").uses({"b.ts", "c.ts"}),
                                      Change("b.ts").uses({"a.ts"}), Change("c.ts").uses({"a.ts"})};
-  CHECK(problems(two, placed({0, 1, 2})) == Problems{.order = {{.n = 1, .needs = 3, .mate = 2}}});
+  CHECK(problems_of(two, placed({0, 1, 2})) ==
+        Problems{.order = {{.n = 1, .needs = 3, .mate = 2}}});
   const std::vector<ChangedFile> outside{Change("a.ts").uses({"b.ts", "c.ts"}),
                                          Change("b.ts").uses({"a.ts"}), Change("c.ts"),
                                          Change("d.ts")};
-  CHECK(problems(outside, placed({0, 2, 3, 1})) ==
+  CHECK(problems_of(outside, placed({0, 2, 3, 1})) ==
         Problems{.order = {{.n = 1, .needs = 4, .mate = 3}}});
   const std::vector<ChangedFile> apart{Change("a.ts").uses({"d.ts"}), Change("b.ts").uses({"c.ts"}),
                                        Change("c.ts").uses({"b.ts"}),
                                        Change("d.ts").uses({"a.ts"})};
-  CHECK(problems(apart, placed({0, 1, 2, 3})) ==
+  CHECK(problems_of(apart, placed({0, 1, 2, 3})) ==
         Problems{.order = {{.n = 1, .needs = 4, .mate = 4}, {.n = 2, .needs = 3, .mate = 3}}});
 }
 
 TEST_CASE("commits that import each other in a chain can be put in order") {
   const std::vector<ChangedFile> chain{Change("a.ts").uses({"b.ts"}), Change("b.ts").uses({"c.ts"}),
                                        Change("c.ts")};
-  CHECK(problems(chain, placed({0, 1, 2})) ==
+  CHECK(problems_of(chain, placed({0, 1, 2})) ==
         Problems{.order = {{.n = 1, .needs = 2}, {.n = 2, .needs = 3}}});
-  CHECK(problems(chain, placed({2, 1, 0})) == Problems{});
+  CHECK(problems_of(chain, placed({2, 1, 0})) == Problems{});
 }
 
 TEST_CASE("an import back that was there before the change makes no ring") {
   const std::vector<ChangedFile> files{Change("a.ts").uses({"b.ts"}),
                                        Change("b.ts").uses({"a.ts"}).used({"a.ts"})};
-  CHECK(problems(files, placed({0, 1})) == Problems{.order = {{.n = 1, .needs = 2}}});
-  CHECK(problems(files, placed({1, 0})) == Problems{});
+  CHECK(problems_of(files, placed({0, 1})) == Problems{.order = {{.n = 1, .needs = 2}}});
+  CHECK(problems_of(files, placed({1, 0})) == Problems{});
 }
 
 TEST_CASE("an import back of a split file makes no ring when moving one commit is enough") {
   const std::vector<ChangedFile> files{Change("a.ts").uses({"b.ts"}).hunk(1, 1).hunk(9, 9),
                                        Change("b.ts").uses({"a.ts"})};
-  CHECK(problems(files, placed({0, 1, 2})) == Problems{.order = {{.n = 2, .needs = 3}}});
-  CHECK(problems(files, placed({0, 2, 1})) == Problems{});
+  CHECK(problems_of(files, placed({0, 1, 2})) == Problems{.order = {{.n = 2, .needs = 3}}});
+  CHECK(problems_of(files, placed({0, 2, 1})) == Problems{});
 }
 
 TEST_CASE("a file outside the commits closes no ring") {
@@ -152,26 +154,26 @@ TEST_CASE("a file outside the commits closes no ring") {
                                        Change("c.ts").uses({"a.ts"})};
   Plan planned = placed({0, 1, 1});
   planned.spots[2] = {unplaced};
-  CHECK(problems(files, planned) ==
+  CHECK(problems_of(files, planned) ==
         Problems{.order = {{.n = 1, .needs = 2}}, .unplaced = {"c.ts:0"}});
 }
 
 TEST_CASE("a file deleted before the commit that stops importing it is out of order") {
   const std::vector<ChangedFile> files{Change("main.cpp").used({"util.hpp"}), deleted("util.hpp")};
-  CHECK(problems(files, placed({0, 1})) == Problems{});
-  CHECK(problems(files, placed({1, 0})) == Problems{.order = {{.n = 1, .needs = 2}}});
+  CHECK(problems_of(files, placed({0, 1})) == Problems{});
+  CHECK(problems_of(files, placed({1, 0})) == Problems{.order = {{.n = 1, .needs = 2}}});
 }
 
 TEST_CASE("a commit with a migration is never out of order, unless it only deletes them") {
   const std::string first = "db/migrations/1.py";
   const std::vector<ChangedFile> live{Change(first).uses({"lib.py"}), Change("lib.py")};
-  CHECK(problems(live, placed({0, 1})) == Problems{});
+  CHECK(problems_of(live, placed({0, 1})) == Problems{});
   const std::vector<ChangedFile> dead{deleted(first), Change("lib.py").used({first})};
-  CHECK(problems(dead, placed({0, 1})) == Problems{.order = {{.n = 1, .needs = 2}}});
+  CHECK(problems_of(dead, placed({0, 1})) == Problems{.order = {{.n = 1, .needs = 2}}});
   const std::vector<ChangedFile> beside{Change("a.py").uses({"lib.py"}), Change(first),
                                         Change("lib.py")};
-  CHECK(problems(beside, placed({0, 0, 1})) == Problems{});
-  CHECK(problems(beside, placed({0, 1, 2})) == Problems{.order = {{.n = 1, .needs = 3}}});
+  CHECK(problems_of(beside, placed({0, 0, 1})) == Problems{});
+  CHECK(problems_of(beside, placed({0, 1, 2})) == Problems{.order = {{.n = 1, .needs = 3}}});
 }
 
 TEST_CASE("each unplaced piece is a problem, by its id") {
@@ -180,7 +182,7 @@ TEST_CASE("each unplaced piece is a problem, by its id") {
   Plan planned = placed({0, 0, 0, 0});
   planned.spots[0] = {in(0), unplaced, unplaced};
   planned.spots[2] = {unplaced};
-  CHECK(problems(files, planned) == Problems{.unplaced = {"a.cpp:3/2-3", "b.cpp:0"}});
+  CHECK(problems_of(files, planned) == Problems{.unplaced = {"a.cpp:3/2-3", "b.cpp:0"}});
 }
 
 TEST_CASE("a commit that imports a new or renamed file left out is a problem") {
@@ -190,21 +192,21 @@ TEST_CASE("a commit that imports a new or renamed file left out is a problem") {
       Change("moved.cpp").from("old.cpp").hunk(5, 5), Change("edited.cpp")};
   Plan planned = placed({0, 1, 1, 1, 1});
   planned.spots[4] = {left_out};
-  CHECK(problems(files, planned) ==
+  CHECK(problems_of(files, planned) ==
         Problems{.order = {{.n = 1, .needs = 2}}, .left_out_ids = {"edited.cpp:0"}});
   planned = placed({0, 1, 0, 0, 0});
   planned.spots[2] = {left_out};
-  CHECK(problems(files, planned) ==
+  CHECK(problems_of(files, planned) ==
         Problems{.left_out = {{.n = 1, .hunk = "new.cpp:0"}, {.n = 2, .hunk = "new.cpp:0"}},
                  .left_out_ids = {"new.cpp:0"}});
   planned.spots[4] = {left_out};
   planned.spots[3] = {left_out};
-  CHECK(problems(files, planned) ==
+  CHECK(problems_of(files, planned) ==
         Problems{.left_out = {{.n = 1, .hunk = "moved.cpp:5"}, {.n = 2, .hunk = "new.cpp:0"}},
                  .left_out_ids = {"new.cpp:0", "moved.cpp:5", "edited.cpp:0"}});
   planned.spots[2] = {in(0), left_out};
   planned.spots[3] = {in(0)};
-  CHECK(problems(files, planned) == Problems{.left_out_ids = {"new.cpp:0/2", "edited.cpp:0"}});
+  CHECK(problems_of(files, planned) == Problems{.left_out_ids = {"new.cpp:0/2", "edited.cpp:0"}});
 }
 
 TEST_CASE("a commit with a migration still needs a new file that is left out") {
@@ -212,7 +214,7 @@ TEST_CASE("a commit with a migration still needs a new file that is left out") {
                                        added("lib.py")};
   Plan planned = placed({0, 0});
   planned.spots[1] = {left_out};
-  CHECK(problems(files, planned) ==
+  CHECK(problems_of(files, planned) ==
         Problems{.left_out = {{.n = 1, .hunk = "lib.py:0"}}, .left_out_ids = {"lib.py:0"}});
 }
 
@@ -220,16 +222,16 @@ TEST_CASE("a file that isn't in any commit needs nothing") {
   const std::vector<ChangedFile> files{Change("a.cpp").uses({"b.cpp"}), Change("b.cpp")};
   Plan planned = placed({0, 0});
   planned.spots[0] = {left_out};
-  CHECK(problems(files, planned) == Problems{.left_out_ids = {"a.cpp:0"}});
+  CHECK(problems_of(files, planned) == Problems{.left_out_ids = {"a.cpp:0"}});
   planned.spots[0] = {unplaced};
-  CHECK(problems(files, planned) == Problems{.unplaced = {"a.cpp:0"}});
+  CHECK(problems_of(files, planned) == Problems{.unplaced = {"a.cpp:0"}});
 }
 
 TEST_CASE("a commit that holds nothing gives no problem of its own") {
   const std::vector<ChangedFile> files{Change("a.cpp").uses({"b.cpp"}), Change("b.cpp")};
-  CHECK(problems(files, placed({2, 0})) == Problems{});
+  CHECK(problems_of(files, placed({2, 0})) == Problems{});
   Plan planned = placed({1, 0});
   planned.spots[0] = {unplaced};
-  CHECK(problems(files, planned) == Problems{.unplaced = {"a.cpp:0"}});
+  CHECK(problems_of(files, planned) == Problems{.unplaced = {"a.cpp:0"}});
 }
 }

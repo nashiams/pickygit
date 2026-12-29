@@ -106,10 +106,7 @@ Place place_of(const ChangedFile& file) {
 
 std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
                                           std::span<const std::string> sample) {
-  const order_detail::Imports imports = order_detail::import_edges(files);
-  const Graph imported = order_detail::all_edges(imports);
-  Graph next = imported;
-  order_detail::add_deletion_edges(files, next);
+  auto [imports, imported, next] = links_of(files);
   std::vector<std::uint32_t> group = path_groups(files, next.size());
   join_asset_folders(files, group);
   join_content(files, sample, group);

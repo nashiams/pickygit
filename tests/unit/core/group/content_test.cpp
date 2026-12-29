@@ -153,22 +153,22 @@ TEST_CASE("an import that reaches the files an old import reached ties no loop")
 TEST_CASE("an old import that would close a loop does not order the commits") {
   const std::vector<ChangedFile> old_back = folders(false, true);
   CHECK(shown(old_back) == Shown{"b/1.py b/2.py", "a/1.py a/2.py"});
-  CHECK(problems(old_back, plan(old_back)) == Problems{});
+  CHECK(problems_of(old_back, plan(old_back)) == Problems{});
   const std::vector<ChangedFile> old_forth = folders(true, false);
   CHECK(shown(old_forth) == Shown{"a/1.py a/2.py", "b/1.py b/2.py"});
-  CHECK(problems(old_forth, plan(old_forth)) == Problems{});
+  CHECK(problems_of(old_forth, plan(old_forth)) == Problems{});
   const std::vector<ChangedFile> both_old = folders(true, true);
   CHECK(shown(both_old) == Shown{"a/1.py a/2.py", "b/1.py b/2.py"});
-  CHECK(problems(both_old, plan(both_old)) == Problems{});
+  CHECK(problems_of(both_old, plan(both_old)) == Problems{});
 }
 
 TEST_CASE("an old import that would close a loop is no problem, with a file left out") {
   std::vector<ChangedFile> files = folders(false, true);
   files.insert(files.begin(), Change("c/left.py").hunk(1, 1, {"+alone"}));
   Plan planned = placed({0, 0, 0, 1, 1});
-  CHECK(problems(files, planned) == Problems{});
+  CHECK(problems_of(files, planned) == Problems{});
   planned.spots[0] = {Spot{.held = Held::left_out}};
-  CHECK(problems(files, planned) == Problems{.left_out_ids = {"c/left.py:1"}});
+  CHECK(problems_of(files, planned) == Problems{.left_out_ids = {"c/left.py:1"}});
 }
 
 TEST_CASE("an old import into a file joined by its folder and words closes a loop too") {

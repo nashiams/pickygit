@@ -22,9 +22,6 @@ struct Imports {
   Graph added{};
   Graph kept{};
 };
-Imports import_edges(std::span<const ChangedFile> files);
-Graph all_edges(const Imports& imports);
-void add_deletion_edges(std::span<const ChangedFile> files, Graph& next);
 void merge_cycles(const Graph& next, std::span<std::uint32_t> group);
 void drop_cycle_closers(const Imports& imports, Graph& next, std::span<const std::uint32_t> group);
 Ties ties_of(std::span<const ChangedFile> files, std::span<const std::uint32_t> group,
@@ -36,4 +33,12 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph
                                  std::span<const std::uint32_t> group,
                                  std::span<const plan_detail::Place> own,
                                  std::span<const std::uint32_t> placed, const Ties& ties);
+}
+namespace pickygit {
+struct Links {
+  order_detail::Imports imports{};
+  plan_detail::Graph imported{};
+  plan_detail::Graph next{};
+};
+Links links_of(std::span<const ChangedFile> files);
 }

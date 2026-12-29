@@ -11,8 +11,10 @@
 
 #include "core/diff/diff.hpp"
 #include "core/imports/imports.hpp"
+#include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
+#include "core/plan/problems.hpp"
 #include "lang/lang.hpp"
 
 namespace pickygit {
@@ -180,6 +182,10 @@ inline Plan placed(const std::vector<std::uint32_t>& commit_of_slot) {
     planned.spots.push_back({Spot{.held = Held::commit, .commit = commit}});
   }
   return planned;
+}
+
+inline Problems problems_of(const std::vector<ChangedFile>& files, const Plan& planned) {
+  return problems(files, planned, links_of(files));
 }
 
 inline std::vector<std::string> matched(std::vector<std::string> changed,

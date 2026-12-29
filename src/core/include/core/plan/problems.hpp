@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "core/order/order.hpp"
 #include "core/plan/plan.hpp"
 namespace pickygit {
 struct OutOfOrder {
@@ -24,5 +25,5 @@ struct Problems {
   std::vector<std::string> left_out_ids{};
   bool operator==(const Problems&) const = default;
 };
-Problems problems(std::span<const ChangedFile> files, const Plan& planned);
+Problems problems(std::span<const ChangedFile> files, const Plan& planned, const Links& links);
 }

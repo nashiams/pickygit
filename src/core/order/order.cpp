@@ -223,7 +223,6 @@ Graph resolved(const Side& side, Sets& sets, Graph& next) {
   }
   return uses;
 }
-}
 
 Imports import_edges(std::span<const ChangedFile> files) {
   Imports found{.added = Graph(files.size()), .kept = Graph(files.size())};
@@ -238,14 +237,6 @@ Imports import_edges(std::span<const ChangedFile> files) {
     }
   }
   return found;
-}
-
-Graph all_edges(const Imports& imports) {
-  Graph next = imports.added;
-  for (const std::uint32_t at : indexes(imports.kept.size())) {
-    next[at].insert(next[at].end(), imports.kept[at].begin(), imports.kept[at].end());
-  }
-  return next;
 }
 
 void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
@@ -271,6 +262,7 @@ void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
       }
     }
   }
+}
 }
 
 std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph& next,
@@ -326,5 +318,18 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph
     rank[at] = rank[group[at]];
   }
   return rank;
+}
+}
+
+namespace pickygit {
+Links links_of(std::span<const ChangedFile> files) {
+  Links links{.imports = order_detail::import_edges(files), .imported = {}, .next = {}};
+  links.imported = links.imports.added;
+  for (const std::uint32_t at : plan_detail::indexes(files.size())) {
+    std::ranges::copy(links.imports.kept[at], std::back_inserter(links.imported[at]));
+  }
+  links.next = links.imported;
+  order_detail::add_deletion_edges(files, links.next);
+  return links;
 }
 }

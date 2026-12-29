@@ -115,8 +115,8 @@ Facts stated(const Tally& tally, std::uint64_t later, std::span<const std::uint3
                .imports = {imports.begin(), imports.end()}};
 }
 
-Graph imported(std::span<const ChangedFile> files, const std::vector<std::vector<Holding>>& held) {
-  const Graph next = order_detail::all_edges(order_detail::import_edges(files));
+Graph imported(std::span<const ChangedFile> files, const std::vector<std::vector<Holding>>& held,
+               const Graph& next) {
   Graph holders(next.size());
   for (const std::uint32_t at : indexes(held.size())) {
     for (const Holding& holding : held[at]) {
@@ -164,9 +164,10 @@ std::vector<std::int64_t> dependents(const Graph& edges) {
 }
 }
 
-std::vector<Facts> facts(std::span<const ChangedFile> files, const Plan& planned) {
+std::vector<Facts> facts(std::span<const ChangedFile> files, const Plan& planned,
+                         const Links& links) {
   const std::vector<std::vector<Holding>> held = holdings(files, planned);
-  const Graph edges = imported(files, held);
+  const Graph edges = imported(files, held, links.imported);
   const std::vector<std::int64_t> later = dependents(edges);
   std::vector<Facts> found;
   for (const std::uint32_t at : indexes(held.size())) {
