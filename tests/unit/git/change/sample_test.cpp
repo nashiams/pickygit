@@ -72,4 +72,20 @@ TEST_CASE("a base that git cannot list gives git's error") {
   const Uncommitted change{.base = std::string(40, 'f'), .tree = {}, .diff = {}, .branch = {}};
   CHECK(usage_error(read_sample(repo, change)) == "git ls-tree failed: fatal: not a tree object");
 }
+
+TEST_CASE("a blob that is gone by the time it is read is an empty text in the base sample" *
+          doctest::skip(!posix())) {
+  const Folder folder = fixture_from(commit("base", blob("a.txt", "") + blob("b.txt", "bee\n")) +
+                                     commit("next", blob("c.txt", "new\n")));
+  const Folder fake = temp_folder();
+  const Git git = git_in(folder.path());
+  const std::string script = fake.path() + "/git";
+  make_script(script,
+              "#!/bin/sh\ncase \" $* \" in *\" --batch \"*)\n  read empty; read bee\n"
+              "  echo \"$empty blob 0\"; echo; echo \"$bee missing\"; exit 0 ;;\nesac\nexec '" +
+                  git.program + "' \"$@\"\n");
+  const std::string base = run_git(folder.path(), {"rev-parse", "main"}).out.substr(0, 40);
+  const Repo repo = find_repo(Git{script, folder.path()}).value_or(Repo{});
+  CHECK(read_sample(repo, Uncommitted{.base = base}) == Texts{"", ""});
+}
 }
