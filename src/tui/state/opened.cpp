@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -151,10 +152,10 @@ void mark_tree(State& state, std::span<const ChangedFile> files,
 }
 
 void fill(State& state, std::span<const ChangedFile> files, const Style& style) {
-  const std::vector<Facts> noted = facts(files, state.planned, state.links);
-  const Problems found = problems(files, state.planned, state.links);
-  const std::vector<std::vector<Holding>> held = holdings(files, state.planned);
-  state.drafts = drafts(files, state.planned, style);
+  const std::vector<std::vector<Holding>> held = holdings(files, state.slots, state.planned);
+  const std::vector<Facts> noted = facts(files, held, state.links);
+  const Problems found = problems(files, state.slots, state.planned, state.links);
+  state.drafts = drafts(files, held, style);
   state.plan.assign(held.size(), {});
   for (std::size_t at = 0; at < held.size(); ++at) {
     PlanRow& row = state.plan[at];
@@ -255,14 +256,20 @@ std::size_t followed(std::span<const Slot> slots, const Plan& was, const Plan& n
 }
 }
 
-State reopened(State shown, std::span<const ChangedFile> files, const Plan& planned,
-               const Style& style) {
+State reopened(State shown, std::span<const ChangedFile> files, std::span<const Slot> slots,
+               const Plan& planned, const Style& style) {
   std::size_t& at = shown.at[tui_detail::nth(Panel::plan)];
-  const std::vector<Slot> slots = slots_of(files);
-  const bool other_files = !std::ranges::equal(files, shown.files, {}, &ChangedFile::diff) ||
-                           !std::ranges::equal(slots, shown.slots, {}, &Slot::hunk, &Slot::hunk);
-  shown.slots = slots;
+  const auto name_of = [](const FileDiff& diff) {
+    return std::tie(diff.old_path, diff.new_path, diff.old_mode, diff.new_mode, diff.old_id,
+                    diff.new_id);
+  };
+  const bool other_files =
+      !std::ranges::equal(
+          files, shown.files, {},
+          [&name_of](const ChangedFile& file) { return name_of(file.diff); }, name_of) ||
+      !std::ranges::equal(slots, shown.slots, {}, &Slot::hunk, &Slot::hunk);
   if (other_files) {
+    shown.slots.assign(slots.begin(), slots.end());
     tui_detail::take_files(shown, files);
   } else if (planned != shown.planned) {
     at = tui_detail::followed(slots, shown.planned, planned, at);
@@ -281,7 +288,7 @@ State reopened(State shown, std::span<const ChangedFile> files, const Plan& plan
 }
 
 State opened(std::span<const ChangedFile> files, const Plan& planned, const Style& style) {
-  State state = reopened(State{}, files, planned, style);
+  State state = reopened(State{}, files, slots_of(files), planned, style);
   state.at[tui_detail::nth(Panel::files)] = 0;
   tui_detail::show_commit(state, tui_detail::next_unreviewed(state, 0).value_or(0));
   return state;

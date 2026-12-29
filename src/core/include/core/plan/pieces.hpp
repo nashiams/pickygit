@@ -38,5 +38,6 @@ struct Holding {
   bool creates{};
   bool ends{};
 };
-std::vector<std::vector<Holding>> holdings(std::span<const ChangedFile> files, const Plan& planned);
+std::vector<std::vector<Holding>> holdings(std::span<const ChangedFile> files,
+                                           std::span<const Slot> slots, const Plan& planned);
 }

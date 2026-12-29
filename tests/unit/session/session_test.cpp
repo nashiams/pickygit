@@ -61,7 +61,8 @@ TEST_CASE("line 1 of ops.jsonl is the start plan, plan.json is the same, git sta
   const std::string status = run_git(repo.path(), {"status", "--porcelain"}).out;
   const Session session = opened(repo.path());
   CHECK(session.history.now == start_of(session));
-  CHECK(saved_file(repo, "ops.jsonl") == write_plan_json(session.files, start_of(session)));
+  CHECK(saved_file(repo, "ops.jsonl") ==
+        write_plan_json(session.files, session.slots, start_of(session)));
   const std::string bytes = saved_file(repo, "plan.json");
   CHECK(bytes == saved_file(repo, "ops.jsonl"));
   CHECK(bytes.ends_with('\n'));
@@ -80,10 +81,11 @@ TEST_CASE("each edit appends its line and rewrites plan.json; the next pickygit 
   std::string log = saved_file(repo, "ops.jsonl");
   for (const Step& step : {Step{Edit{Move{.pieces = {Piece{.slot = 0}}, .to = unplaced}}},
                            Step{reword}, Step{Undo{}}}) {
-    log += log_line(session.files, session.history.now.version, step);
+    log += log_line(session.files, session.slots, session.history.now.version, step);
     took(session, step);
     CHECK(saved_file(repo, "ops.jsonl") == log);
-    CHECK(saved_file(repo, "plan.json") == write_plan_json(session.files, session.history.now));
+    CHECK(saved_file(repo, "plan.json") ==
+          write_plan_json(session.files, session.slots, session.history.now));
   }
   CHECK(session.history.now.version == 4);
   Session again = opened(repo.path());
@@ -117,7 +119,7 @@ TEST_CASE("a torn last line is cut before the next edit is written") {
   CHECK((whole ? std::string() : whole.error().message) == "");
   CHECK((whole && whole->history.now == again.history.now));
   took(again, note);
-  CHECK(saved_file(repo, "ops.jsonl") == kept + log_line(again.files, 2, note));
+  CHECK(saved_file(repo, "ops.jsonl") == kept + log_line(again.files, again.slots, 2, note));
 }
 
 TEST_CASE("a bad line before the last keeps the edits before it and drops the rest") {
@@ -142,9 +144,9 @@ TEST_CASE("an edit made after another pickygit changed the log is dropped, and t
   CHECK(usage_error(take(two, note)) == "the plan changed in another pickygit; press again");
   CHECK(two.history.now == one.history.now);
   took(two, note);
-  CHECK(saved_file(repo, "ops.jsonl") == write_plan_json(one.files, start_of(one)) +
-                                             log_line(one.files, 1, reword) +
-                                             log_line(one.files, 2, note));
+  CHECK(saved_file(repo, "ops.jsonl") == write_plan_json(one.files, one.slots, start_of(one)) +
+                                             log_line(one.files, one.slots, 1, reword) +
+                                             log_line(one.files, one.slots, 2, note));
 }
 
 TEST_CASE("a lock held for 2 s stops the edit; one let go sooner does not") {
@@ -202,7 +204,7 @@ TEST_CASE("a disk error leaves the plan and the log as they were") {
   CHECK(saved_file(repo, "ops.jsonl") == log);
   CHECK(session.history.now == start_of(session));
   took(session, reword);
-  CHECK(saved_file(repo, "ops.jsonl") == log + log_line(session.files, 1, reword));
+  CHECK(saved_file(repo, "ops.jsonl") == log + log_line(session.files, session.slots, 1, reword));
   CHECK(opened(repo.path()).history.now == session.history.now);
 }
 
@@ -257,7 +259,8 @@ TEST_CASE(
   CHECK(run_git(repo.path(), {"prune", "--expire=now"}).status == 0);
   const Session pruned = opened(repo.path());
   CHECK(pruned.history.now == start_of(pruned));
-  CHECK(saved_file(repo, "ops.jsonl") == write_plan_json(pruned.files, start_of(pruned)));
+  CHECK(saved_file(repo, "ops.jsonl") ==
+        write_plan_json(pruned.files, pruned.slots, start_of(pruned)));
   Session edited = opened(repo.path());
   took(edited, reword);
   std::string log = saved_file(repo, "ops.jsonl");
@@ -268,7 +271,8 @@ TEST_CASE(
   write_file(repo.path() + "/doc/new.md", "three\n");
   const Session misfit = opened(repo.path());
   CHECK(misfit.history.now == start_of(misfit));
-  CHECK(saved_file(repo, "ops.jsonl") == write_plan_json(misfit.files, start_of(misfit)));
+  CHECK(saved_file(repo, "ops.jsonl") ==
+        write_plan_json(misfit.files, misfit.slots, start_of(misfit)));
   Session carried_over = opened(repo.path());
   took(carried_over, reword);
   CHECK(run_git(repo.path(), {"-c", "user.name=pickygit", "-c", "user.email=pickygit@example.com",
@@ -337,12 +341,13 @@ TEST_CASE("plan.json left behind the log is written on the next open, and one in
   const Session carried_over = opened(repo.path());
   CHECK(carried_over.history.now.version == 3);
   CHECK(saved_file(repo, "plan.json") ==
-        write_plan_json(carried_over.files, carried_over.history.now));
-  write_file(folder + "ops.jsonl",
-             saved_file(repo, "ops.jsonl") + log_line(carried_over.files, 3, note));
+        write_plan_json(carried_over.files, carried_over.slots, carried_over.history.now));
+  write_file(folder + "ops.jsonl", saved_file(repo, "ops.jsonl") +
+                                       log_line(carried_over.files, carried_over.slots, 3, note));
   const Session appended = opened(repo.path());
   CHECK(appended.history.now.plan.commits[0].note == "why");
-  CHECK(saved_file(repo, "plan.json") == write_plan_json(appended.files, appended.history.now));
+  CHECK(saved_file(repo, "plan.json") ==
+        write_plan_json(appended.files, appended.slots, appended.history.now));
   write_file(folder + "plan.json.tmp/keep", "");
   CHECK(opened(repo.path()).history.now == appended.history.now);
 }
@@ -353,7 +358,8 @@ TEST_CASE("a plan nobody changed is planned again when the files change, not car
   write_file(repo.path() + "/doc/new.md", "one\n");
   const Session again = opened(repo.path());
   CHECK(again.history.now == start_of(again));
-  CHECK(saved_file(repo, "ops.jsonl") == write_plan_json(again.files, start_of(again)));
+  CHECK(saved_file(repo, "ops.jsonl") ==
+        write_plan_json(again.files, again.slots, start_of(again)));
 }
 
 TEST_CASE(
@@ -368,7 +374,8 @@ TEST_CASE(
   CHECK(empty.files.empty());
   CHECK(empty.history.now.plan == Plan{});
   CHECK(saved_file(repo, "ops.jsonl") == log);
-  CHECK(saved_file(repo, "plan.json") == write_plan_json(empty.files, empty.history.now));
+  CHECK(saved_file(repo, "plan.json") ==
+        write_plan_json(empty.files, empty.slots, empty.history.now));
   REQUIRE(run_git(repo.path(), {"stash", "pop", "-q"}).status == 0);
   CHECK(opened(repo.path()).history.now == session.history.now);
   CHECK(saved_file(repo, "ops.jsonl") == log);

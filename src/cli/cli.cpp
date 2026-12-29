@@ -13,6 +13,7 @@
 #include "core/diff/utf8.hpp"
 #include "core/note/facts.hpp"
 #include "core/order/order.hpp"
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/problems.hpp"
 #include "core/title/title.hpp"
@@ -58,8 +59,10 @@ nlohmann::ordered_json problems_json(const Problems& found) {
 nlohmann::ordered_json commits_json(const Planned& planned, const Counts& counts,
                                     const Links& links) {
   const std::vector<bool> assets = mechanical(planned.files, planned.plan);
-  const std::vector<std::string> titles = drafts(planned.files, planned.plan, planned.style);
-  const std::vector<Facts> noted = facts(planned.files, planned.plan, links);
+  const std::vector<std::vector<Holding>> held =
+      holdings(planned.files, slots_of(planned.files), planned.plan);
+  const std::vector<std::string> titles = drafts(planned.files, held, planned.style);
+  const std::vector<Facts> noted = facts(planned.files, held, links);
   nlohmann::ordered_json commits = nlohmann::ordered_json::array();
   for (std::size_t at = 0; at < counts.commits.size(); ++at) {
     const std::string& title = planned.plan.commits[at].title;
@@ -119,7 +122,7 @@ int run_cli(const std::vector<std::string>& args) {
     return refused(planned.error());
   }
   const Links links = links_of(planned->files);
-  const Problems found = problems(planned->files, planned->plan, links);
+  const Problems found = problems(planned->files, slots_of(planned->files), planned->plan, links);
   const int written = to_stdout(plan_json(*planned, found, links));
   return found == Problems{.left_out_ids = found.left_out_ids} ? written
                                                                : static_cast<int>(Exit::problems);

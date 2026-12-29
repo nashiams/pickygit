@@ -69,8 +69,8 @@ bool brings_path(const FileDiff& diff) {
 }
 }
 
-Problems problems(std::span<const ChangedFile> files, const Plan& planned, const Links& links) {
-  const std::vector<Slot> slots = slots_of(files);
+Problems problems(std::span<const ChangedFile> files, std::span<const Slot> slots,
+                  const Plan& planned, const Links& links) {
   Pieces pieces = pieces_of(planned);
   const CommitNumbers numbers = commit_numbers(files, slots, planned, pieces);
   Problems found;

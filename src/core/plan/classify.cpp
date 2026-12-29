@@ -129,7 +129,7 @@ namespace pickygit {
 std::vector<bool> mechanical(std::span<const ChangedFile> files, const Plan& planned) {
   const std::vector<std::optional<std::uint32_t>> assets = plan_detail::assets_of(files);
   std::vector<bool> commits;
-  for (const std::vector<Holding>& held : holdings(files, planned)) {
+  for (const std::vector<Holding>& held : holdings(files, slots_of(files), planned)) {
     commits.push_back(std::ranges::all_of(
         held, [&assets](const Holding& holding) { return assets[holding.file].has_value(); }));
   }

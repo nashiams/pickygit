@@ -12,7 +12,7 @@ Counts count(std::span<const ChangedFile> files, const Plan& planned) {
   for (const Slot& slot : slots_of(files)) {
     counts.total.lines += slot.signs.size();
   }
-  for (const std::vector<Holding>& held : holdings(files, planned)) {
+  for (const std::vector<Holding>& held : holdings(files, slots_of(files), planned)) {
     Count& commit = counts.commits.emplace_back(Count{.files = held.size(), .lines = 0});
     for (const Holding& holding : held) {
       commit.lines += holding.added + holding.removed;

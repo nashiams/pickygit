@@ -24,7 +24,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   }
   const std::optional<pickygit::SavedPlan> saved =
       pickygit::read_plan_json(diffs ? whole.substr(nul + 1) : whole, files);
-  PICKYGIT_ASSERT(
-      !saved || pickygit::read_plan_json(pickygit::write_plan_json(files, *saved), files) == saved);
+  PICKYGIT_ASSERT(!saved || pickygit::read_plan_json(
+                                pickygit::write_plan_json(files, pickygit::slots_of(files), *saved),
+                                files) == saved);
   return 0;
 }

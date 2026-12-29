@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 namespace pickygit {
 struct SavedPlan {
@@ -14,6 +15,7 @@ struct SavedPlan {
   Plan plan{};
   bool operator==(const SavedPlan&) const = default;
 };
-std::string write_plan_json(std::span<const ChangedFile> files, const SavedPlan& saved);
+std::string write_plan_json(std::span<const ChangedFile> files, std::span<const Slot> slots,
+                            const SavedPlan& saved);
 std::optional<SavedPlan> read_plan_json(std::string_view text, std::span<const ChangedFile> files);
 }

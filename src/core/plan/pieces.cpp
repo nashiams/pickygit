@@ -174,8 +174,7 @@ CommitNumbers commit_numbers(std::span<const ChangedFile> files, std::span<const
 }
 
 std::vector<std::vector<Holding>> holdings(std::span<const ChangedFile> files,
-                                           const Plan& planned) {
-  const std::vector<Slot> slots = slots_of(files);
+                                           std::span<const Slot> slots, const Plan& planned) {
   const Pieces pieces = pieces_of(planned);
   const CommitNumbers numbers = commit_numbers(files, slots, planned, pieces);
   std::vector<std::vector<Holding>> held(planned.commits.size());

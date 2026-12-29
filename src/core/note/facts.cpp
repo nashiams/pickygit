@@ -111,7 +111,7 @@ Facts stated(const Tally& tally, std::uint64_t later, std::span<const std::uint3
                .imports = {imports.begin(), imports.end()}};
 }
 
-Graph imported(std::span<const ChangedFile> files, const std::vector<std::vector<Holding>>& held,
+Graph imported(std::span<const ChangedFile> files, std::span<const std::vector<Holding>> held,
                const Graph& next) {
   Graph holders(next.size());
   for (const std::uint32_t at : indexes(held.size())) {
@@ -164,9 +164,8 @@ std::string many(std::uint64_t count, std::string_view noun) {
   return std::to_string(count) + " " + std::string(noun) + (count == 1 ? "" : "s");
 }
 
-std::vector<Facts> facts(std::span<const ChangedFile> files, const Plan& planned,
-                         const Links& links) {
-  const std::vector<std::vector<Holding>> held = holdings(files, planned);
+std::vector<Facts> facts(std::span<const ChangedFile> files,
+                         std::span<const std::vector<Holding>> held, const Links& links) {
   const Graph edges = imported(files, held, links.imported);
   const std::vector<std::int64_t> later = dependents(edges);
   std::vector<Facts> found;

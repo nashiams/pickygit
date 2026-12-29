@@ -140,7 +140,7 @@ Result<void> logged(Session& session, Log log, const std::string& text) {
   }
   session.history = std::move(log.history);
   session.log = text.substr(0, log.good);
-  const std::string snapshot = write_plan_json(session.files, session.history.now);
+  const std::string snapshot = write_plan_json(session.files, session.slots, session.history.now);
   if (text_of(session, "plan.json").value_or(std::string()) == snapshot) {
     return {};
   }
@@ -149,7 +149,8 @@ Result<void> logged(Session& session, Log log, const std::string& text) {
 
 Result<void> opened(const Repo& repo, const Uncommitted& change, Session& session) {
   if (session.files.empty()) {
-    return replaced(session, "plan.json", write_plan_json(session.files, session.history.now));
+    return replaced(session, "plan.json",
+                    write_plan_json(session.files, session.slots, session.history.now));
   }
   const Result<std::string> text = text_of(session, "ops.jsonl");
   if (!text) {
@@ -174,7 +175,7 @@ Result<void> opened(const Repo& repo, const Uncommitted& change, Session& sessio
                                             .tree = now.tree,
                                             .version = 1,
                                             .plan = plan(session.files, *sample)});
-  session.log = write_plan_json(session.files, session.history.now);
+  session.log = write_plan_json(session.files, session.slots, session.history.now);
   return replaced(session, "ops.jsonl", session.log).and_then([&session] {
     return replaced(session, "plan.json", session.log);
   });
@@ -193,6 +194,7 @@ Result<void> read_into(const Repo& repo, Session& session) {
   }
   session.branch = change->branch;
   session.files = std::move(*files);
+  session.slots = slots_of(session.files);
   session.style = style_of(*commits);
   session.history = begun(SavedPlan{.base = change->base, .tree = change->tree});
   return opened(repo, *change, session);
@@ -211,6 +213,7 @@ Result<Session> open_session(const std::string& folder) {
                   .shown = repo->git_dir + "/pickygit",
                   .branch = {},
                   .files = {},
+                  .slots = {},
                   .style = {},
                   .history = {},
                   .log = {}};
@@ -227,10 +230,11 @@ Result<Session> open_session(const std::string& folder) {
 
 Result<void> take(Session& session, const Step& step) {
   EditHistory next = session.history;
-  if (!take_step(slots_of(session.files), next, step)) {
+  if (!take_step(session.slots, next, step)) {
     return {};
   }
-  const std::string line = log_line(session.files, session.history.now.version, step);
+  const std::string line =
+      log_line(session.files, session.slots, session.history.now.version, step);
   const std::filesystem::path path = session.place / "ops.jsonl";
   const Result<bool> same = locked(session, [&]() -> Result<bool> {
     const Result<std::string> text = text_of(session, "ops.jsonl");
@@ -241,9 +245,9 @@ Result<void> take(Session& session, const Step& step) {
       return false;
     }
     std::error_code error = appended(path, line);
-    Result<void> saved =
-        error ? cannot("write", session, "ops.jsonl", error.message())
-              : replaced(session, "plan.json", write_plan_json(session.files, next.now));
+    Result<void> saved = error ? cannot("write", session, "ops.jsonl", error.message())
+                               : replaced(session, "plan.json",
+                                          write_plan_json(session.files, session.slots, next.now));
     if (!saved) {
       std::filesystem::resize_file(path, session.log.size(), error);
       return std::unexpected(saved.error());

@@ -15,7 +15,8 @@ const std::string sha1(40, 'a');
 const std::string sha256(64, 'b');
 
 std::string written(const std::vector<ChangedFile>& files) {
-  return write_plan_json(files, SavedPlan{.base = sha1, .tree = sha256, .plan = plan(files)});
+  return write_plan_json(files, slots_of(files),
+                         SavedPlan{.base = sha1, .tree = sha256, .plan = plan(files)});
 }
 
 std::string saved_text(const std::string& commits, const std::string& rest = R"("unplaced":[])"
@@ -84,7 +85,7 @@ TEST_CASE("a plan written and read back is equal, with ids recomputed from the s
   for (const SavedPlan& saved :
        {SavedPlan{.base = sha1, .tree = sha256, .plan = plan(files)},
         SavedPlan{.base = sha256, .tree = sha1, .version = 5000000000, .plan = plan(files)}}) {
-    const std::string text = write_plan_json(files, saved);
+    const std::string text = write_plan_json(files, slots_of(files), saved);
     CHECK(read_plan_json(text, files) == saved);
   }
   CHECK(written(files) ==
@@ -108,7 +109,7 @@ TEST_CASE("each kind of file has its exact id") {
 
 TEST_CASE("parts, titles, notes, comments and marks are written and read back") {
   const SavedPlan saved{.base = sha1, .tree = sha256, .plan = cut_plan()};
-  CHECK(write_plan_json(cut_files, saved) == cut_text);
+  CHECK(write_plan_json(cut_files, slots_of(cut_files), saved) == cut_text);
   CHECK(read_plan_json(cut_text, cut_files) == saved);
 }
 
@@ -120,10 +121,10 @@ TEST_CASE("a cut hunk is read back when the hunk before it is longer or shorter"
   const Spot second = saved.plan.spots[0][0];
   const std::vector<ChangedFile> longer{three, two};
   saved.plan.spots[1] = {first, second};
-  CHECK(read_plan_json(write_plan_json(longer, saved), longer) == saved);
+  CHECK(read_plan_json(write_plan_json(longer, slots_of(longer), saved), longer) == saved);
   const std::vector<ChangedFile> shorter{two, three};
   saved.plan.spots[1] = {first, second, second};
-  CHECK(read_plan_json(write_plan_json(shorter, saved), shorter) == saved);
+  CHECK(read_plan_json(write_plan_json(shorter, slots_of(shorter), saved), shorter) == saved);
 }
 
 TEST_CASE("parts of one hunk that sit in one place are the whole hunk again") {

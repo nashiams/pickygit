@@ -24,7 +24,7 @@ const SavedPlan saved{.base = std::string(40, 'a'),
                       .plan = placed({0, 0, 1, 1})};
 
 std::string line(const Step& step) {
-  const std::string text = log_line(files, 3, step);
+  const std::string text = log_line(files, slots_of(files), 3, step);
   const std::string head = R"({"who":"user","before":3,"after":4,)";
   CHECK(text.starts_with(head));
   CHECK(text.ends_with("}\n"));
@@ -56,12 +56,12 @@ struct Written {
 };
 
 Written written(const std::vector<Step>& taken) {
-  Written log{.text = write_plan_json(files, saved),
+  Written log{.text = write_plan_json(files, slots_of(files), saved),
               .history = EditHistory{.now = saved, .start = saved.plan, .done = {}, .undone = {}}};
   for (const Step& step : taken) {
     const std::uint64_t before = log.history.now.version;
     REQUIRE(take_step(slots, log.history, step));
-    log.text += log_line(files, before, step);
+    log.text += log_line(files, slots_of(files), before, step);
   }
   return log;
 }
@@ -112,7 +112,7 @@ TEST_CASE("the log replays to the plan, its version, and what can be undone or r
 
 TEST_CASE("a torn last line is not read, and the lines before it stand") {
   const Written log = written({steps[0], steps[1]});
-  const std::string next = log_line(files, 5, steps[3]);
+  const std::string next = log_line(files, slots_of(files), 5, steps[3]);
   for (const std::string& torn : {next.substr(0, next.size() - 1), next.substr(0, 9)}) {
     CAPTURE(torn);
     const std::optional<Log> read = read_log(log.text + torn, files);
@@ -172,8 +172,8 @@ TEST_CASE("a number that is missing, zero or past the top names no commit") {
 
 TEST_CASE("a log with no start plan, or a start that can't be read, is no log") {
   CHECK_FALSE(read_log("", files));
-  CHECK_FALSE(read_log(write_plan_json(files, saved).substr(1), files));
-  const std::string start = write_plan_json(files, saved);
+  CHECK_FALSE(read_log(write_plan_json(files, slots_of(files), saved).substr(1), files));
+  const std::string start = write_plan_json(files, slots_of(files), saved);
   CHECK_FALSE(read_log(start.substr(0, start.size() - 1), files));
   CHECK_FALSE(log_start(""));
   CHECK_FALSE(log_start(R"({"base":"a"})"));

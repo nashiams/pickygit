@@ -189,12 +189,12 @@ Style style_of(const History& history) {
   return style;
 }
 
-std::vector<std::string> drafts(std::span<const ChangedFile> files, const Plan& planned,
-                                const Style& style) {
+std::vector<std::string> drafts(std::span<const ChangedFile> files,
+                                std::span<const std::vector<Holding>> held, const Style& style) {
   const std::vector<std::optional<std::uint32_t>> assets = plan_detail::assets_of(files);
   std::vector<std::string> titles;
-  for (const std::vector<Holding>& held : holdings(files, planned)) {
-    std::string title = drafted(files, held, assets, style);
+  for (const std::vector<Holding>& each : held) {
+    std::string title = drafted(files, each, assets, style);
     std::ranges::replace_if(
         title,
         [](char letter) { return static_cast<unsigned char>(letter) < 0x20 || letter == 0x7F; },

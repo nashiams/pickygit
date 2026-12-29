@@ -47,7 +47,7 @@ Session carried_over(const Folder& repo, const Session& before) {
   CHECK(after.history.now.version == before.history.now.version + 1);
   CHECK(after.history.now.tree != before.history.now.tree);
   CHECK(file_text(repo.path() + "/.git/pickygit/ops.jsonl") ==
-        write_plan_json(after.files, after.history.now));
+        write_plan_json(after.files, after.slots, after.history.now));
   return after;
 }
 

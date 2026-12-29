@@ -177,7 +177,7 @@ void simulate(const Planned& planned, std::uint32_t seed, std::uint32_t steps,
   const SavedPlan saved{.base = planned.base, .tree = planned.tree, .plan = planned.plan};
   EditHistory history{.now = saved, .start = saved.plan, .done = {}, .undone = {}};
   Story story{.now = model_of(slots, saved.plan), .done = {}, .undone = {}};
-  std::string log = write_plan_json(files, saved);
+  std::string log = write_plan_json(files, slots_of(files), saved);
   for (std::uint32_t at = 0; at < steps; ++at) {
     CAPTURE(at);
     const Step step = random_step(dice, slots, history.now.plan.commits.size());
@@ -188,7 +188,7 @@ void simulate(const Planned& planned, std::uint32_t seed, std::uint32_t steps,
     INFO("model:" << layout_text(files, plan_of(story.now)));
     REQUIRE(history.now.plan == plan_of(story.now));
     REQUIRE(history.now.version == before + (took ? 1 : 0));
-    log += took ? log_line(files, before, step) : "";
+    log += took ? log_line(files, slots_of(files), before, step) : "";
     if (took) {
       kinds.insert(kind_of(step));
     }

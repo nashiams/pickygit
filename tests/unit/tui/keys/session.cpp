@@ -45,8 +45,8 @@ void press(KeySession& session, const std::vector<std::string>& keys) {
       const bool stepped = take_step(slots, session.history, std::get<Step>(session.action));
       const bool edits = std::holds_alternative<Edit>(std::get<Step>(session.action));
       CHECK((stepped || !edits));
-      session.state = reopened(std::move(session.state), session.files, session.history.now.plan,
-                               session.style);
+      session.state = reopened(std::move(session.state), session.files, slots_of(session.files),
+                               session.history.now.plan, session.style);
     }
     if (std::holds_alternative<ReadText>(session.action)) {
       session.state.text = session.text;

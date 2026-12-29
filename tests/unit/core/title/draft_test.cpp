@@ -20,14 +20,15 @@ Style conventional(bool scoped = false) {
 }
 
 std::string one(const std::vector<ChangedFile>& files, const Style& style = Style{}) {
-  const std::vector<std::string> titles =
-      drafts(files, placed(std::vector<std::uint32_t>(slots_of(files).size(), 0)), style);
+  const std::vector<Slot> slots = slots_of(files);
+  const Plan planned = placed(std::vector<std::uint32_t>(slots.size(), 0));
+  const std::vector<std::string> titles = drafts(files, holdings(files, slots, planned), style);
   REQUIRE(titles.size() == 1);
   return titles.front();
 }
 
 std::vector<std::string> titled(const std::vector<ChangedFile>& files, const Plan& planned) {
-  return drafts(files, planned, Style{});
+  return drafts(files, holdings(files, slots_of(files), planned), Style{});
 }
 
 ChangedFile edit(const std::string& path, std::size_t lines = 1) {

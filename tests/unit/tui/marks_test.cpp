@@ -22,7 +22,8 @@ constexpr std::size_t files_panel = 1;
 Plan marked() {
   const std::vector<ChangedFile>& files = hono().planned.files;
   const Plan& planned = hono().planned.plan;
-  const std::vector<Facts> noted = facts(files, planned, links_of(files));
+  const std::vector<Facts> noted =
+      facts(files, holdings(files, slots_of(files), planned), links_of(files));
   const auto importer =
       std::ranges::find_if(noted, [](const Facts& one) { return !one.imports.empty(); });
   REQUIRE(importer != noted.end());

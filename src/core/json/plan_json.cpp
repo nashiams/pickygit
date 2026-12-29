@@ -175,7 +175,7 @@ constexpr std::array<std::string_view, 3> moves{"move", "unplace", "leave_out"};
 
 struct Words {
   std::span<const ChangedFile> files;
-  std::vector<Slot> slots;
+  std::span<const Slot> slots;
 
   [[nodiscard]] Json said(std::string_view kind, std::uint32_t commit,
                           std::span<const Piece> pieces = {}) const {
@@ -271,15 +271,13 @@ std::optional<Step> step_of(const Reading& reading, const nlohmann::json& line) 
 }
 }
 
-std::string write_plan_json(std::span<const ChangedFile> files, const SavedPlan& saved) {
-  const std::vector<Slot> slots = slots_of(files);
-  const Pieces pieces = pieces_of(saved.plan);
+std::string write_plan_json(std::span<const ChangedFile> files, std::span<const Slot> slots,
+                            const SavedPlan& saved) {
+  Pieces pieces = pieces_of(saved.plan);
   const auto ids_in = [&](const Spot& spot) {
     nlohmann::ordered_json ids = nlohmann::ordered_json::array();
-    if (const auto held = pieces.find(spot); held != pieces.end()) {
-      for (const Piece& piece : held->second) {
-        ids.push_back(id_of(files, slots, piece));
-      }
+    for (const Piece& piece : pieces[spot]) {
+      ids.push_back(id_of(files, slots, piece));
     }
     return ids;
   };
@@ -331,9 +329,10 @@ std::optional<SavedPlan> read_plan_json(std::string_view text, std::span<const C
   return saved;
 }
 
-std::string log_line(std::span<const ChangedFile> files, std::uint64_t version, const Step& step) {
+std::string log_line(std::span<const ChangedFile> files, std::span<const Slot> slots,
+                     std::uint64_t version, const Step& step) {
   Json line = {{"who", "user"}, {"before", version}, {"after", version + 1}};
-  line.update(std::visit(Words{.files = files, .slots = slots_of(files)}, step));
+  line.update(std::visit(Words{.files = files, .slots = slots}, step));
   return line.dump() + "\n";
 }
 

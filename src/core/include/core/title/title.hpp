@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 namespace pickygit {
 struct Logged {
@@ -27,6 +28,6 @@ struct Style {
   std::map<std::string, std::pair<std::uint32_t, std::string>> scopes{};
 };
 Style style_of(const History& history);
-std::vector<std::string> drafts(std::span<const ChangedFile> files, const Plan& planned,
-                                const Style& style);
+std::vector<std::string> drafts(std::span<const ChangedFile> files,
+                                std::span<const std::vector<Holding>> held, const Style& style);
 }

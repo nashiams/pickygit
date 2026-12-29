@@ -7,6 +7,7 @@
 
 #include "core/base.hpp"
 #include "core/edit/edit.hpp"
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/title/title.hpp"
 namespace pickygit {
@@ -18,6 +19,7 @@ struct Session {
   std::string shown{};
   std::optional<std::string> branch{};
   std::vector<ChangedFile> files{};
+  std::vector<Slot> slots{};
   Style style{};
   EditHistory history{};
   std::string log{};

@@ -40,7 +40,8 @@ Result<void> show_repo(const Session& session, State& state) {
 }
 
 void show_plan(const Session& session, State& state) {
-  state = reopened(std::move(state), session.files, session.history.now.plan, session.style);
+  state = reopened(std::move(state), session.files, session.slots, session.history.now.plan,
+                   session.style);
 }
 
 Result<void> read_again(Session& session, State& state) {

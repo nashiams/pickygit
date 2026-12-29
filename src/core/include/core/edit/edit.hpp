@@ -66,7 +66,8 @@ bool record(EditHistory& history, const Step& step);
 Plan replayed(std::span<const Slot> slots, Plan plan, std::span<const Edit> edits);
 Plan carried(std::span<const ChangedFile> old_files, const Plan& old_plan,
              std::span<const FileDiff> moved, std::span<const ChangedFile> new_files);
-std::string log_line(std::span<const ChangedFile> files, std::uint64_t version, const Step& step);
+std::string log_line(std::span<const ChangedFile> files, std::span<const Slot> slots,
+                     std::uint64_t version, const Step& step);
 std::optional<Log> read_log(std::string_view text, std::span<const ChangedFile> files);
 std::optional<std::array<std::string, 2>> log_start(std::string_view text);
 }

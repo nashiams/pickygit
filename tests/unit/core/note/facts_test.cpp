@@ -19,7 +19,7 @@ constexpr std::string_view none = " \u00B7 nothing later depends on it";
 Spot in(std::uint32_t commit) { return Spot{.held = Held::commit, .commit = commit}; }
 
 std::vector<Facts> noted(const std::vector<ChangedFile>& files, const Plan& planned) {
-  return facts(files, planned, links_of(files));
+  return facts(files, holdings(files, slots_of(files), planned), links_of(files));
 }
 
 Facts one(const std::vector<ChangedFile>& files) {
