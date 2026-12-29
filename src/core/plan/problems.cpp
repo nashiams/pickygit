@@ -72,21 +72,22 @@ Problems problems(std::span<const ChangedFile> files, const Plan& planned) {
   order_detail::drop_cycle_closers(imports, next, commit_groups(numbers.last, next.size()));
   const std::vector<std::uint32_t> needed = highest(next, numbers.first);
   const std::vector<std::uint32_t> missed = highest(imported, gone);
-  std::map<std::uint32_t, std::uint32_t> needs;
-  std::map<std::uint32_t, std::uint32_t> misses;
-  for (const std::uint32_t file : indexes(files.size())) {
-    const std::uint32_t number = numbers.last[file];
-    needs[number] = std::max(needs[number], needed[file]);
-    misses[number] = std::max(misses[number], missed[file]);
-  }
   for (const std::uint32_t at : indexes(planned.commits.size())) {
     const std::uint32_t number = at + 1;
-    if (needs[number] > number && !numbers.migrates.contains(number)) {
-      found.order.push_back(OutOfOrder{.n = number, .needs = needs[number]});
+    std::uint32_t needs{};
+    std::uint32_t misses{};
+    for (const std::uint32_t file :
+         files_in(slots, pieces[Spot{.held = Held::commit, .commit = at}])) {
+      if (numbers.last[file] == number) {
+        needs = std::max(needs, needed[file]);
+        misses = std::max(misses, missed[file]);
+      }
     }
-    if (misses[number] > 0) {
-      found.left_out.push_back(
-          NeedsLeftOut{.n = number, .hunk = found.left_out_ids[misses[number] - 1]});
+    if (needs > number && !numbers.migrates.contains(number)) {
+      found.order.push_back(OutOfOrder{.n = number, .needs = needs});
+    }
+    if (misses > 0) {
+      found.left_out.push_back(NeedsLeftOut{.n = number, .hunk = found.left_out_ids[misses - 1]});
     }
   }
   return found;
