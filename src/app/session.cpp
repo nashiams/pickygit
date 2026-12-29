@@ -154,7 +154,7 @@ Result<void> logged(Session& session, Log log, const std::string& text) {
 
 Result<void> opened(const Repo& repo, const Uncommitted& change, Session& session) {
   if (session.files.empty()) {
-    return {};
+    return replaced(session, "plan.json", write_plan_json(session.files, session.history.now));
   }
   const Result<std::string> text = text_of(session, "ops.jsonl");
   if (!text) {

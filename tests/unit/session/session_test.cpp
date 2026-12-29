@@ -375,7 +375,8 @@ TEST_CASE("a plan nobody changed is planned again when the files change, not car
   CHECK(saved_file(repo, "ops.jsonl") == write_plan_json(again.files, start_of(again)));
 }
 
-TEST_CASE("with no change nothing is written, so stash, run and stash pop keep the plan") {
+TEST_CASE(
+    "with no change plan.json is empty and the log is kept, so stash, run and pop keep the plan") {
   const Folder repo = real_change("cobra", "4f9ef8cdbb..ceb39aba25");
   Session session = opened(repo.path());
   took(session, reword);
@@ -386,8 +387,10 @@ TEST_CASE("with no change nothing is written, so stash, run and stash pop keep t
   CHECK(empty.files.empty());
   CHECK(empty.history.now.plan == Plan{});
   CHECK(saved_file(repo, "ops.jsonl") == log);
-  CHECK(saved_file(repo, "plan.json") == snapshot);
+  CHECK(saved_file(repo, "plan.json") == write_plan_json(empty.files, empty.history.now));
   REQUIRE(run_git(repo.path(), {"stash", "pop", "-q"}).status == 0);
   CHECK(opened(repo.path()).history.now == session.history.now);
+  CHECK(saved_file(repo, "ops.jsonl") == log);
+  CHECK(saved_file(repo, "plan.json") == snapshot);
 }
 }
