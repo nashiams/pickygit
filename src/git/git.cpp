@@ -9,13 +9,11 @@
 #include <fstream>
 #include <optional>
 #include <ranges>
-#include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>
 #include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <utility>
 #include <vector>
 
 #include "core/base.hpp"
@@ -69,96 +67,63 @@ std::error_code start(reproc::process& process, const Git& git,
   options.redirect.err.type = index.log.empty() ? reproc::redirect::pipe : reproc::redirect::path_;
   options.redirect.err.path = index.log.empty() ? nullptr : index.log.c_str();
   options.working_directory = git.folder.c_str();
+  options.nonblocking = true;
   return process.start(command, options);
 }
 
-std::error_code send(reproc::process& process, std::string_view input) {
+std::error_code talk(reproc::process& process, std::string_view input, std::string& out,
+                     std::string& err) {
   const std::vector<std::uint8_t> bytes(input.begin(), input.end());
   std::span<const std::uint8_t> rest(bytes);
-  for (std::size_t round = 0; round < bytes.size() && !rest.empty(); ++round) {
-    const auto [written, error] = process.write(rest.data(), rest.size());
-    if (error) {
-      return error;
-    }
-    rest = rest.subspan(written);
-  }
-  return {};
-}
-
-Result<std::string> finish(reproc::process& process, const std::vector<std::string>& args,
-                           std::error_code error, std::string err, const std::string& log = {}) {
-  std::string out{};
-  const std::error_code closed = process.close(reproc::stream::in);
-  const std::error_code drained =
-      reproc::drain(process, reproc::sink::string(out), reproc::sink::string(err));
-  const auto [status, waited] = process.wait(reproc::infinite);
-  if (!log.empty()) {
-    const std::filesystem::path file(std::u8string(log.begin(), log.end()));
-    if (std::getline(std::ifstream(file, std::ios::binary), err, '\0')) {
-      std::ofstream(file, std::ios::binary).close();
-    }
-  }
-  error = error ? error : (closed ? closed : (drained ? drained : waited));
-  const std::string_view reason = error_line(err);
-  if (status != 0 && (!error || !reason.empty())) {
-    return failure(args, reason);
-  }
-  if (error) {
-    return failure(args, error.message());
-  }
-  return out;
-}
-
-std::error_code read_some(reproc::process& process, std::string& out, std::string& err) {
-  const auto [events, polled] = process.poll(reproc::event::out | reproc::event::err);
-  if (polled) {
-    return polled;
-  }
-  const reproc::stream from =
-      (events & reproc::event::out) != 0 ? reproc::stream::out : reproc::stream::err;
   std::array<std::uint8_t, 16384> buffer{};
-  const auto [size, error] = process.read(from, buffer.data(), buffer.size());
-  if (error) {
-    return error;
+  std::error_code failed{};
+  for ([[maybe_unused]] const std::size_t turn : std::views::iota(std::size_t{}, out.max_size())) {
+    if (rest.empty()) {
+      static_cast<void>(process.close(reproc::stream::in));
+    }
+    const auto [events, polled] =
+        process.poll(reproc::event::in | reproc::event::out | reproc::event::err);
+    if (polled) {
+      return polled == std::errc::broken_pipe ? failed : polled;
+    }
+    if ((events & reproc::event::in) != 0) {
+      const auto [written, error] = process.write(rest.data(), rest.size());
+      failed = error ? error : failed;
+      rest = rest.subspan(error ? rest.size() : written);
+    }
+    if ((events & (reproc::event::out | reproc::event::err)) != 0) {
+      const bool text = (events & reproc::event::out) != 0;
+      const reproc::stream from = text ? reproc::stream::out : reproc::stream::err;
+      const auto [size, error] = process.read(from, buffer.data(), buffer.size());
+      if (error) {
+        failed = error == std::errc::broken_pipe ? failed : error;
+        static_cast<void>(process.close(from));
+      } else {
+        const auto letters = std::bit_cast<std::array<char, buffer.size()>>(buffer);
+        (text ? out : err).append(letters.data(), size);
+      }
+    }
   }
-  const auto letters = std::bit_cast<std::array<char, buffer.size()>>(buffer);
-  (from == reproc::stream::out ? out : err).append(letters.data(), size);
-  return {};
+  return failed;
 }
 
-std::size_t answer_size(std::string_view pending, std::size_t request, Answer answer) {
-  if (answer == Answer::attribute) {
-    const std::size_t name = pending.find('\0', request);
-    return name == std::string_view::npos ? 0 : pending.find('\0', name + 1) + 1;
-  }
-  const std::size_t line = pending.find('\n');
-  if (line == std::string_view::npos) {
+std::size_t answer_size(std::string_view rest, std::string_view request, Answer answer) {
+  if (!rest.starts_with(request.substr(0, request.size() - 1))) {
     return 0;
   }
-  const std::string_view header = pending.substr(0, line);
+  if (answer == Answer::attribute) {
+    const std::size_t name = rest.find('\0', request.size());
+    return name == std::string_view::npos ? 0 : rest.find('\0', name + 1) + 1;
+  }
+  const std::size_t line = rest.find('\n') + 1;
+  const std::string_view header = rest.substr(0, line - 1);
   const std::optional<std::size_t> size =
       to_number<std::size_t>(header.substr(header.rfind(' ') + 1));
-  return answer == Answer::line || !size ? line + 1 : line + *size + 2;
-}
-
-std::error_code read_answer(reproc::process& process, std::string& pending, std::string& text,
-                            std::string& err, std::size_t request, Answer answer) {
-  for (std::size_t round = 0; round < request + 4096 && answer_size(pending, request, answer) == 0;
-       ++round) {
-    if (const std::error_code error = read_some(process, pending, err)) {
-      return error;
-    }
+  if (answer == Answer::line || !size) {
+    return line;
   }
-  const std::size_t size = answer_size(pending, request, answer);
-  for (std::size_t round = 0; round < size && pending.size() < size; ++round) {
-    if (const std::error_code error = read_some(process, pending, err)) {
-      return error;
-    }
-  }
-  text = pending.substr(0, size);
-  pending.erase(0, size);
-  return size != 0 && text.size() == size ? std::error_code{}
-                                          : std::make_error_code(std::errc::protocol_error);
+  const std::string_view body = rest.substr(line);
+  return body.substr(std::min(*size, body.size())).starts_with('\n') ? line + *size + 1 : 0;
 }
 
 std::vector<std::string> line_args(std::string_view name, const std::string& file,
@@ -205,35 +170,49 @@ std::vector<std::string> edit_args(const std::string& editor, const std::string&
 Result<std::string> Git::run(const std::vector<std::string>& args, std::string_view input,
                              const Index& index) const {
   reproc::process process{};
+  std::string out{};
+  std::string err{};
   std::error_code error = start(process, *this, args, index);
   if (!error) {
-    error = send(process, input);
+    error = talk(process, input, out, err);
   }
-  return finish(process, args, error, {}, index.log);
+  const auto [status, waited] = process.wait(reproc::infinite);
+  if (!index.log.empty()) {
+    const std::filesystem::path file(std::u8string(index.log.begin(), index.log.end()));
+    if (std::getline(std::ifstream(file, std::ios::binary), err, '\0')) {
+      std::ofstream(file, std::ios::binary).close();
+    }
+  }
+  error = error ? error : waited;
+  const std::string_view reason = error_line(err);
+  if (status != 0 && (!error || !reason.empty())) {
+    return failure(args, reason);
+  }
+  if (error) {
+    return failure(args, error.message());
+  }
+  return out;
 }
 
 Result<std::vector<std::string>> Git::exchange(const std::vector<std::string>& args,
                                                const std::vector<std::string>& requests,
                                                Answer answer) const {
-  reproc::process process{};
-  std::vector<std::string> answers(requests.size());
-  constexpr std::size_t group_size = 4096;
-  std::string group{};
-  std::string pending{};
-  std::string err{};
-  std::error_code error = start(process, *this, args, {});
-  for (std::size_t at = 0, read = 0; at < requests.size() && !error; ++at) {
-    group += requests[at];
-    if (at + 1 == requests.size() || group.size() + requests[at + 1].size() > group_size) {
-      error = send(process, group);
-      group.clear();
-      for (; read <= at && !error; ++read) {
-        error = read_answer(process, pending, answers[read], err, requests[read].size(), answer);
-      }
-    }
+  std::string input{};
+  for (const std::string& request : requests) {
+    input += request;
   }
-  return finish(process, args, error, err).transform([&](const std::string&) {
-    return std::move(answers);
+  return run(args, input).and_then([&](const std::string& out) -> Result<std::vector<std::string>> {
+    std::vector<std::string> answers{};
+    std::string_view rest = out;
+    for (const std::string& request : requests) {
+      const std::size_t size = answer_size(rest, request, answer);
+      if (size == 0 || (answers.size() + 1 == requests.size() && size < rest.size())) {
+        return failure(args, "unexpected answer: " + std::string(rest.substr(0, rest.find('\n'))));
+      }
+      answers.emplace_back(rest.substr(0, size));
+      rest.remove_prefix(size);
+    }
+    return answers;
   });
 }
 

@@ -267,7 +267,9 @@ TEST_CASE("a git that exits before it reads its input fails the run with its own
 TEST_CASE("an exchange gives each request its answer, a missing object too") {
   const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
   const Git git = git_in(repo.path());
-  CHECK(git.exchange({"cat-file", "--batch"}, {"HEAD:go.mod\n", "HEAD:nope\n", "HEAD:.mailmap\n"},
+  CHECK(git.exchange({"cat-file", "--batch"},
+                     {"4a6fda792ebfe253b37b208e110b79ab78c5bc49\n", "HEAD:nope\n",
+                      "94ec53068aa1b8cf45fe4c3af8c34f61207d0844\n"},
                      Answer::object) ==
         std::vector<std::string>{
             "4a6fda792ebfe253b37b208e110b79ab78c5bc49 blob 194\n" + cobra_go_mod + "\n",
@@ -371,22 +373,22 @@ TEST_CASE("an answer missing or cut short fails while a process git left keeps w
   const std::string left =
       "(exec 1>&-; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo e >&2; "
       "sleep 0.05; done) &";
-  for (const std::string_view header : {"", "printf 'a blob 1\\n'; "}) {
-    CHECK(usage_error(git_in(folder.path())
-                          .exchange({"-c", "alias.x=!read r; " + std::string(header) + left, "x"},
-                                    {"r\n"}, Answer::object)) == "git x failed: Broken pipe");
+  for (const std::string header : {"", "a blob 1"}) {
+    CHECK(
+        usage_error(git_in(folder.path())
+                        .exchange({"-c", "alias.x=!read r; printf '" + header + "'; " + left, "x"},
+                                  {"a\n"}, Answer::object)) ==
+        "git x failed: unexpected answer: " + header);
   }
 }
 
-TEST_CASE("an answer that does not come within the read bound fails the exchange" *
+TEST_CASE("a git that fills stderr and stdout before it reads its requests still finishes" *
           doctest::skip(!posix())) {
   const Folder folder = temp_folder();
-  const std::string stderr_only =
-      "i=0; while [ $i -lt 1000000 ]; do echo e; i=$((i+1)); done >&2 & cat >/dev/null; kill $!";
-  for (const std::string_view header : {"", "printf 'a blob 1\\n'; "}) {
-    CHECK(usage_error(git_in(folder.path())
-                          .exchange({"-c", "alias.x=!" + std::string(header) + stderr_only, "x"},
-                                    {"r\n"}, Answer::object)) == "git x failed: Protocol error");
-  }
+  const std::string filled =
+      "alias.x=!head -c 300000 /dev/zero >&2; head -c 300000 /dev/zero | tr '\\0' b; cat";
+  const std::string request = std::string(299999, 'b') + "\n";
+  CHECK(git_in(folder.path()).exchange({"-c", filled, "x"}, {request}, Answer::line) ==
+        std::vector<std::string>{std::string(300000, 'b') + request});
 }
 }

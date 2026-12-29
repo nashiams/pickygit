@@ -17,6 +17,8 @@ namespace pickygit {
 namespace {
 std::string line_of(char letter, std::size_t size) { return std::string(size - 1, letter) + "\n"; }
 
+const std::string go_mod = "4a6fda792ebfe253b37b208e110b79ab78c5bc49\n";
+
 std::string id_of(const std::string& folder, const std::string& name) {
   return run_git(folder, {"rev-parse", name}).out;
 }
@@ -29,11 +31,10 @@ TEST_CASE("a blob longer than a pipe holds arrives whole between short ones aske
   const std::string id = git.run({"hash-object", "-w", "--stdin"}, text).value_or("");
   const std::string small =
       "4a6fda792ebfe253b37b208e110b79ab78c5bc49 blob 194\n" + cobra_go_mod + "\n";
-  CHECK(git.exchange({"cat-file", "--batch"}, {"HEAD:go.mod\n", id, "HEAD:nope\n", "HEAD:go.mod\n"},
-                     Answer::object) ==
-        std::vector<std::string>{small,
-                                 id.substr(0, id.size() - 1) + " blob 300000\n" + text + "\n",
-                                 "HEAD:nope missing\n", small});
+  CHECK(
+      git.exchange({"cat-file", "--batch"}, {go_mod, id, "HEAD:nope\n", go_mod}, Answer::object) ==
+      std::vector<std::string>{small, id.substr(0, id.size() - 1) + " blob 300000\n" + text + "\n",
+                               "HEAD:nope missing\n", small});
 }
 
 TEST_CASE("a line answer is one line, whatever size the object it names") {
@@ -42,13 +43,13 @@ TEST_CASE("a line answer is one line, whatever size the object it names") {
   const std::string id =
       git.run({"hash-object", "-w", "--stdin"}, line_of('x', 300000)).value_or("");
   const std::string small = "4a6fda792ebfe253b37b208e110b79ab78c5bc49 blob 194\n";
-  CHECK(git.exchange({"cat-file", "--batch-check"},
-                     {"HEAD:go.mod\n", id, "HEAD:nope\n", "HEAD:go.mod\n"}, Answer::line) ==
+  CHECK(git.exchange({"cat-file", "--batch-check"}, {go_mod, id, "HEAD:nope\n", go_mod},
+                     Answer::line) ==
         std::vector<std::string>{small, id.substr(0, id.size() - 1) + " blob 300000\n",
                                  "HEAD:nope missing\n", small});
 }
 
-TEST_CASE("a path longer than a group gets its answer between short paths") {
+TEST_CASE("a path of 5000 bytes gets its answer between short paths") {
   const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
   write_file(repo.path() + "/.git/info/attributes", "a filter=\nb filter=lfs\n");
   const std::string path(5000, 'p');
@@ -63,22 +64,6 @@ TEST_CASE("a path longer than a group gets its answer between short paths") {
                                  "a" + filter + nul});
 }
 
-TEST_CASE("git gets at most 4096 bytes of requests before its answers are read" *
-          doctest::skip(!posix())) {
-  const Folder folder = temp_folder();
-  const std::vector<std::string> sizes{
-      "-c",
-      "alias.x=!while dd bs=65536 count=1 2>/dev/null >c && [ -s c ]; do "
-      "n=$(($(wc -c <c))); sed \"s/.*/$n missing/\" c; done",
-      "x"};
-  const Git git = git_in(folder.path());
-  CHECK(git.exchange(sizes, {line_of('a', 4000), line_of('b', 96), line_of('c', 4000)},
-                     Answer::object) ==
-        std::vector<std::string>{"4096 missing\n", "4096 missing\n", "4000 missing\n"});
-  CHECK(git.exchange(sizes, {line_of('a', 4000), line_of('b', 97)}, Answer::object) ==
-        std::vector<std::string>{"4000 missing\n", "97 missing\n"});
-}
-
 TEST_CASE("a git that stops partway through its requests fails the exchange" *
           doctest::skip(!posix())) {
   const Folder folder = temp_folder();
@@ -89,6 +74,18 @@ TEST_CASE("a git that stops partway through its requests fails the exchange" *
   const std::string unread = "alias.x=!echo a missing; echo b missing";
   CHECK(usage_error(git.exchange({"-c", unread, "x"}, {line_of('a', 100000), "b\n"},
                                  Answer::object)) == "git x failed: Broken pipe");
+}
+
+TEST_CASE("an answer to another request, or one cut short, fails the exchange" *
+          doctest::skip(!posix())) {
+  const Folder folder = temp_folder();
+  const Git git = git_in(folder.path());
+  const std::string other = "alias.x=!read r; echo b missing";
+  CHECK(usage_error(git.exchange({"-c", other, "x"}, {"a\n"}, Answer::object)) ==
+        "git x failed: unexpected answer: b missing");
+  const std::string cut = "alias.x=!cat >/dev/null; printf a";
+  CHECK(usage_error(git.exchange({"-c", cut, "x"}, {std::string("a\0", 2)}, Answer::attribute)) ==
+        "git x failed: unexpected answer: a");
 }
 
 TEST_CASE("git is asked for each stored side's text unless binary, and each new side's size" *
