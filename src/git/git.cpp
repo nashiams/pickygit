@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -14,6 +15,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "core/base.hpp"
@@ -119,8 +121,8 @@ std::error_code read_some(reproc::process& process, std::string& out, std::strin
   if (error) {
     return error;
   }
-  const std::span<const std::uint8_t> part = std::span(buffer).first(size);
-  (from == reproc::stream::out ? out : err).append(part.begin(), part.end());
+  const auto letters = std::bit_cast<std::array<char, buffer.size()>>(buffer);
+  (from == reproc::stream::out ? out : err).append(letters.data(), size);
   return {};
 }
 
@@ -230,7 +232,9 @@ Result<std::vector<std::string>> Git::exchange(const std::vector<std::string>& a
       }
     }
   }
-  return finish(process, args, error, err).transform([&](const std::string&) { return answers; });
+  return finish(process, args, error, err).transform([&](const std::string&) {
+    return std::move(answers);
+  });
 }
 
 Result<void> check_version(std::string_view out) {

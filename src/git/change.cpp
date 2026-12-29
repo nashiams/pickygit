@@ -227,8 +227,8 @@ Result<std::vector<std::string>> read_sample(const Repo& repo, const Uncommitted
   return repo.git.exchange({"cat-file", "--batch"}, kept, Answer::object)
       .transform([](std::vector<std::string> answers) {
         for (std::string& answer : answers) {
-          const std::size_t start = answer.find('\n') + 1;
-          answer = answer.substr(start, answer.size() - start - 1);
+          answer.pop_back();
+          answer.erase(0, answer.find('\n') + 1);
         }
         return answers;
       });
