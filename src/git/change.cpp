@@ -113,7 +113,10 @@ Asked ask(std::span<const FileDiff> files, std::map<std::string_view, Listed> li
   return asked;
 }
 
-std::string_view header_of(std::string_view answer) { return answer.substr(0, answer.find('\n')); }
+void keep_body(std::string& answer) {
+  answer.erase(0, answer.find('\n') + 1);
+  answer.resize(std::min(answer.size(), answer.rfind('\n')));
+}
 }
 
 Result<std::string> diff_trees(const Repo& repo, const Uncommitted& change, int context) {
@@ -165,18 +168,18 @@ Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& ch
   std::vector<FileText> texts(files.size());
   const Asked asked = ask(files, listed_of(*out), texts);
   return repo.git.exchange({"cat-file", "--batch"}, asked.blobs, Answer::object)
-      .and_then([&](const std::vector<std::string>& answers) {
+      .and_then([&](std::vector<std::string> answers) {
         for (std::size_t at = 0; at < answers.size(); ++at) {
           const auto [file, side] = asked.texts[at];
-          const std::size_t start = header_of(answers[at]).size() + 1;
-          (side ? texts[file].new_text : texts[file].old_text) =
-              answers[at].substr(start, answers[at].size() - start - 1);
+          keep_body(answers[at]);
+          (side ? texts[file].new_text : texts[file].old_text) = std::move(answers[at]);
         }
         return repo.git.exchange({"cat-file", "--batch-check"}, asked.sizes, Answer::line);
       })
       .and_then([&](const std::vector<std::string>& answers) -> Result<std::vector<std::string>> {
         for (std::size_t at = 0; at < answers.size(); ++at) {
-          const std::string_view header = header_of(answers[at]);
+          std::string_view header = answers[at];
+          header.remove_suffix(1);
           const auto bytes = to_number<std::uint64_t>(header.substr(header.rfind(' ') + 1));
           if (!bytes) {
             return std::unexpected(
@@ -193,7 +196,7 @@ Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& ch
           const std::size_t start = answers[at].rfind('\0', end - 1) + 1;
           texts[at].filter = answers[at].substr(start, end - start);
         }
-        return texts;
+        return std::move(texts);
       });
 }
 
@@ -226,10 +229,7 @@ Result<std::vector<std::string>> read_sample(const Repo& repo, const Uncommitted
   }
   return repo.git.exchange({"cat-file", "--batch"}, kept, Answer::object)
       .transform([](std::vector<std::string> answers) {
-        for (std::string& answer : answers) {
-          answer.erase(0, answer.find('\n') + 1);
-          answer.resize(std::min(answer.size(), answer.rfind('\n')));
-        }
+        std::ranges::for_each(answers, keep_body);
         return answers;
       });
 }
