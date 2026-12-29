@@ -89,7 +89,8 @@ bool place(Wrap& wrap, std::string_view letter, Look look) {
   if (line.empty()) {
     return spelled(wrap, hex(code), look);
   }
-  line.back().text += letter;
+  Cell& last = line.back().text.empty() ? line[line.size() - 2] : line.back();
+  last.text += letter;
   return true;
 }
 }

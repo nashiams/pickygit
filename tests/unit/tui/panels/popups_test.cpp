@@ -121,4 +121,17 @@ TEST_CASE("a box over wide characters keeps the edges of every row in place") {
         "│+a漢漢 ╰──────────────────────────────────────────────────────────────╯ 漢漢漢│");
   CHECK(rows[13] == "│+" + wide + " │");
 }
+
+TEST_CASE("a box cuts a wide letter together with the mark on it") {
+  for (const std::string& letter : {"漢" + utf8(0x301), "⚡" + utf8(0xfe0f), "か" + utf8(0x3099)}) {
+    State state = opened_with(Prompt{.title = "Comment", .text = "why?"});
+    state.files = {made_up("wide.txt", std::vector<std::string>(12, "+a" + times(letter, 38)))};
+    const std::vector<std::string> rows = rows_of(render(state, {80, 24}));
+    const std::string left = "│+a" + times(letter, 2) + " ";
+    const std::string right = " " + times(letter, 3) + "│";
+    CHECK(rows[10] == left + "╭─Comment" + times("─", 54) + "╮" + right);
+    CHECK(rows[11] == left + boxed("why?▏") + right);
+    CHECK(rows[12] == left + "╰" + times("─", 62) + "╯" + right);
+  }
+}
 }
