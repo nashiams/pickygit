@@ -77,6 +77,8 @@ std::vector<std::string> path_without_git();
 std::optional<std::string> environment(const std::string& name);
 bool set_environment(const std::string& name, const std::string& value);
 bool remove_environment(const std::string& name);
+int hold(const std::string& path);
+bool let_go(int file);
 std::vector<std::string> names_in(const std::string& folder);
 std::int64_t file_time(const std::string& path);
 void set_file_time(const std::string& path, std::int64_t seconds);

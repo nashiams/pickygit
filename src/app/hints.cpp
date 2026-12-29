@@ -7,8 +7,8 @@
 #include <system_error>
 
 #include "app/hints.hpp"
-#include "config.hpp"
 #include "files.hpp"
+#include "system.hpp"
 namespace pickygit {
 HintCounts read_hint_counts() {
   const std::optional<std::filesystem::path> folder = app_detail::config_folder();

@@ -1,6 +1,5 @@
 #include <array>
 #include <chrono>
-#include <cstddef>
 #include <expected>
 #include <filesystem>
 #include <fstream>
@@ -29,11 +28,11 @@
 #include "git/git.hpp"
 #include "git/history.hpp"
 #include "git/repo.hpp"
+#include "system.hpp"
 namespace pickygit {
 namespace {
 constexpr std::chrono::seconds lock_wait{2};
 constexpr std::chrono::milliseconds lock_pause{10};
-constexpr auto lock_tries = static_cast<std::size_t>(std::chrono::milliseconds(lock_wait).count());
 
 std::unexpected<Error> cannot(std::string_view verb, const Session& session, std::string_view name,
                               const std::string& reason) {
@@ -70,28 +69,23 @@ Result<void> replaced(const Session& session, std::string_view name, const std::
 
 template <class Work>
 auto locked(const Session& session, const Work& work) -> decltype(work()) {
-  const std::filesystem::path lock = session.place / "plan.lock";
-  const auto deadline = std::chrono::steady_clock::now() + lock_wait;
-  std::error_code error;
-  const auto busy = [&session, &error] {
-    return cannot("write", session, "plan.lock",
-                  error ? error.message() : "another pickygit is writing; delete it if none is");
-  };
-  for ([[maybe_unused]] const std::size_t attempt : std::views::iota(std::size_t{}, lock_tries)) {
-    if (std::filesystem::create_directory(lock, error)) {
-      auto result = work();
-      static_cast<void>(std::filesystem::remove(lock, error));
-      if (error) {
-        return cannot("delete", session, "plan.lock", error.message());
-      }
-      return result;
+  const auto began = std::chrono::steady_clock::now();
+  const std::expected<int, std::error_code> busy = std::unexpected(std::error_code());
+  std::expected<int, std::error_code> lock = busy;
+  for (const auto pause : std::views::iota(std::chrono::seconds::rep{}, lock_wait / lock_pause)) {
+    if (lock == busy) {
+      std::this_thread::sleep_until(began + pause * lock_pause);
+      lock = app_detail::try_lock(session.place / "plan.lock");
     }
-    if (std::chrono::steady_clock::now() >= deadline) {
-      return busy();
-    }
-    std::this_thread::sleep_for(lock_pause);
   }
-  return busy();
+  if (!lock) {
+    return cannot("write", session, "plan.lock",
+                  lock == busy ? "another pickygit is writing; try again when it's done"
+                               : lock.error().message());
+  }
+  auto result = work();
+  app_detail::unlock(*lock);
+  return result;
 }
 
 EditHistory begun(SavedPlan saved) {
@@ -252,11 +246,11 @@ Result<void> take(Session& session, const Step& step) {
       std::filesystem::resize_file(path, session.log.size(), error);
       return std::unexpected(saved.error());
     }
+    session.history = std::move(next);
+    session.log += line;
     return true;
   });
   if (same && *same) {
-    session.history = std::move(next);
-    session.log += line;
     return {};
   }
   Result<Session> again =

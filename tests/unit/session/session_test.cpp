@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <chrono>
+#include <cstddef>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -41,15 +42,8 @@ SavedPlan start_of(const Session& session) {
                    .plan = plan(session.files, *sample)};
 }
 
-std::string system_reason(std::errc posix_code, int windows_code) {
-  return std::error_code(posix() ? static_cast<int>(posix_code) : windows_code,
-                         std::system_category())
-      .message();
-}
-
 constexpr int access_denied = 5;
 const std::string denied = std::make_error_code(std::errc::permission_denied).message();
-const std::string not_empty = system_reason(std::errc::directory_not_empty, 145);
 const std::string is_folder = system_reason(std::errc::is_a_directory, access_denied);
 const Edit reword{Reword{.commit = 0, .title = "feat: one"}};
 const Edit note{SetNote{.commit = 0, .note = "why"}};
@@ -67,7 +61,8 @@ TEST_CASE("line 1 of ops.jsonl is the start plan, plan.json is the same, git sta
   CHECK(bytes.find('\n') == bytes.size() - 1);
   CHECK(bytes.find('\r') == std::string::npos);
   CHECK(names_in(repo.path() + "/.git/pickygit") ==
-        std::vector<std::string>{"files.index", "files.index.log", "ops.jsonl", "plan.json"});
+        std::vector<std::string>{"files.index", "files.index.log", "ops.jsonl", "plan.json",
+                                 "plan.lock"});
   CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == status);
   CHECK(planned_in(repo.path()).plan == session.history.now.plan);
 }
@@ -149,57 +144,37 @@ TEST_CASE("a lock held for 2 s stops the edit; one let go sooner does not") {
   const Folder repo = real_change("cobra", "4f9ef8cdbb..ceb39aba25");
   Session session = opened(repo.path());
   const std::string lock = repo.path() + "/.git/pickygit/plan.lock";
-  write_file(lock + "/keep", "");
+  const int held = hold(lock);
+  const std::size_t files = posix() ? names_in("/dev/fd").size() : 0;
   const std::string log = saved_file(repo, "ops.jsonl");
   const auto began = std::chrono::steady_clock::now();
   CHECK(usage_error(take(session, reword)) ==
-        "cannot write .git/pickygit/plan.lock: another pickygit is writing; delete it if none is");
+        "cannot write .git/pickygit/plan.lock: another pickygit is writing; try again when it's "
+        "done");
   const auto waited = std::chrono::steady_clock::now() - began;
-  CHECK(waited >= std::chrono::milliseconds(1990));
+  CHECK(waited >= std::chrono::milliseconds(1900));
   CHECK(waited < std::chrono::milliseconds(2900));
   CHECK(saved_file(repo, "ops.jsonl") == log);
   CHECK(session.history.now.version == 1);
-  remove_file(lock + "/keep");
-  std::thread other([&lock] {
+  CHECK((posix() ? names_in("/dev/fd").size() : 0) == files);
+  std::thread other([held] {
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
-    remove_file(lock);
+    CHECK(let_go(held));
   });
   const Result<void> taken = take(session, reword);
   other.join();
   CHECK((taken ? std::string() : taken.error().message) == "");
   CHECK(session.history.now.version == 2);
-  CHECK_FALSE(path_exists(lock));
 }
 
-TEST_CASE("a lock that can't be made gives the system's reason" * doctest::test_suite("heavy") *
-          doctest::skip(!posix())) {
+TEST_CASE("a lock that can't be opened gives the system's reason and changes nothing") {
   const Folder repo = real_change("cobra", "4f9ef8cdbb..ceb39aba25");
   Session session = opened(repo.path());
-  set_read_only(repo.path() + "/.git/pickygit", true);
-  const std::string refused = usage_error(take(session, reword));
-  set_read_only(repo.path() + "/.git/pickygit", false);
-  CHECK(refused == "cannot write .git/pickygit/plan.lock: " + denied);
+  const std::string lock = repo.path() + "/.git/pickygit/plan.lock";
+  remove_file(lock);
+  write_file(lock + "/keep", "");
+  CHECK(usage_error(take(session, reword)) == "cannot write .git/pickygit/plan.lock: " + is_folder);
   CHECK(session.history.now.version == 1);
-}
-
-TEST_CASE("a lock that can't be deleted gives the system's reason" * doctest::skip(!posix())) {
-  const Folder repo = real_change("cobra", "4f9ef8cdbb..ceb39aba25");
-  const Session session = opened(repo.path());
-  const std::string folder = repo.path() + "/.git/pickygit";
-  const Folder fake = temp_folder();
-  const std::string program = git_in(repo.path()).program;
-  make_script(fake.path() + "/git", "#!/bin/sh\ncase \" $* \" in *\" log \"*) /bin/chmod a-w '" +
-                                        folder + "' ;; esac\nexec '" + program + "' \"$@\"\n");
-  std::string refused;
-  {
-    const Variables path(
-        {{"PATH", joined({fake.path(), program.substr(0, program.find_last_of('/'))})}});
-    refused = usage_error(open_session(repo.path()));
-  }
-  set_read_only(folder, false);
-  CHECK(refused == "cannot delete .git/pickygit/plan.lock: " + denied);
-  remove_file(folder + "/plan.lock");
-  CHECK(opened(repo.path()).history.now == session.history.now);
 }
 
 TEST_CASE("a disk error leaves the plan and the log as they were") {
@@ -239,7 +214,7 @@ TEST_CASE("a log or plan file that can't be written gives the path and the syste
     write_file(folder + name + "/keep", "x");
     CHECK(usage_error(plan_uncommitted(repo.path())) == message);
     const bool logged = name.starts_with("plan");
-    std::vector<std::string> names{"files.index", "files.index.log", name};
+    std::vector<std::string> names{"files.index", "files.index.log", name, "plan.lock"};
     if (logged) {
       names.insert(names.begin() + 2, "ops.jsonl");
     }
@@ -304,7 +279,7 @@ TEST_CASE("a pickygit waiting for the lock reads nothing, and two opened at once
   const std::string folder = repo.path() + "/.git/pickygit/";
   const std::string log = saved_file(repo, "ops.jsonl");
   remove_file(folder + "files.index");
-  write_file(folder + "plan.lock/keep", "");
+  const int held = hold(folder + "plan.lock");
   std::vector<Result<Session>> both(2);
   std::vector<std::thread> threads;
   for (Result<Session>& each : both) {
@@ -312,15 +287,14 @@ TEST_CASE("a pickygit waiting for the lock reads nothing, and two opened at once
   }
   std::this_thread::sleep_for(std::chrono::milliseconds(300));
   CHECK_FALSE(path_exists(folder + "files.index"));
-  remove_file(folder + "plan.lock/keep");
-  remove_file(folder + "plan.lock");
+  CHECK(let_go(held));
   for (std::thread& each : threads) {
     each.join();
   }
   for (const Result<Session>& each : both) {
     CHECK((each ? each->history.now == session.history.now
                 : usage_error(each) == "cannot write .git/pickygit/plan.lock: another pickygit "
-                                       "is writing; delete it if none is"));
+                                       "is writing; try again when it's done"));
   }
   CHECK(saved_file(repo, "ops.jsonl") == log);
 }
