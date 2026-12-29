@@ -1,13 +1,17 @@
 #include <windows.h>
 
 #include <cstddef>
+#include <optional>
 #include <string>
 
 #include "fixture.hpp"
 namespace pickygit {
-std::string environment(const std::string& name) {
+std::optional<std::string> environment(const std::string& name) {
   const std::wstring wide_name(name.begin(), name.end());
   const DWORD size = GetEnvironmentVariableW(wide_name.c_str(), nullptr, 0);
+  if (size == 0) {
+    return std::nullopt;
+  }
   std::wstring value(size, L'\0');
   value.resize(GetEnvironmentVariableW(wide_name.c_str(), value.data(), size));
   const int length = static_cast<int>(value.size());

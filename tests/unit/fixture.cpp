@@ -127,8 +127,7 @@ const std::string& Folder::path() const { return path_; }
 
 Variables::Variables(const std::vector<Setting>& settings) {
   for (const Setting& setting : settings) {
-    const std::string old = environment(setting.first);
-    old_.emplace_back(setting.first, old.empty() ? std::nullopt : std::optional(old));
+    old_.emplace_back(setting.first, environment(setting.first));
     apply(setting);
   }
 }
@@ -212,8 +211,8 @@ std::string relative_to_here(const std::string& folder) {
 Git git_in(const std::string& folder) {
   CHECK(set_environment("GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS", "1"));
   const Result<Git> git = find_git(folder);
-  CHECK(git);
-  return git.value_or(Git{});
+  REQUIRE(git);
+  return *git;
 }
 
 std::string fake_git(const std::string& folder, std::string_view stop) {
@@ -289,7 +288,7 @@ bool holds_non_utf8_names() {
 
 std::vector<std::string> path_without_git() {
   std::vector<std::string> kept;
-  for (const auto part : std::views::split(environment("PATH"), path_separator())) {
+  for (const auto part : std::views::split(environment("PATH").value_or(""), path_separator())) {
     const std::filesystem::path folder = native(std::string(part.begin(), part.end()));
     std::error_code error;
     if (!std::filesystem::is_regular_file(folder / "git", error) &&

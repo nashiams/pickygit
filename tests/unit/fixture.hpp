@@ -73,7 +73,7 @@ void set_write_only(const std::string& path, bool write_only);
 bool path_exists(const std::string& path);
 bool holds_non_utf8_names();
 std::vector<std::string> path_without_git();
-std::string environment(const std::string& name);
+std::optional<std::string> environment(const std::string& name);
 bool set_environment(const std::string& name, const std::string& value);
 bool remove_environment(const std::string& name);
 std::vector<std::string> names_in(const std::string& folder);
