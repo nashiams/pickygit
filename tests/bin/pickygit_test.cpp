@@ -12,7 +12,7 @@
 namespace pickygit {
 namespace {
 const std::string usage = "usage: pickygit [--version]\n";
-const std::string version = "pickygit 0.1.0\n";
+const std::string version = "pickygit 0.2.0\n";
 const std::string cannot_write = "pickygit: cannot write to stdout\n";
 const std::string assert_expr = "args.size() < 2 || std::string_view(\"\\\"\\\\\").empty()";
 
