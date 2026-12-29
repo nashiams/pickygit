@@ -1,5 +1,6 @@
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -8,14 +9,13 @@
 #include "git/env.hpp"
 namespace pickygit {
 std::string variable(std::string_view name) {
-  const std::string key(name);
-  return std::getenv(key.c_str()) == nullptr ? std::string()
-                                             : std::string(std::getenv(key.c_str()));
+  using Kept = std::unique_ptr<char, decltype([](auto) {})>;
+  const Kept value(std::getenv(std::string(name).c_str()));
+  return value ? std::string(value.get()) : std::string();
 }
 
 std::vector<std::filesystem::path> git_candidates() {
-  const std::string_view path =
-      std::getenv("PATH") == nullptr ? std::string_view() : std::string_view(std::getenv("PATH"));
+  const std::string path = variable("PATH");
   std::vector<std::filesystem::path> found{};
   for (const auto folder : std::views::split(path, ':')) {
     found.push_back(std::filesystem::path(folder.begin(), folder.end()) / "git");

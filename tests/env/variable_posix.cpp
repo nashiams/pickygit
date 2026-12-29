@@ -1,13 +1,15 @@
 #include <stdlib.h>
 
 #include <cstdlib>
+#include <memory>
 #include <string>
 
 #include "fixture.hpp"
 namespace pickygit {
 std::string environment(const std::string& name) {
-  return std::getenv(name.c_str()) == nullptr ? std::string()
-                                              : std::string(std::getenv(name.c_str()));
+  using Kept = std::unique_ptr<char, decltype([](auto) {})>;
+  const Kept value(std::getenv(name.c_str()));
+  return value ? std::string(value.get()) : std::string();
 }
 
 bool set_environment(const std::string& name, const std::string& value) {
