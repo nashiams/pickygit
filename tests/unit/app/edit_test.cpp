@@ -204,7 +204,9 @@ TEST_CASE("R keeps no message when the editor leaves it as it was or fails") {
   for (const auto& [body, message] : editors) {
     CAPTURE(body);
     const Variables set({{"GIT_EDITOR", editing.editor("vim", body)}});
-    CHECK(usage_error(edit_message(editing.found, "fix: title\n\nbody")) == message);
+    for (const std::string before : {"fix: title\n\nbody", "fix: title  \n\n\nbody\n"}) {
+      CHECK(usage_error(edit_message(editing.found, before)) == message);
+    }
   }
   const Variables set({{"GIT_EDITOR", editing.editor("vim", ": > \"$3\"\n")}});
   CHECK(edit_message(editing.found, "fix: title") == "");

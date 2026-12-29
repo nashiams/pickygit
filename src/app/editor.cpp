@@ -10,6 +10,14 @@
 #include "git/git.hpp"
 #include "git/repo.hpp"
 namespace pickygit {
+namespace {
+Result<std::string> stripped(const Repo& repo, const std::string& message) {
+  return repo.git.run({"stripspace"}, message).transform([](const std::string& text) {
+    return text.substr(0, text.find_last_not_of('\n') + 1);
+  });
+}
+}
+
 Result<void> edit_file(const Repo& repo, const std::string& path, std::size_t line) {
   return repo.git.edit(repo.git.folder + "/" + path, line);
 }
@@ -28,10 +36,9 @@ Result<std::string> edit_message(const Repo& repo, const std::string& message) {
           return Error{Exit::usage, "cannot read " + shown + failed.message()};
         });
       })
-      .and_then([&repo](const std::string& text) { return repo.git.run({"stripspace"}, text); })
-      .and_then([&message](const std::string& text) -> Result<std::string> {
-        const std::string edited = text.substr(0, text.find_last_not_of('\n') + 1);
-        if (edited == message) {
+      .and_then([&repo](const std::string& text) { return stripped(repo, text); })
+      .and_then([&repo, &message](const std::string& edited) -> Result<std::string> {
+        if (stripped(repo, message) == edited) {
           return std::unexpected(Error{Exit::usage, "title unchanged"});
         }
         return edited;
