@@ -120,6 +120,7 @@ Folder::~Folder() {
   std::error_code error{};
   if (!path_.empty()) {
     static_cast<void>(std::filesystem::remove_all(native(path_), error));
+    release_freed_memory();
   }
 }
 

@@ -47,6 +47,7 @@ struct Ran {
 };
 std::ostream& operator<<(std::ostream& stream, const Ran& ran);
 
+void release_freed_memory();
 std::string joined(const std::vector<std::string>& folders);
 bool posix();
 void link_file(const std::string& target, const std::string& path);
