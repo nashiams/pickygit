@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "corpus.hpp"
 #include "fixture.hpp"
@@ -26,30 +28,43 @@ std::string name(std::string_view folder, int at) {
   return std::string(folder) + std::to_string(at) + ".txt";
 }
 
+std::string data(const std::string& text) {
+  return "data " + std::to_string(text.size()) + "\n" + text + "\n";
+}
+
 Folder moved_files(int count) {
   Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
+  std::string blobs{};
+  std::string commit = "commit refs/heads/many\ncommitter many <many@example.com> 0 +0000\n" +
+                       data("many") + "from HEAD^0\n";
   for (int at = 0; at < count; ++at) {
-    write_file(repo.path() + "/" + name("many/a", at), text(at, "end\n"));
+    blobs += "blob\n" + data(text(at, "END\n"));
+    commit += "M 100644 inline " + name("many/a", at) + "\n" + data(text(at, "end\n"));
   }
-  CHECK(run_git(repo.path(), {"add", "-A"}).status == 0);
-  CHECK(run_git(repo.path(), {"commit", "-q", "-m", "many"}).status == 0);
+  CHECK(run_git(repo.path(), {"fast-import", "--quiet"}, blobs + commit).status == 0);
+  CHECK(run_git(repo.path(), {"reset", "-q", "refs/heads/many"}).status == 0);
   for (int at = 0; at < count; ++at) {
-    remove_file(repo.path() + "/" + name("many/a", at));
     write_file(repo.path() + "/" + name("moved/b", at), text(at, "END\n"));
   }
   return repo;
 }
 
 std::vector<std::string> files_in(const Folder& folder) {
-  const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
-  const Uncommitted change = read_change(repo).value_or(Uncommitted{});
-  const std::vector<FileDiff> files = parse_diff(change.diff).value_or(std::vector<FileDiff>{});
-  const std::vector<FileText> texts =
-      read_files(repo, change, files).value_or(std::vector<FileText>{});
+  const Result<Repo> repo = find_repo(git_in(folder.path()));
+  REQUIRE(repo);
+  const Result<Uncommitted> change = read_change(*repo);
+  REQUIRE(change);
+  const std::optional<std::vector<FileDiff>> files = parse_diff(change->diff);
+  REQUIRE(files.has_value());
+  const Result<std::vector<FileText>> texts = read_files(*repo, *change, *files);
+  REQUIRE(texts);
+  REQUIRE(texts->size() == files->size());
   std::vector<std::string> found{};
-  for (std::size_t at = 0; at < files.size() && at < texts.size(); ++at) {
-    found.push_back(files[at].old_path + "|" + files[at].new_path + "|" + texts[at].old_text + "|" +
-                    texts[at].new_text);
+  for (std::size_t at = 0; at < files->size(); ++at) {
+    const FileDiff& file = (*files)[at];
+    const FileText& sides = (*texts)[at];
+    found.push_back(file.old_path + "|" + file.new_path + "|" + sides.old_text + "|" +
+                    sides.new_text);
   }
   std::ranges::sort(found);
   return found;
@@ -70,7 +85,6 @@ TEST_CASE("renames are found among 1000 deleted and 1000 new files") {
 TEST_CASE("renames are not looked for among more than 1000 deleted and 1000 new files" *
           doctest::timeout(120)) {
   const Folder repo = moved_files(1001);
-  CHECK(run_git(repo.path(), {"repack", "-a", "-d", "-q"}).status == 0);
   CHECK(set_environment("GIT_TRACE_PACK_ACCESS", "1"));
   std::vector<std::string> want{};
   for (int at = 0; at < 1001; ++at) {
