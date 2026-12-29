@@ -2,6 +2,7 @@
 #include <array>
 #include <bit>
 #include <cctype>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -14,6 +15,8 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include "core/base.hpp"
@@ -71,40 +74,49 @@ std::error_code start(reproc::process& process, const Git& git,
   return process.start(command, options);
 }
 
-std::error_code talk(reproc::process& process, std::string_view input, std::string& out,
-                     std::string& err) {
+bool passes(const std::error_code& error) {
+  return error == std::errc::interrupted || error == std::errc::operation_would_block;
+}
+
+std::pair<int, std::error_code> talk(reproc::process& process, std::error_code failed,
+                                     std::string_view input, std::string& out, std::string& err) {
   const std::vector<std::uint8_t> bytes(input.begin(), input.end());
   std::span<const std::uint8_t> rest(bytes);
   std::array<std::uint8_t, 16384> buffer{};
-  std::error_code failed{};
   for ([[maybe_unused]] const std::size_t turn : std::views::iota(std::size_t{}, out.max_size())) {
     if (rest.empty()) {
       static_cast<void>(process.close(reproc::stream::in));
     }
     const auto [events, polled] =
         process.poll(reproc::event::in | reproc::event::out | reproc::event::err);
-    if (polled) {
-      return polled == std::errc::broken_pipe ? failed : polled;
+    if (polled && !passes(polled)) {
+      failed = polled == std::errc::broken_pipe ? failed : polled;
+      const auto [status, waited] = process.wait(reproc::infinite);
+      if (!passes(waited)) {
+        return {status, failed ? failed : waited};
+      }
     }
     if ((events & reproc::event::in) != 0) {
       const auto [written, error] = process.write(rest.data(), rest.size());
-      failed = error ? error : failed;
-      rest = rest.subspan(error ? rest.size() : written);
-    }
-    if ((events & (reproc::event::out | reproc::event::err)) != 0) {
-      const bool text = (events & reproc::event::out) != 0;
-      const reproc::stream from = text ? reproc::stream::out : reproc::stream::err;
-      const auto [size, error] = process.read(from, buffer.data(), buffer.size());
-      if (error) {
-        failed = error == std::errc::broken_pipe ? failed : error;
-        static_cast<void>(process.close(from));
+      if (passes(error)) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
       } else {
+        failed = error ? error : failed;
+        rest = rest.subspan(error ? rest.size() : written);
+      }
+    }
+    for (const reproc::stream from : {reproc::stream::out, reproc::stream::err}) {
+      const auto [size, error] = process.read(from, buffer.data(), buffer.size());
+      if (!error) {
         const auto letters = std::bit_cast<std::array<char, buffer.size()>>(buffer);
-        (text ? out : err).append(letters.data(), size);
+        (from == reproc::stream::out ? out : err).append(letters.data(), size);
+      } else if (error != std::errc::broken_pipe && !passes(error)) {
+        failed = error;
+        static_cast<void>(process.close(from));
       }
     }
   }
-  return failed;
+  return {int{}, failed};
 }
 
 std::size_t answer_size(std::string_view rest, std::string_view request, Answer answer) {
@@ -172,18 +184,14 @@ Result<std::string> Git::run(const std::vector<std::string>& args, std::string_v
   reproc::process process{};
   std::string out{};
   std::string err{};
-  std::error_code error = start(process, *this, args, index);
-  if (!error) {
-    error = talk(process, input, out, err);
-  }
-  const auto [status, waited] = process.wait(reproc::infinite);
+  const std::error_code started = start(process, *this, args, index);
+  const auto [status, error] = talk(process, started, input, out, err);
   if (!index.log.empty()) {
     const std::filesystem::path file(std::u8string(index.log.begin(), index.log.end()));
     if (std::getline(std::ifstream(file, std::ios::binary), err, '\0')) {
       std::ofstream(file, std::ios::binary).close();
     }
   }
-  error = error ? error : waited;
   const std::string_view reason = error_line(err);
   if (status != 0 && (!error || !reason.empty())) {
     return failure(args, reason);
