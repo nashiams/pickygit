@@ -40,10 +40,10 @@ std::string many(std::uint64_t count, std::string_view noun) {
 }
 
 std::string size_of(std::uint64_t bytes) {
-  const std::uint64_t unit = bytes < mebi ? kibi : mebi;
-  const std::uint64_t tenths = (bytes * 10 + unit / 2) / unit;
-  return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) +
-         (unit == kibi ? " KB" : " MB");
+  const auto tenths = [bytes](std::uint64_t unit) { return (bytes * 10 + unit / 2) / unit; };
+  const bool small = tenths(kibi) < kibi * 10;
+  const std::uint64_t shown = tenths(small ? kibi : mebi);
+  return std::to_string(shown / 10) + "." + std::to_string(shown % 10) + (small ? " KB" : " MB");
 }
 
 Tally tally_of(std::span<const ChangedFile> files, std::span<const Holding> held) {

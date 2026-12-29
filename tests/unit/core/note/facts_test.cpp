@@ -81,15 +81,16 @@ TEST_CASE("with no line changed: renames, then mode changes, then empty files") 
         alone("adds 2 empty files"));
 }
 
-TEST_CASE("binary files are counted with their size in KB below 1 MB, then in MB") {
+TEST_CASE("binary files are counted with their size in KB, then in MB once it rounds to 1.0 MB") {
   CHECK(one({binary("a.png", 1178)}) == alone("1 binary file, 1.2 KB"));
   CHECK(one({binary("a.png", 51)}) == alone("1 binary file, 0.0 KB"));
   CHECK(one({binary("a.png", 52)}) == alone("1 binary file, 0.1 KB"));
-  CHECK(one({binary("a.png", 1048575)}) == alone("1 binary file, 1024.0 KB"));
+  CHECK(one({binary("a.png", 1048524)}) == alone("1 binary file, 1023.9 KB"));
+  CHECK(one({binary("a.png", 1048525)}) == alone("1 binary file, 1.0 MB"));
+  CHECK(one({binary("a.png", 1048575)}) == alone("1 binary file, 1.0 MB"));
   CHECK(one({binary("a.png", 1048576)}) == alone("1 binary file, 1.0 MB", true));
   CHECK(one({binary("a.png", 31389555)}) == alone("1 binary file, 29.9 MB", true));
-  CHECK(one({binary("a.png", 524288), binary("b.png", 524287)}) ==
-        alone("2 binary files, 1024.0 KB"));
+  CHECK(one({binary("a.png", 524288), binary("b.png", 524287)}) == alone("2 binary files, 1.0 MB"));
   CHECK(one({binary("a.png", 524288), binary("b.png", 524288)}) ==
         alone("2 binary files, 1.0 MB", true));
   CHECK(one({binary("a.png", 51), Change("b.cpp").hunk(1, 1, {"+a"})}) ==
