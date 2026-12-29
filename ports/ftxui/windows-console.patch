@@ -14,7 +14,11 @@ index 99b4a6d..77d2646 100644
 +  });
 +  on_exit_functions.push([this] { TerminalFlush(); });
  
-@@ -1324,5 +1333,5 @@ size_t App::Internal::FetchTerminalEvents() {
+@@ -612,2 +621,3 @@ void App::Internal::Install() {
+   in_mode &= ~enable_line_input;
++  in_mode &= ~ENABLE_PROCESSED_INPUT;
+   in_mode |= enable_virtual_terminal_input;
+@@ -1324,5 +1334,5 @@ size_t App::Internal::FetchTerminalEvents() {
      const auto timeout = std::chrono::steady_clock::now() - last_char_time;
 -    const size_t timeout_microseconds =
 -        std::chrono::duration_cast<std::chrono::microseconds>(timeout).count();
@@ -23,7 +27,7 @@ index 99b4a6d..77d2646 100644
 +        std::chrono::duration_cast<std::chrono::milliseconds>(timeout).count();
 +    terminal_input_parser.Timeout(static_cast<int>(timeout_ms));
      return 0;
-@@ -1344,2 +1353,5 @@ size_t App::Internal::FetchTerminalEvents() {
+@@ -1344,2 +1354,5 @@ size_t App::Internal::FetchTerminalEvents() {
          const wchar_t wc = key_event.uChar.UnicodeChar;
 +        if (wc == 0) {
 +          continue;
