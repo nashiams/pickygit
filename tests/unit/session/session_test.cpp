@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <string>
@@ -27,6 +28,12 @@ namespace pickygit {
 namespace {
 std::string saved_file(const Folder& repo, const std::string& name) {
   return file_text(repo.path() + "/.git/pickygit/" + name);
+}
+
+std::vector<std::string> kept_in(const std::string& folder) {
+  std::vector<std::string> names = names_in(folder);
+  std::ranges::transform(names, names.begin(), unnumbered);
+  return names;
 }
 
 SavedPlan start_of(const Session& session) {
@@ -60,7 +67,7 @@ TEST_CASE("line 1 of ops.jsonl is the start plan, plan.json is the same, git sta
   CHECK(bytes.ends_with('\n'));
   CHECK(bytes.find('\n') == bytes.size() - 1);
   CHECK(bytes.find('\r') == std::string::npos);
-  CHECK(names_in(repo.path() + "/.git/pickygit") ==
+  CHECK(kept_in(repo.path() + "/.git/pickygit") ==
         std::vector<std::string>{"files.index", "files.index.log", "ops.jsonl", "plan.json",
                                  "plan.lock"});
   CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == status);
@@ -218,7 +225,7 @@ TEST_CASE("a log or plan file that can't be written gives the path and the syste
     if (logged) {
       names.insert(names.begin() + 2, "ops.jsonl");
     }
-    CHECK(names_in(folder) == names);
+    CHECK(kept_in(folder) == names);
     remove_file(folder + name + "/keep");
     remove_file(folder + name);
     if (logged) {
@@ -278,7 +285,7 @@ TEST_CASE("a pickygit waiting for the lock reads nothing, and two opened at once
   took(session, reword);
   const std::string folder = repo.path() + "/.git/pickygit/";
   const std::string log = saved_file(repo, "ops.jsonl");
-  remove_file(folder + "files.index");
+  write_file(folder + "files.left", "");
   const int held = hold(folder + "plan.lock");
   std::vector<Result<Session>> both(2);
   std::vector<std::thread> threads;
@@ -286,7 +293,7 @@ TEST_CASE("a pickygit waiting for the lock reads nothing, and two opened at once
     threads.emplace_back([&each, &repo] { each = open_session(repo.path()); });
   }
   std::this_thread::sleep_for(std::chrono::milliseconds(300));
-  CHECK_FALSE(path_exists(folder + "files.index"));
+  CHECK(path_exists(folder + "files.left"));
   CHECK(let_go(held));
   for (std::thread& each : threads) {
     each.join();

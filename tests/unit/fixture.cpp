@@ -312,6 +312,17 @@ std::vector<std::string> names_in(const std::string& folder) {
   return names;
 }
 
+std::string unnumbered(std::string text) {
+  const std::string_view kept = "files.";
+  const std::size_t at = text.find(kept);
+  if (at != std::string::npos) {
+    const std::size_t from = at + kept.size();
+    const std::size_t to = std::min(text.find_first_not_of("0123456789", from), text.size());
+    text.erase(from, to > from ? to - from + 1 : 0);
+  }
+  return text;
+}
+
 std::int64_t file_time(const std::string& path) {
   std::error_code error{};
   const std::filesystem::file_time_type time =

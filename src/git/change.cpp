@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <random>
 #include <ranges>
 #include <span>
 #include <string>
@@ -38,25 +39,34 @@ std::unexpected<Error> cannot_write(const Repo& repo, std::string_view name,
 
 std::string line(const std::string& out) { return out.substr(0, out.size() - 1); }
 
-Result<void> copy_index(const Repo& repo) {
+void clear_copies(const Repo& repo) {
+  std::error_code error{};
+  for (const std::filesystem::directory_entry& entry :
+       std::filesystem::directory_iterator(git_path(repo, "pickygit"), error)) {
+    if (entry.path().filename().u8string().starts_with(u8"files.") &&
+        entry.symlink_status(error).type() == std::filesystem::file_type::regular) {
+      std::filesystem::remove(entry.path(), error);
+    }
+  }
+}
+
+Result<void> copy_index(const Repo& repo, const std::string& name) {
   const std::filesystem::path index = git_path(repo, "index");
-  const std::filesystem::path files = git_path(repo, "pickygit/files.index");
+  const std::filesystem::path files = git_path(repo, name);
   std::error_code error{};
   std::filesystem::create_directory(git_path(repo, "pickygit"), error);
   if (error) {
     return cannot_write(repo, "pickygit", error);
   }
-  if (!std::filesystem::exists(index, error) && !error) {
-    std::filesystem::remove(files, error);
-  } else if (std::filesystem::copy_file(index, files,
-                                        std::filesystem::copy_options::overwrite_existing, error)) {
+  clear_copies(repo);
+  if (std::filesystem::exists(index, error) && std::filesystem::copy_file(index, files, error)) {
     const std::filesystem::file_time_type stamp = std::filesystem::last_write_time(index, error);
     if (!error) {
       std::filesystem::last_write_time(files, stamp, error);
     }
   }
   if (error) {
-    return cannot_write(repo, "pickygit/files.index", error);
+    return cannot_write(repo, name, error);
   }
   return {};
 }
@@ -128,11 +138,12 @@ Result<std::string> diff_trees(const Repo& repo, const Uncommitted& change, int 
 }
 
 Result<Uncommitted> read_change(const Repo& repo) {
-  const std::u8string files = git_path(repo, "pickygit/files.index").u8string();
+  const std::string name = "pickygit/files." + std::to_string(std::random_device{}()) + ".index";
+  const std::u8string files = git_path(repo, name).u8string();
   const Index index{.file = std::string(files.begin(), files.end()),
                     .log = std::string(files.begin(), files.end()) + ".log"};
   Uncommitted change{};
-  return copy_index(repo)
+  return copy_index(repo, name)
       .and_then([&] { return repo.git.run({"add", "-A"}, {}, index); })
       .and_then([&](const std::string&) { return repo.git.run({"write-tree"}, {}, index); })
       .and_then([&](const std::string& tree) {

@@ -243,21 +243,36 @@ TEST_CASE("a linked worktree's change is read through files under its own git di
   CHECK(read_change(repo).value_or(Uncommitted{}).diff == cobra_diff());
   const std::string listed = run_git(linked.path(), {"ls-files"}).out;
   CHECK(std::ranges::count(listed, '\n') == 66);
-  CHECK(set_environment("GIT_INDEX_FILE", repo.git_dir + "/pickygit/files.index"));
+  const std::string pickygit = repo.git_dir + "/pickygit/";
+  CHECK(set_environment("GIT_INDEX_FILE", pickygit + names_in(pickygit).front()));
   CHECK(run_git(linked.path(), {"ls-files"}).out == listed);
   CHECK(remove_environment("GIT_INDEX_FILE"));
 }
 
-TEST_CASE("a pickygit folder or files.index that cannot be written gives the path and the reason") {
+TEST_CASE("a pickygit folder that cannot be written gives the path and the reason") {
   const Folder folder = real_change("cobra", "db3ddb5cf4..c8289c1030");
   write_file(folder.path() + "/.git/pickygit", "");
   CHECK(usage_error(read_change(find_repo(git_in(folder.path())).value_or(Repo{}))) ==
         "cannot write .git/pickygit: " + directory_error(folder.path() + "/.git/pickygit"));
-  const Folder index = real_change("cobra", "db3ddb5cf4..c8289c1030");
-  write_file(index.path() + "/.git/pickygit/files.index/keep", "");
-  CHECK(usage_error(read_change(find_repo(git_in(index.path())).value_or(Repo{}))) ==
-        "cannot write .git/pickygit/files.index: " +
-            copy_error(index.path() + "/.git/index", index.path() + "/.git/pickygit/files.index"));
+}
+
+TEST_CASE("an opening deletes what earlier ones left of their index copies, and nothing else") {
+  const Folder folder = real_change("cobra", "db3ddb5cf4..c8289c1030");
+  const std::string pickygit = folder.path() + "/.git/pickygit/";
+  for (const std::string name : {"files.index", "files.7.index", "files.7.index.lock",
+                                 "files.folder/keep", "filesystem", "my.files.index"}) {
+    write_file(pickygit + name, "left");
+  }
+  remove_file(pickygit + "files.folder/keep");
+  const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
+  for (const int opening : {1, 2}) {
+    CAPTURE(opening);
+    CHECK(read_change(repo).value_or(Uncommitted{}).diff == cobra_diff());
+    std::vector<std::string> names = names_in(pickygit);
+    std::ranges::transform(names, names.begin(), unnumbered);
+    CHECK(names == std::vector<std::string>{"files.index", "files.index.log", "files.folder",
+                                            "filesystem", "my.files.index"});
+  }
 }
 
 TEST_CASE("from a subfolder, an unwritable pickygit folder names the absolute git dir") {
@@ -270,15 +285,15 @@ TEST_CASE("from a subfolder, an unwritable pickygit folder names the absolute gi
             "/pickygit: " + directory_error(folder.path() + "/.git/pickygit"));
 }
 
-TEST_CASE("a user's index that cannot be read gives files.index's path and the reason") {
+TEST_CASE("a user's index that cannot be read gives the copy's path and the reason") {
   const Folder folder = real_change("cobra", "db3ddb5cf4..c8289c1030");
   const std::string index = folder.path() + "/.git/index";
   const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
   remove_file(index);
   link_file("index", index);
-  CHECK(usage_error(read_change(repo)) ==
+  CHECK(unnumbered(usage_error(read_change(repo))) ==
         "cannot write .git/pickygit/files.index: " +
-            copy_error(index, folder.path() + "/.git/pickygit/files.index"));
+            copy_error(index, folder.path() + "/.git/pickygit/copy"));
 }
 
 TEST_CASE("each changed file's texts, size, kind and filter attribute are read") {

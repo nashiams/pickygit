@@ -83,19 +83,12 @@ TEST_CASE("a plan.json it can't write gives the path and the system's reason") {
   CHECK(ran.err.find('\n') == ran.err.size() - 1);
 }
 
-TEST_CASE("a pickygit folder or files.index it can't write gives the path and the reason") {
+TEST_CASE("a pickygit folder it can't write gives the path and the reason") {
   const Folder folder = real_change("cobra", "db3ddb5cf4..c8289c1030");
   const std::string pickygit = folder.path() + "/.git/pickygit";
   write_file(pickygit, "");
   CHECK(pickygit_in(folder.path()) ==
         Ran{2, "", "pickygit: cannot write .git/pickygit: " + directory_error(pickygit) + "\n"});
-  const Folder index = real_change("cobra", "db3ddb5cf4..c8289c1030");
-  const std::string files_index = index.path() + "/.git/pickygit/files.index";
-  write_file(files_index + "/keep", "");
-  CHECK(pickygit_in(index.path()) ==
-        Ran{2, "",
-            "pickygit: cannot write .git/pickygit/files.index: " +
-                copy_error(index.path() + "/.git/index", files_index) + "\n"});
 }
 
 TEST_CASE("extra arguments, --help or a later command print the usage and plan nothing") {
