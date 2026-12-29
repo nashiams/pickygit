@@ -203,6 +203,20 @@ TEST_CASE("a go import waits for the go files in its package folder") {
         Shown{"internal/foo/a.go", "cmd/main.go"});
 }
 
+TEST_CASE("a deleted go file goes after the old importer of its package") {
+  ChangedFile importer = Change("cmd/main.go");
+  importer.old_imports.push_back(
+      {Candidate{.match = Match::package, .text = "example.com/m/a/foo"}});
+  CHECK(shown({deleted("a/foo/a.go"), importer}) == Shown{"cmd/main.go", "a/foo/a.go"});
+}
+
+TEST_CASE("a file renamed from .go to .txt has left its package") {
+  ChangedFile importer = Change("cmd/main.go");
+  importer.imports.push_back({Candidate{.match = Match::package, .text = "example.com/m/z/foo"}});
+  CHECK(shown({Change("z/foo/a.txt").from("z/foo/a.go"), importer}) ==
+        Shown{"cmd/main.go", "z/foo/a.txt"});
+}
+
 TEST_CASE("ten thousand imports that match ten thousand same-named files follow them all" *
           doctest::timeout(60) * doctest::test_suite("heavy")) {
   Shown names;
