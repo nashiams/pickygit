@@ -136,6 +136,7 @@ TEST_CASE("an editor's exit code and a missing editor come back as the message")
   const std::vector<std::pair<std::string, std::string>> editors{
       {editing.editor("vim", "exit 3\n"), "the editor ended with exit 3"},
       {editing.editor("nano", "exit 0\n"), "(not a usage error)"},
+      {":", "(not a usage error)"},
       {"no-such-editor-here", "the editor ended with exit 128"},
       {"'" + slashed(editing.tools.path()) + "/my editors/missing'",
        "the editor ended with exit 127"},

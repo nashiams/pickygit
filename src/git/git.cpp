@@ -266,6 +266,9 @@ Result<void> Git::edit(const std::string& file, std::size_t line) const {
   if (editor.empty()) {
     return std::unexpected(Error{Exit::usage, "git has no editor set"});
   }
+  if (editor == ":") {
+    return {};
+  }
   const std::vector<std::string> args = edit_args(editor, file, line);
   std::vector<std::string> command{program};
   command.insert(command.end(), args.begin(), args.end());
