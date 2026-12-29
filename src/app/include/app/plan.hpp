@@ -17,7 +17,7 @@ struct Planned {
   std::vector<ChangedFile> files;
   Plan plan;
   Style style;
-  std::uint64_t version{1};
+  std::uint64_t version{};
 };
 Result<Planned> plan_uncommitted(const std::string& folder);
 Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& change);
