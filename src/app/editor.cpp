@@ -8,6 +8,7 @@
 #include "core/base.hpp"
 #include "core/diff/utf8.hpp"
 #include "files.hpp"
+#include "git/env.hpp"
 #include "git/git.hpp"
 #include "git/repo.hpp"
 namespace pickygit {
@@ -18,6 +19,8 @@ Result<std::string> stripped(const Repo& repo, const std::string& message) {
   });
 }
 }
+
+bool dumb_terminal() { return variable("TERM") == "dumb"; }
 
 Result<void> edit_file(const Repo& repo, const std::string& path, std::size_t line) {
   return repo.git.edit(repo.git.folder + "/" + path, line);

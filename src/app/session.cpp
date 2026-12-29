@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -204,7 +205,8 @@ Result<Session> open_session(const std::string& folder) {
   if (!repo) {
     return std::unexpected(repo.error());
   }
-  Session session{.folder = folder,
+  Session session{.repo = std::make_shared<const Repo>(*repo),
+                  .folder = repo->git.folder,
                   .place = git_path(*repo, "pickygit"),
                   .shown = repo->git_dir + "/pickygit",
                   .branch = {},

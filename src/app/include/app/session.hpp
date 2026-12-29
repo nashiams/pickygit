@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -9,7 +10,9 @@
 #include "core/plan/plan.hpp"
 #include "core/title/title.hpp"
 namespace pickygit {
+struct Repo;
 struct Session {
+  std::shared_ptr<const Repo> repo{};
   std::string folder{};
   std::filesystem::path place{};
   std::string shown{};

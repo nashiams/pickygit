@@ -21,4 +21,6 @@ struct Planned {
 };
 Result<Planned> plan_uncommitted(const std::string& folder);
 Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& change);
+Result<std::string> file_text(const Repo& repo, const FileDiff& file);
+Result<std::string> recent_log(const Repo& repo);
 }

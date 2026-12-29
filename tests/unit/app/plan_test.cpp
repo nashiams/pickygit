@@ -308,4 +308,41 @@ TEST_CASE("diff text that can't be read, or a path that isn't UTF-8, is refused"
           "path is not UTF-8: caf\\xFFe.txt");
   }
 }
+
+TEST_CASE("a file's text is the planned one, and the old one for a deleted file") {
+  const Folder folder = real_change("flask", "65b0eef303..b17bb9ed56");
+  const std::string config = folder.path() + "/docs/config.rst";
+  const std::string planned = file_text(config);
+  const std::vector<ChangedFile> files = planned_in(folder.path()).files;
+  const Result<Repo> repo = find_repo(git_in(folder.path()));
+  REQUIRE(repo);
+  const auto text_of = [&](const std::string& path) {
+    const auto found = std::ranges::find(
+        files, path, [](const ChangedFile& file) -> const auto& { return file.diff.old_path; });
+    REQUIRE(found != files.end());
+    return file_text(*repo, found->diff).value_or("(failed)");
+  };
+  write_file(config, "changed since\n");
+  CHECK(text_of("docs/config.rst") == planned);
+  CHECK(text_of("docs/becomingbig.rst") ==
+        run_git(folder.path(), {"show", "HEAD:docs/becomingbig.rst"}).out);
+}
+
+TEST_CASE("the log is the newest 300 commits with merges, whatever the settings, or nothing yet") {
+  const Folder folder = real_change("flask", "65b0eef303..b17bb9ed56");
+  for (const auto& [name, value] :
+       {std::pair{"i18n.logOutputEncoding", "UTF-16"}, std::pair{"core.abbrev", "12"},
+        std::pair{"log.showSignature", "true"}}) {
+    CHECK(run_git(folder.path(), {"config", name, value}).status == 0);
+  }
+  const auto log_in = [](const std::string& path) {
+    return find_repo(git_in(path)).and_then(recent_log).value_or("(failed)");
+  };
+  const std::string log = log_in(folder.path());
+  CHECK(std::ranges::count(log, '\n') == 300);
+  CHECK(log.starts_with("65b0eef3 Merge pull request #4500 from pallets/release-2.1.0\n"));
+  const Folder empty = temp_folder();
+  CHECK(run_git(empty.path(), {"init", "-q"}).status == 0);
+  CHECK(log_in(empty.path()).empty());
+}
 }

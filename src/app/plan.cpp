@@ -82,6 +82,15 @@ Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& c
   return files;
 }
 
+Result<std::string> file_text(const Repo& repo, const FileDiff& file) {
+  return repo.git.run({"cat-file", "blob", file.new_mode.empty() ? file.old_id : file.new_id});
+}
+
+Result<std::string> recent_log(const Repo& repo) {
+  return repo.git.run({"log", "-n", "300", "--ignore-missing", "--abbrev=8", "--no-show-signature",
+                       "--encoding=UTF-8", "--format=%h %s", "HEAD"});
+}
+
 Result<Planned> plan_uncommitted(const std::string& folder) {
   return open_session(folder).transform([](Session session) {
     return Planned{.base = session.history.now.base,
