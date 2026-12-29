@@ -378,7 +378,7 @@ TEST_CASE("an answer missing or cut short fails while a process git left keeps w
         usage_error(git_in(folder.path())
                         .exchange({"-c", "alias.x=!read r; printf '" + header + "'; " + left, "x"},
                                   {"a\n"}, Answer::object)) ==
-        "git x failed: unexpected answer: " + header);
+        "git x failed: unexpected answer for " + (header.empty() ? "a" : header));
   }
 }
 

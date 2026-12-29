@@ -76,16 +76,24 @@ TEST_CASE("a git that stops partway through its requests fails the exchange" *
                                  Answer::object)) == "git x failed: Broken pipe");
 }
 
-TEST_CASE("an answer to another request, or one cut short, fails the exchange" *
+TEST_CASE("an answer that is wrong or missing names what was asked, in 200 plain letters at most" *
           doctest::skip(!posix())) {
   const Folder folder = temp_folder();
   const Git git = git_in(folder.path());
-  const std::string other = "alias.x=!read r; echo b missing";
-  CHECK(usage_error(git.exchange({"-c", other, "x"}, {"a\n"}, Answer::object)) ==
-        "git x failed: unexpected answer: b missing");
-  const std::string cut = "alias.x=!cat >/dev/null; printf a";
-  CHECK(usage_error(git.exchange({"-c", cut, "x"}, {std::string("a\0", 2)}, Answer::attribute)) ==
-        "git x failed: unexpected answer: a");
+  const auto said = [&git](const std::string& script, const std::vector<std::string>& requests,
+                           Answer answer) {
+    return usage_error(git.exchange({"-c", "alias.x=!" + script, "x"}, requests, answer));
+  };
+  const std::string asked = "git x failed: unexpected answer for ";
+  const std::string other = "cat >/dev/null; echo b missing";
+  CHECK(said(other, {"a\n"}, Answer::object) == asked + "a");
+  CHECK(said(other, {"a \x1b[31m\n"}, Answer::object) == asked + "a ");
+  CHECK(said(other, {"a\x7f\n"}, Answer::object) == asked + "a");
+  CHECK(said(other, {std::string(201, '~') + "\n"}, Answer::object) ==
+        asked + std::string(200, '~'));
+  CHECK(said("cat >/dev/null; echo a missing", {"a\n", "c\n"}, Answer::object) == asked + "c");
+  CHECK(said("cat >/dev/null; printf a", {std::string("a\0", 2)}, Answer::attribute) ==
+        asked + "a");
 }
 
 TEST_CASE("git is asked for each stored side's text unless binary, and each new side's size" *

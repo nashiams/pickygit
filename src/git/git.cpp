@@ -138,6 +138,15 @@ std::size_t answer_size(std::string_view rest, std::string_view request, Answer 
   return body.substr(std::min(*size, body.size())).starts_with('\n') ? line + *size + 1 : 0;
 }
 
+std::string blamed(std::string_view rest, const std::string& request,
+                   const std::vector<std::string>& answers) {
+  const std::string_view asked = rest.empty() || answers.empty() ? request : answers.back();
+  const bool begun = rest.starts_with(std::string_view(request).substr(0, request.size() - 1));
+  const std::string_view text = (begun ? rest : asked).substr(0, 200);
+  const auto plain = [](char letter) { return letter >= ' ' && letter <= '~'; };
+  return std::string(text.begin(), std::ranges::find_if_not(text, plain));
+}
+
 std::vector<std::string> line_args(std::string_view name, const std::string& file,
                                    std::size_t line) {
   const std::string at = std::to_string(line);
@@ -215,7 +224,7 @@ Result<std::vector<std::string>> Git::exchange(const std::vector<std::string>& a
     for (const std::string& request : requests) {
       const std::size_t size = answer_size(rest, request, answer);
       if (size == 0 || (answers.size() + 1 == requests.size() && size < rest.size())) {
-        return failure(args, "unexpected answer: " + std::string(rest.substr(0, rest.find('\n'))));
+        return failure(args, "unexpected answer for " + blamed(rest, request, answers));
       }
       answers.emplace_back(rest.substr(0, size));
       rest.remove_prefix(size);
