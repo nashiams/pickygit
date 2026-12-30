@@ -1,5 +1,5 @@
 diff --git a/src/ftxui/component/app.cpp b/src/ftxui/component/app.cpp
-index 99b4a6d..0062750 100644
+index 99b4a6d..3e61a1e 100644
 --- a/src/ftxui/component/app.cpp
 +++ b/src/ftxui/component/app.cpp
 @@ -383,2 +383,4 @@ DWORD g_original_stdin_mode = 0;
@@ -53,7 +53,13 @@ index 99b4a6d..0062750 100644
 +        std::chrono::duration_cast<std::chrono::milliseconds>(timeout).count();
 +    terminal_input_parser.Timeout(static_cast<int>(timeout_ms));
      return 0;
-@@ -1344,2 +1368,5 @@ size_t App::Internal::FetchTerminalEvents() {
+@@ -1340,3 +1364,4 @@ size_t App::Internal::FetchTerminalEvents() {
+         // ignore UP key events
+-        if (key_event.bKeyDown == FALSE) {
++        if (key_event.bKeyDown == FALSE &&
++            key_event.wVirtualKeyCode != VK_MENU) {
+           continue;
+@@ -1344,2 +1369,5 @@ size_t App::Internal::FetchTerminalEvents() {
          const wchar_t wc = key_event.uChar.UnicodeChar;
 +        if (wc == 0) {
 +          continue;
