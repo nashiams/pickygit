@@ -30,10 +30,12 @@ HIDDEN_POINTERS = re.compile(
     r"|\bauto\b[^;=({:)]*(=|\{|\()\s*(" + POINTER_FUNCTIONS + r")\s*\(")
 HELD_POINTERS = [
     (re.compile(r"[=!]=\s*nullptr\b|\bnullptr\s*[=!]="), "compares with nullptr, which only a pointer needs"),
-    (re.compile(r"(?:[-(\[{,;?:!=&|+<~%^/]|\b(?:return|co_return|co_yield|throw))\s*(\*)(?:\s*\*)*\s*(?:\(|(?:::)?\w+"
+    (re.compile(r"(?:(?:[-(\[{,;?:!=&|+<~%^/]|\s(?:>>?|\*)\s|\b(?:return|co_return|co_yield|throw|else))\s*|[)}]\s*(?=\*\S))"
+                r"(\*)(?:\s*\*)*\s*(?:\(|(?:::)?\w+"
                 r"(?:\s*(?:::|\.|->)\s*~?\w+|\[[^\]\[]*\])*\s*(?:<[^<>;{}()]*(?:<[^<>;{}()]*>[^<>;{}()]*)*>)?\s*\()"),
      "dereferences a call's result, where a pointer can hide"),
-    (re.compile(r"(?:\.|->)(?:data|c_str)\s*\(\s*\)\s*(?:[-+](?![-+=>])|\[)"
+    (re.compile(r"(?:(?:\.|->)(?:data|c_str)\s*\(\s*\)|(?<![\w>)\]])\((?:[\w:.\[\]]|->)*(?:\.|->)(?:data|c_str)\s*\(\s*\)\s*\))"
+                r"\s*(?:[-+](?![-+>])|\[(?!\[))"
                 r"|(?<![-+])[-+](?![-+=>])\s*(?:[\w:.\[\]]|->)*(?:\.|->)(?:data|c_str)\s*\(\s*\)"),
      "arithmetic on .data() or .c_str(), which is pointer arithmetic"),
 ]
