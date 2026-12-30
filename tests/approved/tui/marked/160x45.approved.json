@@ -4,7 +4,7 @@
     "│hono → main                                                   ││  title     perf(jsx/dom): update render · draft                                              │",
     "│1 problem · 23 planned · 2 reviewed                           ││! pickygit  needs #23 first · move it up: ctrl+k                                              │",
     "│11 left that change existing code                             ││!           changes 2 existing lines · 3 later commits depend on it                           │",
-    "│nothing is written until you apply                            ││  you       the router change is what this is for                                             │",
+    "│nothing written; apply is in 0.3.0                            ││  you       the router change is what this is for                                             │",
     "╰──────────────────────────────────────────────────────────────╯│            comment: check the trailing slash case                                            │",
     "╭─[2]-Files────────────────────────────────────────────────────╮│            comment: keep the old name as an alias                                            │",
     "│▼ adapters/aws-lambda/src                                     ││            not reviewed yet · x marks it reviewed                                            │",

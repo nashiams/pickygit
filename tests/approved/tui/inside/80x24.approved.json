@@ -4,7 +4,7 @@
     "│hono → main                   ││  title     chore: update pnpm-lock · draft   │",
     "│23 planned · 1 reviewed · no …││  pickygit  changes 700 existing lines · nothi│",
     "│12 left that change existing …││            ng later depends on it            │",
-    "│nothing is written until you …││  you       not reviewed yet · x marks it revi│",
+    "│nothing written; apply is in …││  you       not reviewed yet · x marks it revi│",
     "╰──────────────────────────────╯│            ewed                              │",
     "╭─[2]-Files────────────────────╮╰──────────────────────────────────────────────╯",
     "│▼ adapters/aws-lambda/src     │╭─Patch────────────────────────────────────────╮",

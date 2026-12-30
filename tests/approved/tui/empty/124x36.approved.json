@@ -4,7 +4,7 @@
     "│ → detached HEAD                               ││                                                                         │",
     "│0 planned · 0 reviewed · no problems           ││                                                                         │",
     "│nothing left that changes existing code        ││                                                                         │",
-    "│nothing is written until you apply             ││                                                                         │",
+    "│nothing written; apply is in 0.3.0             ││                                                                         │",
     "╰───────────────────────────────────────────────╯│                                                                         │",
     "╭─[2]-Files─────────────────────────────────────╮│                                                                         │",
     "│no uncommitted changes                         ││                                                                         │",

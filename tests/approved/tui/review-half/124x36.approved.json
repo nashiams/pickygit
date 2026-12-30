@@ -4,7 +4,7 @@
     "│hono → main                                                 ││  title     chore: update package · draft                   │",
     "│23 planned · 0 reviewed · no problems                       ││  pickygit  changes 3 existing lines · nothing later depends│",
     "│start with the 13 that change existing code                 ││             on it                                          │",
-    "│nothing is written until you apply                          ││  you       not reviewed yet · x marks it reviewed          │",
+    "│nothing written; apply is in 0.3.0                          ││  you       not reviewed yet · x marks it reviewed          │",
     "╰────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯",
     "╭─[2]-Files──────────────────────────────────────────────────╮╭─Patch──────────────────────────────────────────────────────╮",
     "│▼ adapters/aws-lambda/src                                   ││ package.json                                               │",

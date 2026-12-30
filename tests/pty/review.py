@@ -23,7 +23,7 @@ KEYS = {"SIGINT": "\x03"} | ({"SIGBREAK": CTRL_BREAK} if os.name == "nt" else {"
 ENDED_BY = {name: 0xC000013A if os.name == "nt" else -getattr(signal, name) for name in KEYS}
 COLOURS = {
     "hono → ": "       ",
-    "nothing is": "mmmmmmm mm",
+    "nothing written": "mmmmmmm mmmmmmm",
     " package.json ": " bbbbbbbbbbbb ",
     "#1   chore": "##########",
     "@@ -351": "cc cccc",
@@ -53,7 +53,7 @@ def saved(folder):
 
 def opened(folder, **how):
     terminal = Terminal([PICKYGIT], folder, ENV | how.pop("env", {}), **how)
-    terminal.shows("nothing is written until you apply", "All: ?")
+    terminal.shows("nothing written; apply is in 0.3.0", "All: ?")
     same("the mouse is left to the terminal", terminal.mouse(), [])
     return terminal
 
@@ -286,7 +286,7 @@ def editor():
 
 def bug():
     terminal = Terminal([PROBE], WORK, ENV, width=400)
-    terminal.shows("nothing is written until you apply")
+    terminal.shows("nothing written; apply is in 0.3.0")
     terminal.send("q")
     same("exit code", terminal.ended(), 4)
     rows = terminal.screen.text().split("\n")
@@ -311,7 +311,7 @@ def given_back():
 
 def crashed():
     terminal = Terminal([PROBE], WORK, ENV)
-    terminal.shows("nothing is written until you apply")
+    terminal.shows("nothing written; apply is in 0.3.0")
     terminal.send("z")
     same("exit code", terminal.ended(), 3 if os.name == "nt" else -signal.SIGABRT)
     same("the screen after it closed", terminal.screen.text().strip(), "ready")

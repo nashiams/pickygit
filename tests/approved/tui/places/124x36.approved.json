@@ -4,7 +4,7 @@
     "│hono → main                                    ││  title     chore: update pnpm-lock · draft                              │",
     "│23 planned · 1 reviewed · no problems          ││  pickygit  changes 700 existing lines · nothing later depends on it     │",
     "│12 left that change existing code              ││  you       not reviewed yet · x marks it reviewed                       │",
-    "│nothing is written until you ╭─Patch options────────────────────────────────────────────────╮─────────────────────────────╯",
+    "│nothing written; apply is in ╭─Patch options────────────────────────────────────────────────╮─────────────────────────────╯",
     "╰─────────────────────────────│  Move to a new commit below #2                               │─────────────────────────────╮",
     "╭─[2]-Files───────────────────│  Move back to Files (unassigned)                             │                             │",
     "│▼ adapters/aws-lambda/src    │  Leave out (stays uncommitted)                               │                             │",

@@ -92,7 +92,7 @@ void status(Canvas& canvas, const Area& area, const State& state) {
   std::vector<Row> rows{{{{state.repo + " → " + branch, Look::plain}}, {}},
                         {{{counts + " · ", Look::plain}, {"no problems", Look::muted}}, {}},
                         {{{left_to_read(state), Look::plain}}, {}},
-                        {{{"nothing is written until you apply", Look::muted}}, {}}};
+                        {{{"nothing written; apply is in 0.3.0", Look::muted}}, {}}};
   if (state.problems > 0) {
     rows[1].left = {{many(state.problems, "problem") + " · ", Look::bad}, {counts, Look::plain}};
   }

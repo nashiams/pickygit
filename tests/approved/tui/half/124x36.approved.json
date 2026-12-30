@@ -4,7 +4,7 @@
     "│ → detached HEAD                                            ││ doc/md_docs.go                                             │",
     "│0 planned · 0 reviewed · no problems                        ││ @@ -69,12 +69,12 @@                                        │",
     "│nothing left that changes existing code                     ││     }                                                      │",
-    "│nothing is written until you apply                          ││                                                            │",
+    "│nothing written; apply is in 0.3.0                          ││                                                            │",
     "╰────────────────────────────────────────────────────────────╯│     if cmd.Runnable() {                                    │",
     "╭─[2]-Files──────────────────────────────────────────────────╮│-        buf.WriteString(fmt.Sprintf(\"```\\n%s\\n```\\n\\n\", cmd│",
     "│no uncommitted changes                                      ││ .UseLine()))                                               │",

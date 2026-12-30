@@ -4,7 +4,7 @@
     "│hono → main                           ││  title     chore: update package · dr│",
     "│23 planned · 0 reviewed · no problems ││            aft                       │",
     "│start with the 13 that change existin…││  pickygit  changes 3 existing lines ·│",
-    "│nothing is written until you apply    ││             nothing later depends on │",
+    "│nothing written; apply is in 0.3.0    ││             nothing later depends on │",
     "╰──────────────────────────────────────╯│            it                        │",
     "╭─[2]-Files────────────────────────────╮│  you       not reviewed yet · x marks│",
     "│▼ adapters/aws-lambda/src             ││             it reviewed              │",
