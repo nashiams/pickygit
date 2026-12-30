@@ -205,7 +205,7 @@ void review_commit(Turn& turn, std::uint32_t commit) {
   const std::string then = closely ? "next that changes existing code: " : "next to read: ";
   apply(turn, MarkReviewed{commit, true},
         "✓ " + numbered(commit) + " reviewed · " +
-            (next ? then + numbered(*next) : "nothing left to review"));
+            (next ? then + numbered(*next) : "nothing left in this list"));
   if (next) {
     show_commit(state, *next);
   }

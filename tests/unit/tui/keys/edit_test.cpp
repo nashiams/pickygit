@@ -37,7 +37,7 @@ TEST_CASE("x marks a commit and goes to the next that changes existing code, the
   press(session, {"x"});
   CHECK(session.state.message == "✓ #4 reviewed · next to read: #1 · undo: z");
   press(session, {"x"});
-  CHECK(session.state.message == "✓ #1 reviewed · nothing left to review · undo: z");
+  CHECK(session.state.message == "✓ #1 reviewed · nothing left in this list · undo: z");
   CHECK(session.state.at[plan_panel] == 0);
   CHECK(reviewed(session) == std::vector<bool>{true, true, true, true});
   press(session, {"x"});

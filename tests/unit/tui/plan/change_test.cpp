@@ -127,6 +127,17 @@ TEST_CASE("x twice on one line marks its commit and unmarks it, whatever the fil
   CHECK(session.history.now.plan == session.history.start);
 }
 
+TEST_CASE("x says the list is done while the filter hides commits still to read") {
+  KeySession session = four();
+  press(session, {"ctrl+s"});
+  choose(session, "changes existing code");
+  press(session, {"x", "x"});
+  CHECK(session.state.message == "✓ #3 reviewed · nothing left in this list · undo: z");
+  press(session, {"ctrl+s"});
+  choose(session, "unreviewed");
+  CHECK(session.state.listed == std::vector<std::uint32_t>{0, 3});
+}
+
 TEST_CASE("closing the patch options in [2] leaves the next command on the cursor's file") {
   const std::vector<ChangedFile> files{Change("a.ts").hunk(1, 1, {"-x", "+y"}),
                                        Change("b.ts").hunk(1, 1, {"-x", "+y"})};
