@@ -7,6 +7,8 @@ from text import python_comments
 from tree import git, read
 
 MAX_FOLDER_LINES = 1000
+MAX_FUNCTION_LINES = 60
+TEST_BODY = re.compile(r"(?m)^TEST_CASE\w*\s*\((?:.*\}$|.*(?:\n(?!\}).*)*\n\})")
 LINTED = ("src/", "tests/", "fuzz/")
 ARGV_POINTERS = re.compile(
     r"\bint\s+main\s*\(\s*int\s+\w+\s*,\s*char\*\s+argv\[\]\s*\)"
@@ -107,6 +109,8 @@ def scan_tests(root, files):
             for chunk in re.split(r"\bTEST_CASE\s*\(", text)[1:]:
                 if not re.search(r"\b(CHECK|REQUIRE)\w*\s*\(", chunk):
                     errs.append(f"{rel}: TEST_CASE({chunk.split(chr(10), 1)[0][:60]} has no CHECK or REQUIRE")
+            errs += [f"{rel}: a TEST_CASE of {held} lines, limit {MAX_FUNCTION_LINES}: {text[m.start():].split(chr(10), 1)[0][:60]}"
+                     for m in TEST_BODY.finditer(code) if (held := line_count(m.group(0))) > MAX_FUNCTION_LINES]
             errs += [f"{rel}: assertion that cannot fail: {m.group(0)}"
                      for m in re.finditer(r"\b(CHECK|REQUIRE)\s*\(\s*(true|1|!false)\s*\)", text)]
         elif kind == "cmake":

@@ -147,6 +147,9 @@ ROWS = [
       'tests/unit/p_test.cpp: test names a prose or source file: "plan.txt"']),
     (TESTS, [("tests/unit/q_test.cpp", None, 'TEST_CASE("empty") {\n  int x = 1;\n}\nTEST_CASE("checked") {\n  CHECK(x == 1);\n}\n')],
      ['tests/unit/q_test.cpp: TEST_CASE("empty") { has no CHECK or REQUIRE']),
+    (TESTS, [("tests/unit/l_test.cpp", None, 'TEST_CASE("v") { CHECK(x == 1); }\n' + "".join(
+        f'TEST_CASE("{name} }}") {{\n' + "  CHECK(x == 1);\n" * held + "}\n" for name, held in (("fits", 58), ("long", 59), ("next", 58))))],
+     ['tests/unit/l_test.cpp: a TEST_CASE of 61 lines, limit 60: TEST_CASE("long }") {']),
     *((TESTS, [(rel, None, 'TEST_CASE("t") {\n  CHECK(f() == 1);\n}\n')],
        [f"{rel}: a TEST_CASE outside a *_test.cpp file, so no ctest entry runs it"]) for rel in ("tests/bin/t.cpp", "tests/unit/a/t.hpp")),
     (TESTS, [("tests/unit/r_test.cpp", None, 'TEST_CASE("r") {\n  CHECK(true);\n  REQUIRE(1);\n  CHECK(!false);\n}\n')],
