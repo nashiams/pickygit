@@ -1,11 +1,37 @@
 diff --git a/src/ftxui/component/app.cpp b/src/ftxui/component/app.cpp
-index 99b4a6d..77d2646 100644
+index 99b4a6d..0062750 100644
 --- a/src/ftxui/component/app.cpp
 +++ b/src/ftxui/component/app.cpp
-@@ -598,2 +598,11 @@ void App::Internal::Install() {
+@@ -383,2 +383,4 @@ DWORD g_original_stdin_mode = 0;
+ bool g_has_original_console_mode = false;
++UINT g_original_out_page = 0;
++UINT g_original_in_page = 0;
+ #else
+@@ -425,2 +427,8 @@ void RestoreTerminalEmergency() {
+     auto stdin_handle = GetStdHandle(STD_INPUT_HANDLE);
++    const char restore_seq[] = "\x1b[?25h\x1b[?1049l\x1b[?7h";
++    DWORD written = 0;
++    WriteConsoleA(stdout_handle, restore_seq, sizeof(restore_seq) - 1, &written,
++                  nullptr);
++    SetConsoleOutputCP(g_original_out_page);
++    SetConsoleCP(g_original_in_page);
+     SetConsoleMode(stdout_handle, g_original_stdout_mode);
+@@ -472,2 +480,5 @@ void RecordSignal(int signal) {
+     case SIGTERM:
++#if defined(_WIN32)
++    case SIGBREAK:
++#endif
+ #if !defined(_WIN32)
+@@ -585,2 +596,3 @@ void App::Internal::Install() {
+ #if defined(_WIN32)
++  InstallSignalHandler(SIGBREAK);
+   // Enable VT processing on stdout and stdin
+@@ -598,2 +610,13 @@ void App::Internal::Install() {
    on_exit_functions.push([=] { SetConsoleMode(stdin_handle, in_mode); });
 +  const UINT out_page = GetConsoleOutputCP();
 +  const UINT in_page = GetConsoleCP();
++  g_original_out_page = out_page;
++  g_original_in_page = in_page;
 +  SetConsoleOutputCP(CP_UTF8);
 +  SetConsoleCP(CP_UTF8);
 +  on_exit_functions.push([=] {
@@ -14,11 +40,11 @@ index 99b4a6d..77d2646 100644
 +  });
 +  on_exit_functions.push([this] { TerminalFlush(); });
  
-@@ -612,2 +621,3 @@ void App::Internal::Install() {
+@@ -612,2 +635,3 @@ void App::Internal::Install() {
    in_mode &= ~enable_line_input;
 +  in_mode &= ~ENABLE_PROCESSED_INPUT;
    in_mode |= enable_virtual_terminal_input;
-@@ -1324,5 +1334,5 @@ size_t App::Internal::FetchTerminalEvents() {
+@@ -1324,5 +1348,5 @@ size_t App::Internal::FetchTerminalEvents() {
      const auto timeout = std::chrono::steady_clock::now() - last_char_time;
 -    const size_t timeout_microseconds =
 -        std::chrono::duration_cast<std::chrono::microseconds>(timeout).count();
@@ -27,7 +53,7 @@ index 99b4a6d..77d2646 100644
 +        std::chrono::duration_cast<std::chrono::milliseconds>(timeout).count();
 +    terminal_input_parser.Timeout(static_cast<int>(timeout_ms));
      return 0;
-@@ -1344,2 +1354,5 @@ size_t App::Internal::FetchTerminalEvents() {
+@@ -1344,2 +1368,5 @@ size_t App::Internal::FetchTerminalEvents() {
          const wchar_t wc = key_event.uChar.UnicodeChar;
 +        if (wc == 0) {
 +          continue;
