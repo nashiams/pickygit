@@ -177,6 +177,11 @@ TEST_CASE("an old import into a file joined by its folder and words closes a loo
                Change("c/notes.txt").code(false).hunk(1, 1, {"+rare_word"}),
                Change("c/img.png").code(false).binary(true)}) ==
         Shown{"b/x.py", "a/code.py c/img.png c/notes.txt"});
+  CHECK(shown({Change("a/code.py").hunk(1, 1, {"+rare_word"}).uses({"b/x.py"}),
+               Change("b/x.py").hunk(1, 1, {"+other"}).uses({"c/notes.txt"}).used({"c/notes.txt"}),
+               Change("c/img.png").code(false).binary(true),
+               Change("c/notes.txt").code(false).hunk(1, 1, {"+rare_word"})}) ==
+        Shown{"b/x.py", "a/code.py c/img.png c/notes.txt"});
 }
 
 TEST_CASE("an old import that closes no loop still orders the commits") {
