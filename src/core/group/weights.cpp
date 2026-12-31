@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/group/group.hpp"
+#include "core/plan/plan.hpp"
 
 namespace pickygit {
 namespace {
@@ -49,8 +50,7 @@ Weights weights_of(std::string_view path, std::span<const std::string> words,
     squares += idfs.back() * idfs.back();
   }
   const std::uint64_t norm = isqrt(squares);
-  Weights weights{{"/" + std::string(path.substr(0, path.rfind('/') + 1)),
-                   isqrt(folder_percent * one * one / 100)}};
+  Weights weights{{"/" + plan_detail::folder_of(path), isqrt(folder_percent * one * one / 100)}};
   for (const std::size_t at : std::views::iota(std::size_t{}, words.size())) {
     weights[words[at]] = (idfs[at] << 16) / norm;
   }
