@@ -39,8 +39,8 @@ TEST_CASE("status counts the plan, the reviewed, the problems and what is left t
 }
 
 TEST_CASE("the review screen draws a real plan in each view") {
-  CHECK(approved("review", screen_of(hono().planned.plan, View::normal)));
-  CHECK(approved("review-half", screen_of(hono().planned.plan, View::half)));
-  CHECK(approved("review-full", screen_of(hono().planned.plan, View::full)));
+  CHECK(approved("review", screen_of(hono().session.saved().plan, View::normal)));
+  CHECK(approved("review-half", screen_of(hono().session.saved().plan, View::half)));
+  CHECK(approved("review-full", screen_of(hono().session.saved().plan, View::full)));
 }
 }

@@ -5,12 +5,13 @@
 #include <utility>
 #include <vector>
 
+#include "app/changeset.hpp"
 #include "app/editor.hpp"
-#include "app/plan.hpp"
 #include "app/session.hpp"
 #include "cli/cli.hpp"
 #include "core/base.hpp"
 #include "core/diff/utf8.hpp"
+#include "core/json/plan_json.hpp"
 #include "core/note/facts.hpp"
 #include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
@@ -56,16 +57,16 @@ nlohmann::ordered_json problems_json(const Problems& found) {
   return listed;
 }
 
-nlohmann::ordered_json commits_json(const Planned& planned, const Counts& counts,
-                                    const Links& links) {
-  const std::vector<bool> assets = mechanical(planned.files, planned.plan);
+nlohmann::ordered_json commits_json(const Changeset& changes, const Plan& planned,
+                                    const Counts& counts, const Links& links) {
+  const std::vector<bool> assets = mechanical(changes.files, planned);
   const std::vector<std::vector<Holding>> held =
-      holdings(planned.files, slots_of(planned.files), planned.plan);
-  const std::vector<std::string> titles = drafts(planned.files, held, planned.style);
-  const std::vector<Facts> noted = facts(planned.files, held, links);
+      holdings(changes.files, slots_of(changes.files), planned);
+  const std::vector<std::string> titles = drafts(changes.files, held, changes.style);
+  const std::vector<Facts> noted = facts(changes.files, held, links);
   nlohmann::ordered_json commits = nlohmann::ordered_json::array();
   for (std::size_t at = 0; at < counts.commits.size(); ++at) {
-    const std::string& title = planned.plan.commits[at].title;
+    const std::string& title = planned.commits[at].title;
     nlohmann::ordered_json commit = {{"n", at + 1}, {"title", title.empty() ? titles[at] : title}};
     if (title.empty()) {
       commit["draft"] = true;
@@ -84,23 +85,24 @@ nlohmann::ordered_json commits_json(const Planned& planned, const Counts& counts
   return commits;
 }
 
-std::string plan_json(const Planned& planned, const Problems& found, const Links& links) {
-  const Counts counts = count(planned.files, planned.plan);
+std::string plan_json(const Changeset& changes, const SavedPlan& saved, const Problems& found,
+                      const Links& links) {
+  const Counts counts = count(changes.files, saved.plan);
   nlohmann::ordered_json branch = nullptr;
-  if (planned.branch) {
-    branch = escape_non_utf8(*planned.branch);
+  if (changes.branch) {
+    branch = escape_non_utf8(*changes.branch);
   }
   const nlohmann::ordered_json json = {
       {"schema", 2},
-      {"plan", planned.version},
+      {"plan", saved.version},
       {"branch", branch},
-      {"base", planned.base},
+      {"base", saved.base},
       {"files", counts.total.files},
       {"lines", counts.total.lines},
       {"binary", {{"files", counts.binary_files}, {"bytes", counts.binary_bytes}}},
       {"problems", problems_json(found)},
       {"left_out", found.left_out_ids},
-      {"commits", commits_json(planned, counts, links)}};
+      {"commits", commits_json(changes, saved.plan, counts, links)}};
   return json.dump() + "\n";
 }
 }
@@ -112,18 +114,18 @@ int run_cli(const std::vector<std::string>& args) {
   if (args.size() != 1) {
     return usage();
   }
+  Result<Session> session = Session::open(".");
+  if (!session) {
+    return refused(session.error());
+  }
   if (in_a_terminal() && !dumb_terminal()) {
-    const Result<int> shown =
-        open_session(".").and_then([](Session session) { return open_screen(std::move(session)); });
-    return shown ? *shown : refused(shown.error());
+    const Result<int> ended = open_screen(std::move(*session));
+    return ended ? *ended : refused(ended.error());
   }
-  const Result<Planned> planned = plan_uncommitted(".");
-  if (!planned) {
-    return refused(planned.error());
-  }
-  const Links links = links_of(planned->files);
-  const Problems found = problems(planned->files, slots_of(planned->files), planned->plan, links);
-  const int written = to_stdout(plan_json(*planned, found, links));
+  const std::vector<ChangedFile>& files = session->changes().files;
+  const Links links = links_of(files);
+  const Problems found = problems(files, slots_of(files), session->saved().plan, links);
+  const int written = to_stdout(plan_json(session->changes(), session->saved(), found, links));
   return found == Problems{.left_out_ids = found.left_out_ids} ? written
                                                                : static_cast<int>(Exit::problems);
 }

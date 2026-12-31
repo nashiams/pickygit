@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-#include "app/plan.hpp"
+#include "app/session.hpp"
 #include "corpus.hpp"
 #include "fixture.hpp"
 #include "git/change/cobra.hpp"
@@ -66,12 +66,12 @@ TEST_CASE("a damaged object outside the change stops the plan with git's line fo
   write_file(repo.path() + "/kept.txt", text);
   CHECK(run_git(repo.path(), {"add", "kept.txt"}).status == 0);
   CHECK(run_git(repo.path(), {"commit", "-q", "-m", "keep"}).status == 0);
-  CHECK(plan_uncommitted(repo.path()));
+  CHECK(Session::open(repo.path()));
   remove_file(repo.path() + "/.git/pickygit/ops.jsonl");
   for (const std::string size : {"99999", "285", "100"}) {
     CAPTURE(size);
     const std::string id = damaged(repo, text, size);
-    CHECK(usage_error(plan_uncommitted(repo.path())) == failed + id + " blob " + size);
+    CHECK(usage_error(Session::open(repo.path())) == failed + id + " blob " + size);
   }
 }
 
@@ -80,9 +80,9 @@ TEST_CASE("a damaged object of the change stops the plan with git's line for it"
   const std::string text = lines("new in this change\n", 1000);
   write_file(repo.path() + "/new.txt", text);
   const std::string id = damaged(repo, text, "99999");
-  CHECK(usage_error(plan_uncommitted(repo.path())) == failed + id + " blob 99999");
+  CHECK(usage_error(Session::open(repo.path())) == failed + id + " blob 99999");
   damaged(repo, text, "100");
-  CHECK(usage_error(plan_uncommitted(repo.path())) ==
+  CHECK(usage_error(Session::open(repo.path())) ==
         "git diff failed: error: corrupt loose object '" + id + "'");
 }
 

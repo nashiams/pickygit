@@ -15,7 +15,6 @@
 #include <variant>
 #include <vector>
 
-#include "app/planned.hpp"
 #include "app/session.hpp"
 #include "core/diff/diff.hpp"
 #include "core/edit/edit.hpp"
@@ -173,10 +172,10 @@ std::size_t kind_of(const Step& step) {
 void simulate(const Session& session, std::uint32_t seed, std::uint32_t steps,
               std::set<std::size_t>& kinds) {
   CAPTURE(seed);
-  const std::vector<ChangedFile>& files = session.files;
+  const std::vector<ChangedFile>& files = session.changes().files;
   const std::vector<Slot> slots = slots_of(files);
   Dice dice{.random = std::mt19937(seed)};
-  const SavedPlan& saved = session.history.now;
+  const SavedPlan& saved = session.saved();
   EditHistory history{.now = saved, .start = saved.plan, .done = {}, .undone = {}};
   Story story{.now = model_of(slots, saved.plan), .done = {}, .undone = {}};
   std::string log = write_plan_json(files, slots_of(files), saved);
@@ -235,13 +234,13 @@ TEST_CASE("random edits, undos and redos on real changes keep the plan whole") {
 
 TEST_CASE("a long mixed list of edits, replayed at once, ends where doing them one by one does") {
   const Folder folder = real_change("cobra", "adbc881390..7e34714457");
-  const Planned planned = planned_in(folder.path());
-  const std::vector<Slot> slots = slots_of(planned.files);
+  const Session planned = opened(folder.path());
+  const std::vector<Slot> slots = slots_of(planned.changes().files);
   Dice dice{.random = std::mt19937(7)};
   std::vector<Edit> edits;
   std::set<std::size_t> kinds;
   std::size_t refused = 0;
-  Plan one_by_one = planned.plan;
+  Plan one_by_one = planned.saved().plan;
   for (std::uint32_t at = 0; at < 1000; ++at) {
     const Step step = random_step(dice, slots, one_by_one.commits.size());
     if (!std::holds_alternative<Edit>(step)) {
@@ -258,12 +257,12 @@ TEST_CASE("a long mixed list of edits, replayed at once, ends where doing them o
   }
   CHECK(kinds.size() == std::variant_size_v<Edit>);
   CHECK(refused > 0);
-  CHECK(replayed(slots, planned.plan, edits) == one_by_one);
+  CHECK(replayed(slots, planned.saved().plan, edits) == one_by_one);
 }
 
 TEST_CASE("a long run of squashes, replayed at once, ends where one by one does, none empty") {
   const Folder folder = real_change("hono", "602ee7762c..92a154668f");
-  const std::vector<Slot> slots = slots_of(planned_in(folder.path()).files);
+  const std::vector<Slot> slots = slots_of(opened(folder.path()).changes().files);
   REQUIRE(slots.size() > 50);
   Plan apart{.commits = std::vector<Commit>(slots.size()), .spots = {}};
   for (std::uint32_t slot = 0; slot < slots.size(); ++slot) {

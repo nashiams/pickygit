@@ -20,8 +20,8 @@ constexpr std::size_t plan_panel = 2;
 constexpr std::size_t files_panel = 1;
 
 Plan marked() {
-  const std::vector<ChangedFile>& files = hono().planned.files;
-  const Plan& planned = hono().planned.plan;
+  const std::vector<ChangedFile>& files = hono().session.changes().files;
+  const Plan& planned = hono().session.saved().plan;
   const std::vector<Facts> noted =
       facts(files, holdings(files, slots_of(files), planned), links_of(files));
   const auto importer =
@@ -42,7 +42,7 @@ Plan marked() {
 }
 
 TEST_CASE("the files panel draws the tree with each file's commits") {
-  State state = screen_of(hono().planned.plan, View::normal);
+  State state = screen_of(hono().session.saved().plan, View::normal);
   state.focus = Panel::files;
   state.at[files_panel] = 4;
   CHECK(approved("files", state));

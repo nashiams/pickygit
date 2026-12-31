@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include "app/plan.hpp"
+#include "app/changeset.hpp"
 #include "app/session.hpp"
 #include "changes.hpp"
 #include "core/base.hpp"
@@ -18,7 +18,6 @@
 #include "fixture.hpp"
 #include "git/change.hpp"
 #include "git/repo.hpp"
-#include "planned.hpp"
 #include "session/sessions.hpp"
 
 namespace pickygit {
@@ -26,6 +25,11 @@ namespace {
 std::string pointer(char digit) {
   return "version https://git-lfs.github.com/spec/v1\noid sha256:" + std::string(64, digit) +
          "\nsize 12345\n";
+}
+
+Shown shown_in(const std::string& folder) {
+  const Session planned = opened(folder);
+  return shown(planned.changes().files, planned.saved().plan);
 }
 
 void commit_all(const std::string& folder) {
@@ -65,22 +69,23 @@ TEST_CASE("two runs give the same plan and leave git status as it was") {
   const std::string status = run_git(repo.path(), {"status", "--porcelain"}).out;
   const Session first = opened(repo.path());
   const Session second = opened(repo.path());
-  CHECK(first.history.now == second.history.now);
-  CHECK(first.branch == std::nullopt);
+  CHECK(first.saved() == second.saved());
+  CHECK(first.changes().branch == std::nullopt);
   CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == status);
 }
 
 TEST_CASE("an order file in git's config, there or missing, leaves the plan as it was") {
   const Folder repo = real_change("flask", "514fc6b3e8..7203feabf7");
-  const Planned plain = planned_in(repo.path());
+  const Session plain = opened(repo.path());
   write_file(repo.path() + "/.git/order.txt", "tests/*\n*\n");
   for (const std::string name : {"order.txt", "missing.txt"}) {
     CHECK(
         run_git(repo.path(), {"config", "diff.orderFile", repo.path() + "/.git/" + name}).status ==
         0);
-    const Planned ordered = planned_in(repo.path());
-    CHECK(ordered.plan == plain.plan);
-    CHECK(shown(ordered.files, ordered.plan) == shown(plain.files, plain.plan));
+    const Session ordered = opened(repo.path());
+    CHECK(ordered.saved().plan == plain.saved().plan);
+    CHECK(shown(ordered.changes().files, ordered.saved().plan) ==
+          shown(plain.changes().files, plain.saved().plan));
   }
 }
 
@@ -101,17 +106,17 @@ TEST_CASE(
          {"LANGUAGE", "GIT_INDEX_FILE", "GIT_DIFF_OPTS", "GIT_FLUSH"}) {
       CHECK(remove_environment(variable));
     }
-    CHECK(hostile.history.now == clean.history.now);
-    CHECK(shown(hostile.files, hostile.history.now.plan) ==
-          shown(clean.files, clean.history.now.plan));
+    CHECK(hostile.saved() == clean.saved());
+    CHECK(shown(hostile.changes().files, hostile.saved().plan) ==
+          shown(clean.changes().files, clean.saved().plan));
   }
 }
 
 TEST_CASE("nothing uncommitted gives a plan with no commits") {
   const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
-  const Planned planned = planned_in(repo.path());
-  CHECK(planned.files.empty());
-  CHECK(planned.plan == Plan{});
+  const Session planned = opened(repo.path());
+  CHECK(planned.changes().files.empty());
+  CHECK(planned.saved().plan == Plan{});
 }
 
 TEST_CASE("git lfs files are binary assets that count their pointers' bytes") {
@@ -126,11 +131,11 @@ TEST_CASE("git lfs files are binary assets that count their pointers' bytes") {
   write_file(repo.path() + "/icon.svg", "<svg>raw</svg>\n");
   write_file(repo.path() + "/out/notes.txt", "one\ntwo\nthree\n");
   write_file(repo.path() + "/in/data.json", pointer('4'));
-  const Planned planned = planned_in(repo.path());
-  CHECK(shown(planned.files, planned.plan) ==
+  const Session planned = opened(repo.path());
+  CHECK(shown(planned.changes().files, planned.saved().plan) ==
         Shown{"mechanical: .gitattributes icon.svg logo.png old.png", "mechanical: in/data.json",
               "out/notes.txt"});
-  const Counts counts = count(planned.files, planned.plan);
+  const Counts counts = count(planned.changes().files, planned.saved().plan);
   CHECK(counts.binary_files == 4);
   CHECK(counts.binary_bytes == 275);
   CHECK(counts.total == Count{.files = 6, .lines = 7});
@@ -141,10 +146,10 @@ TEST_CASE("a file moved out of git lfs is one piece with all its changed lines")
   write_file(repo.path() + "/logo.svg", pointer('1'));
   commit_all(repo.path());
   write_file(repo.path() + "/logo.svg", "<svg>\n <a/>\n <b/>\n</svg>\n");
-  const Planned planned = planned_in(repo.path());
-  const std::vector<Slot> slots = slots_of(planned.files);
+  const Session planned = opened(repo.path());
+  const std::vector<Slot> slots = slots_of(planned.changes().files);
   REQUIRE(slots.size() == 1);
-  CHECK(id_of(planned.files, slots, Piece{.slot = 0}) == "logo.svg:0");
+  CHECK(id_of(planned.changes().files, slots, Piece{.slot = 0}) == "logo.svg:0");
   CHECK(slots[0].signs == "---++++");
 }
 
@@ -166,10 +171,10 @@ TEST_CASE("a file renamed between text and binary is a binary asset, either way"
     move_file(repo.path() + "/" + from, repo.path() + "/" + to);
     write_file(repo.path() + "/" + to, new_text);
     set_user_diff_settings(repo.path());
-    const Planned planned = planned_in(repo.path());
-    REQUIRE(planned.files.size() == 1);
-    CHECK(planned.files[0].diff.old_path == from);
-    CHECK(shown(planned.files, planned.plan) == Shown{"mechanical: " + to});
+    const Session planned = opened(repo.path());
+    REQUIRE(planned.changes().files.size() == 1);
+    CHECK(planned.changes().files[0].diff.old_path == from);
+    CHECK(shown(planned.changes().files, planned.saved().plan) == Shown{"mechanical: " + to});
   }
 }
 
@@ -182,10 +187,10 @@ TEST_CASE("a file renamed with no change is a binary asset when either path's at
     write_file(repo.path() + "/" + from, "one\ntwo\n");
     commit_all(repo.path());
     move_file(repo.path() + "/" + from, repo.path() + "/" + to);
-    const Planned planned = planned_in(repo.path());
-    REQUIRE(planned.files.size() == 1);
-    CHECK(planned.files[0].diff.old_path == from);
-    CHECK(shown(planned.files, planned.plan) == Shown{"mechanical: " + to});
+    const Session planned = opened(repo.path());
+    REQUIRE(planned.changes().files.size() == 1);
+    CHECK(planned.changes().files[0].diff.old_path == from);
+    CHECK(shown(planned.changes().files, planned.saved().plan) == Shown{"mechanical: " + to});
   }
 }
 
@@ -208,10 +213,10 @@ TEST_CASE("renames pair as git's diff pairs them, up to a thousand files and pas
     }
     const Folder repo = fixture_from(base + "\n" + moved);
     set_user_diff_settings(repo.path());
-    const Planned planned = planned_in(repo.path());
-    CHECK(planned.files.size() == (paired ? count : 2 * count));
+    const Session planned = opened(repo.path());
+    CHECK(planned.changes().files.size() == (paired ? count : 2 * count));
     std::vector<std::string> binary;
-    for (const ChangedFile& file : planned.files) {
+    for (const ChangedFile& file : planned.changes().files) {
       if (file.binary) {
         binary.push_back(file.diff.new_path);
       }
@@ -226,12 +231,13 @@ TEST_CASE("a binary file named like code is not code and imports nothing") {
   const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
   write_file(repo.path() + "/util.py", "x = 1\n");
   write_file(repo.path() + "/app.py", "import util\n" + std::string(1, '\0'));
-  const Planned planned = planned_in(repo.path());
-  REQUIRE(planned.files.size() == 2);
-  CHECK(planned.files[0].diff.new_path == "app.py");
-  CHECK(!planned.files[0].code);
-  CHECK(planned.files[0].imports.empty());
-  CHECK(shown(planned.files, planned.plan) == Shown{"mechanical: app.py", "util.py"});
+  const Session planned = opened(repo.path());
+  REQUIRE(planned.changes().files.size() == 2);
+  CHECK(planned.changes().files[0].diff.new_path == "app.py");
+  CHECK(!planned.changes().files[0].code);
+  CHECK(planned.changes().files[0].imports.empty());
+  CHECK(shown(planned.changes().files, planned.saved().plan) ==
+        Shown{"mechanical: app.py", "util.py"});
 }
 
 TEST_CASE("a submodule is config, new, moved or deleted, even when it is named like code") {
@@ -312,7 +318,7 @@ TEST_CASE("a file's text is the planned one, and the old one for a deleted file"
   const Folder folder = real_change("flask", "65b0eef303..b17bb9ed56");
   const std::string config = folder.path() + "/docs/config.rst";
   const std::string planned = file_text(config);
-  const std::vector<ChangedFile> files = planned_in(folder.path()).files;
+  const std::vector<ChangedFile> files = opened(folder.path()).changes().files;
   const Result<Repo> repo = find_repo(git_in(folder.path()));
   REQUIRE(repo);
   const auto text_of = [&](const std::string& path) {

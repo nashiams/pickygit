@@ -6,13 +6,14 @@
 #include <utility>
 #include <vector>
 
-#include "app/plan.hpp"
-#include "app/session.hpp"
+#include "app/changeset.hpp"
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/diff/utf8.hpp"
 #include "core/plan/plan.hpp"
+#include "core/title/title.hpp"
 #include "git/change.hpp"
+#include "git/history.hpp"
 #include "git/repo.hpp"
 namespace pickygit {
 namespace {
@@ -54,6 +55,20 @@ Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& c
   return files;
 }
 
+Result<Changeset> read_changeset(const Repo& repo) {
+  return read_change(repo).and_then([&repo](const Uncommitted& change) {
+    return files_of(repo, change).and_then([&](std::vector<ChangedFile> files) {
+      return read_history(repo, change).transform([&](const History& commits) {
+        return Changeset{.base = change.base,
+                         .tree = change.tree,
+                         .branch = change.branch,
+                         .files = std::move(files),
+                         .style = style_of(commits)};
+      });
+    });
+  });
+}
+
 Result<std::string> file_text(const Repo& repo, const FileDiff& file) {
   return repo.git.run({"cat-file", "blob", file.new_mode.empty() ? file.old_id : file.new_id});
 }
@@ -61,16 +76,5 @@ Result<std::string> file_text(const Repo& repo, const FileDiff& file) {
 Result<std::string> recent_log(const Repo& repo) {
   return repo.git.run({"log", "-n", "300", "--ignore-missing", "--abbrev=8", "--no-show-signature",
                        "--encoding=UTF-8", "--format=%h %s", "HEAD"});
-}
-
-Result<Planned> plan_uncommitted(const std::string& folder) {
-  return open_session(folder).transform([](Session session) {
-    return Planned{.base = session.history.now.base,
-                   .branch = std::move(session.branch),
-                   .files = std::move(session.files),
-                   .plan = std::move(session.history.now.plan),
-                   .style = std::move(session.style),
-                   .version = session.history.now.version};
-  });
 }
 }

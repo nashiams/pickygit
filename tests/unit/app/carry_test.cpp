@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -7,7 +8,6 @@
 
 #include "app/session.hpp"
 #include "core/edit/edit.hpp"
-#include "core/json/plan_json.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "corpus.hpp"
@@ -22,7 +22,8 @@ using Laid = std::vector<std::string>;
 Session gathered(const std::string& folder, const Spot& to) {
   Session session = opened(folder);
   std::vector<Piece> all;
-  for (std::uint32_t slot = 0; slot < session.slots.size(); ++slot) {
+  const std::size_t slots = slots_of(session.changes().files).size();
+  for (std::uint32_t slot = 0; slot < slots; ++slot) {
     all.push_back(Piece{.slot = slot});
   }
   took(session, Edit{Move{.pieces = all, .to = to}});
@@ -31,7 +32,7 @@ Session gathered(const std::string& folder, const Spot& to) {
 
 Session arranged(const std::string& folder, const std::vector<std::string>& own) {
   Session session = gathered(folder, in(0));
-  took(session, Edit{MoveToNew{.pieces = named(session.files, own), .below = 1}});
+  took(session, Edit{MoveToNew{.pieces = named(session.changes().files, own), .below = 1}});
   took(session, Edit{MarkReviewed{.commit = 0, .reviewed = true}});
   took(session, Edit{MarkReviewed{.commit = 1, .reviewed = true}});
   return session;
@@ -44,14 +45,15 @@ void replace_text(const std::string& path, std::string_view from, std::string_vi
   write_file(path, text.replace(at, from.size(), to));
 }
 
-Laid laid(const Session& session) { return laid_out(session.files, session.history.now.plan); }
+Laid laid(const Session& session) {
+  return laid_out(session.changes().files, session.saved().plan);
+}
 
 Session carried_over(const Folder& repo, const Session& before) {
   Session after = opened(repo.path());
-  CHECK(after.history.now.version == before.history.now.version + 1);
-  CHECK(after.history.now.tree != before.history.now.tree);
-  CHECK(file_text(repo.path() + "/.git/pickygit/ops.jsonl") ==
-        write_plan_json(after.files, after.slots, after.history.now));
+  CHECK(after.saved().version == before.saved().version + 1);
+  CHECK(after.saved().tree != before.saved().tree);
+  CHECK(file_text(repo.path() + "/.git/pickygit/ops.jsonl") == plan_line(after, after.saved()));
   return after;
 }
 
@@ -187,7 +189,7 @@ TEST_CASE("work put away beside a new file and brought back is planned as on a f
   REQUIRE(run_git(repo.path(), {"stash", "pop", "-q"}).status == 0);
   const Session back = opened(repo.path());
   remove_file(repo.path() + "/.git/pickygit/ops.jsonl");
-  CHECK(back.history.now == opened(repo.path()).history.now);
+  CHECK(back.saved() == opened(repo.path()).saved());
 }
 
 TEST_CASE("a change left out whole stays left out, and a line added to it is unplaced") {

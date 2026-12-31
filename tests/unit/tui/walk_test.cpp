@@ -65,9 +65,10 @@ std::chrono::nanoseconds best_press(const KeySession& session, const std::string
 }
 
 TEST_CASE("the plan's two-minute walk on a real change") {
-  const Planned& planned = hono().planned;
-  KeySession session = session_of(planned.files, planned.plan, planned.style);
-  session.state = screen_of(planned.plan, View::normal);
+  const Session& planned = hono().session;
+  KeySession session =
+      session_of(planned.changes().files, planned.saved().plan, planned.changes().style);
+  session.state = screen_of(planned.saved().plan, View::normal);
   CHECK(bar(session) == "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?");
   const std::string first = number(session);
   press(session, {"x"});
@@ -93,7 +94,7 @@ TEST_CASE("the plan's two-minute walk on a real change") {
   CHECK(session.state.reviewed == 0);
   CHECK(approved("moved", session.state));
   press(session, {"z", "z"});
-  CHECK(session.history.now.plan == planned.plan);
+  CHECK(session.history.now.plan == planned.saved().plan);
 }
 
 TEST_CASE("a key answers far under 100 ms on 20,000 files" * doctest::test_suite("heavy")) {

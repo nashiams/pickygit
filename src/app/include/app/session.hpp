@@ -1,28 +1,33 @@
 #pragma once
 #include <memory>
-#include <optional>
 #include <string>
-#include <vector>
 
+#include "app/changeset.hpp"
 #include "app/folder.hpp"
 #include "core/base.hpp"
 #include "core/edit/edit.hpp"
-#include "core/plan/pieces.hpp"
-#include "core/plan/plan.hpp"
-#include "core/title/title.hpp"
+#include "core/json/plan_json.hpp"
 namespace pickygit {
 struct Repo;
-struct Session {
-  std::shared_ptr<const Repo> repo{};
-  std::string folder{};
-  SavedFolder saved{};
-  std::optional<std::string> branch{};
-  std::vector<ChangedFile> files{};
-  std::vector<Slot> slots{};
-  Style style{};
-  EditHistory history{};
-  std::string log{};
+class Session {
+ public:
+  static Result<Session> open(const std::string& path);
+  Result<void> take(const Step& step);
+  Result<void> read_again();
+  const std::string& folder() const;
+  const Repo& repo() const { return *repo_; }
+  const Changeset& changes() const { return changes_; }
+  const SavedPlan& saved() const { return history_.now; }
+
+ private:
+  explicit Session(const Repo& found);
+  Result<void> load();
+  Result<void> resume(Log log, const std::string& text);
+
+  std::shared_ptr<const Repo> repo_;
+  SavedFolder folder_;
+  Changeset changes_{};
+  EditHistory history_{};
+  std::string log_{};
 };
-Result<Session> open_session(const std::string& folder);
-Result<void> take(Session& session, const Step& step);
 }
