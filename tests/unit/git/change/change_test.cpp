@@ -40,7 +40,8 @@ std::vector<std::string> rows(const std::vector<FileDiff>& files,
     const FileText& text = texts[at];
     seen.push_back(files[at].new_path + "|" + text.filter + "|" + text.old_text + "|" +
                    text.new_text + "|" + std::to_string(text.new_bytes) +
-                   (text.binary ? "|binary" : "") + (text.link ? "|link" : ""));
+                   (text.binary ? "|binary" : "") +
+                   (is_link(text.raw[0]) || is_link(text.raw[1]) ? "|link" : ""));
   }
   return seen;
 }

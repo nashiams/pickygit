@@ -106,7 +106,7 @@ Asked ask(std::span<const FileDiff> files, std::map<std::string_view, Listed> li
     const Listed& file = listing[files[at].new_path];
     const auto& [old_mode, new_mode, old_id, new_id] = file.raw;
     texts[at].binary = file.binary;
-    texts[at].link = is_link(new_mode == "000000" ? old_mode : new_mode);
+    std::ranges::copy(file.raw, texts[at].raw.begin());
     for (const auto& [mode, id, side] :
          {std::tuple(new_mode, new_id, true), std::tuple(old_mode, old_id, false)}) {
       if (!file.binary && stored(mode, id)) {
