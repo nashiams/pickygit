@@ -1,10 +1,10 @@
 #pragma once
-#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "app/folder.hpp"
 #include "core/base.hpp"
 #include "core/edit/edit.hpp"
 #include "core/plan/pieces.hpp"
@@ -15,8 +15,7 @@ struct Repo;
 struct Session {
   std::shared_ptr<const Repo> repo{};
   std::string folder{};
-  std::filesystem::path place{};
-  std::string shown{};
+  SavedFolder saved{};
   std::optional<std::string> branch{};
   std::vector<ChangedFile> files{};
   std::vector<Slot> slots{};

@@ -1,18 +1,19 @@
 #include <cstddef>
 #include <expected>
-#include <filesystem>
 #include <string>
-#include <system_error>
+#include <string_view>
 
 #include "app/editor.hpp"
+#include "app/folder.hpp"
 #include "core/base.hpp"
 #include "core/diff/utf8.hpp"
-#include "files.hpp"
 #include "git/env.hpp"
 #include "git/git.hpp"
 #include "git/repo.hpp"
 namespace pickygit {
 namespace {
+constexpr std::string_view message_file = "COMMIT_EDITMSG";
+
 Result<std::string> stripped(const Repo& repo, const std::string& message) {
   return repo.git.run({"stripspace"}, message).transform([](const std::string& text) {
     return text.substr(0, text.find_last_not_of('\n') + 1);
@@ -27,19 +28,11 @@ Result<void> edit_file(const Repo& repo, const std::string& path, std::size_t li
 }
 
 Result<std::string> edit_message(const Repo& repo, const std::string& message) {
-  const std::filesystem::path file = git_path(repo, "pickygit/COMMIT_EDITMSG");
-  const std::string shown = repo.git_dir + "/pickygit/COMMIT_EDITMSG: ";
-  const std::error_code error = app_detail::replaced(file, message + '\n');
-  if (error) {
-    return std::unexpected(Error{Exit::usage, "cannot write " + shown + error.message()});
-  }
-  const std::u8string name = file.generic_u8string();
-  return repo.git.edit(std::string(name.begin(), name.end()), 1)
-      .and_then([&file, &shown] {
-        return app_detail::read_text(file).transform_error([&shown](const std::error_code& failed) {
-          return Error{Exit::usage, "cannot read " + shown + failed.message()};
-        });
-      })
+  const SavedFolder folder = saved_folder(repo);
+  const std::u8string name = (folder.path / message_file).generic_u8string();
+  return folder.replace(message_file, message + '\n')
+      .and_then([&] { return repo.git.edit(std::string(name.begin(), name.end()), 1); })
+      .and_then([&folder] { return folder.read(message_file); })
       .and_then([&repo](const std::string& text) { return stripped(repo, text); })
       .and_then([&repo, &message](const std::string& edited) -> Result<std::string> {
         const bool same = stripped(repo, message) == edited;
