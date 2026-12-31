@@ -87,6 +87,16 @@ TEST_CASE("a mark joins the letter before it, and nothing lands past the last ro
   CHECK(rows[13] == "╰" + repeated("─", 58) + "╯");
 }
 
+TEST_CASE("a mark whose letter no longer fits is not drawn on the last letter that does") {
+  const std::string path = std::string(683, 'a') + '\x01' + utf8(0x301);
+  const State state{{made_up(path, {"+b"})}, 0, View::full};
+  const std::vector<std::string> rows = rows_of(render(state, {60, 16}));
+  REQUIRE(rows.size() == 16);
+  CHECK(rows[1] == "│ " + std::string(57, 'a') + "│");
+  CHECK(rows[12] == "│ " + std::string(56, 'a') + "^│");
+  CHECK(rows[13] == "╰" + repeated("─", 58) + "╯");
+}
+
 TEST_CASE("the message and the bar take the last two rows") {
   State state = one_file(View::full);
   state.message = "✓ #3 reviewed · undo: z";
