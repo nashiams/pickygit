@@ -18,7 +18,7 @@ set(open2_text "std::wifstream w(\"x\")<sc>")
 set(open3_text "std::basic_filebuf<char> b<sc>")
 set(open4_text "std::filesystem::path p<sc>")
 set(bad_text "int  d = 4<sc>")
-set(budgets src/core 4300 src/tui 2500 src/git 900 src/app 700 src/lang 750 src/cli 300 src/check 250 nvim 150)
+set(budgets src/core 4300 src/tui 2500 src/git 900 src/app 740 src/lang 750 src/cli 330 src/check 250 nvim 150)
 
 function(content rel)
   set(lines "")

@@ -1,4 +1,4 @@
 src/cli/linked/a.cpp:1: format: clang-format would change this file
 src/cli/linked/a.cpp:2: preprocessor: only #include, #pragma once and PICKYGIT_ASSERT, CMake picks platform files
 src/cli/linked/a.cpp:3: comment: no comments, names and types carry the meaning
-src/cli:0: folder-budget: 303 lines, budget 300
+src/cli:0: folder-budget: 333 lines, budget 330

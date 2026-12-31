@@ -1,8 +1,8 @@
 src/core:0: folder-budget: 4301 lines, budget 4300
 src/tui:0: folder-budget: 2501 lines, budget 2500
 src/git:0: folder-budget: 901 lines, budget 900
-src/app:0: folder-budget: 701 lines, budget 700
+src/app:0: folder-budget: 741 lines, budget 740
 src/lang:0: folder-budget: 751 lines, budget 750
-src/cli:0: folder-budget: 301 lines, budget 300
+src/cli:0: folder-budget: 331 lines, budget 330
 src/check:0: folder-budget: 251 lines, budget 250
 nvim:0: folder-budget: 151 lines, budget 150
