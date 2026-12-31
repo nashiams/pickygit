@@ -23,7 +23,6 @@ struct Row {
   std::string_view raw{};
 };
 struct Code {
-  Modules modules{};
   std::vector<std::string> imports{};
   bool operator==(const Code&) const = default;
 };

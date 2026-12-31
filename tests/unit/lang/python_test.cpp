@@ -11,7 +11,7 @@
 namespace pickygit {
 namespace {
 std::optional<Code> python(const std::vector<std::string>& imports) {
-  return Code{.modules = Modules::dotted, .imports = imports};
+  return Code{.imports = imports};
 }
 
 }

@@ -8,9 +8,7 @@
 
 namespace pickygit {
 namespace {
-std::optional<Code> go(const std::vector<std::string>& imports) {
-  return Code{.modules = Modules::folder, .imports = imports};
-}
+std::optional<Code> go(const std::vector<std::string>& imports) { return Code{.imports = imports}; }
 }
 
 TEST_CASE("every go import form gives its path, in order") {

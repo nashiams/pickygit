@@ -9,7 +9,7 @@
 namespace pickygit {
 namespace {
 std::optional<Code> cpp(const std::vector<std::string>& imports) {
-  return Code{.modules = Modules::include, .imports = imports};
+  return Code{.imports = imports};
 }
 
 struct Line {

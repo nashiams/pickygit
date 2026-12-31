@@ -115,7 +115,7 @@ std::optional<Code> Languages::code_of(std::string_view path, std::string_view t
   if (found == readers_.end()) {
     return std::nullopt;
   }
-  return Code{.modules = found->row.modules, .imports = lang_detail::imports_of(*found, text)};
+  return Code{.imports = lang_detail::imports_of(*found, text)};
 }
 
 std::optional<std::vector<Import>> Languages::imports_of(std::string_view path,

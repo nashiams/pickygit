@@ -10,7 +10,7 @@
 namespace pickygit {
 namespace {
 std::optional<Code> typescript(const std::vector<std::string>& imports) {
-  return Code{.modules = Modules::script, .imports = imports};
+  return Code{.imports = imports};
 }
 
 const std::string forms = R"ts(import a from "./a";

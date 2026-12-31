@@ -64,8 +64,7 @@ TEST_CASE("a new language is one row: its files are read and its tests join the 
                      .query = cpp_row().query,
                      .defused = true});
   const Languages with_c(rows);
-  CHECK(with_c.code_of("lib/z_test.c", "#include \"z.c\"\n") ==
-        Code{.modules = Modules::include, .imports = {"\"z.c\""}});
+  CHECK(with_c.code_of("lib/z_test.c", "#include \"z.c\"\n") == Code{.imports = {"\"z.c\""}});
   CHECK(languages().code_of("lib/z_test.c", "#include \"z.c\"\n") == std::nullopt);
   CHECK(commits(with_c) == 1);
   CHECK(commits(languages()) == 2);
@@ -80,10 +79,8 @@ TEST_CASE("a text capture keeps the source as written, and a name capture joins 
                                         .extensions = {".h"},
                                         .grammar = cpp_row().grammar,
                                         .query = "(call_expression) @name"}});
-  CHECK(table.code_of("a.c", "int x = f( a );\n") ==
-        Code{.modules = Modules::include, .imports = {"f( a )"}});
-  CHECK(table.code_of("a.h", "int x = f( a );\n") ==
-        Code{.modules = Modules::include, .imports = {"f(a)"}});
+  CHECK(table.code_of("a.c", "int x = f( a );\n") == Code{.imports = {"f( a )"}});
+  CHECK(table.code_of("a.h", "int x = f( a );\n") == Code{.imports = {"f(a)"}});
 }
 
 TEST_CASE("a pattern can set its prefix before it tests a capture") {
@@ -94,7 +91,7 @@ TEST_CASE("a pattern can set its prefix before it tests a capture") {
           .query = R"q(((preproc_include path: (string_literal (string_content) @_c) @text)
                     (#set! prefix "p:") (#not-eq? @_c "skip.h")))q"}});
   CHECK(table.code_of("a.c", "#include \"a.h\"\n#include \"skip.h\"\n") ==
-        Code{.modules = Modules::include, .imports = {"p:\"a.h\""}});
+        Code{.imports = {"p:\"a.h\""}});
 }
 
 TEST_CASE("a query with more matches than nodes times patterns gives no imports, fewer keeps all") {
@@ -108,8 +105,8 @@ TEST_CASE("a query with more matches than nodes times patterns gives no imports,
   for (std::size_t at = 1; at < 13; ++at) {
     kept.insert(kept.end(), 2 * at, "\"a" + std::to_string(at) + "\"");
   }
-  CHECK(twice.code_of("a.c", includes(13)) == Code{.modules = Modules::include, .imports = kept});
-  CHECK(twice.code_of("a.c", includes(14)) == Code{.modules = Modules::include, .imports = {}});
+  CHECK(twice.code_of("a.c", includes(13)) == Code{.imports = kept});
+  CHECK(twice.code_of("a.c", includes(14)) == Code{.imports = {}});
 }
 
 TEST_CASE("a row whose query tree-sitter refuses is a bug" * doctest::skip()) {
