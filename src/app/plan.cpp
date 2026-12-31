@@ -11,15 +11,11 @@
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/diff/utf8.hpp"
-#include "core/imports/imports.hpp"
 #include "core/plan/plan.hpp"
 #include "git/change.hpp"
 #include "git/repo.hpp"
-#include "lang/lang.hpp"
 namespace pickygit {
 namespace {
-constexpr std::string_view lfs_pointer = "version https://git-lfs.github.com/spec/v1\n";
-
 std::unexpected<Error> refuse(std::string message) {
   return std::unexpected(Error{Exit::usage, std::move(message)});
 }
@@ -40,30 +36,6 @@ Result<std::vector<FileDiff>> parsed(std::string_view diff) {
   }
   return std::move(*files);
 }
-
-ChangedFile changed(FileDiff diff, const FileText& text) {
-  const std::string_view shown = plan_detail::deleted(diff) ? text.old_text : text.new_text;
-  const bool binary = text.binary || text.filter == "lfs" || shown.starts_with(lfs_pointer);
-  ChangedFile file{.diff = std::move(diff),
-                   .code = false,
-                   .binary = binary,
-                   .link = text.link,
-                   .whole = text.old_text.starts_with(lfs_pointer),
-                   .imports = {},
-                   .old_imports = {},
-                   .new_bytes = text.new_bytes};
-  file.language = languages().language_of(file.diff.new_path);
-  file.old_language = languages().language_of(file.diff.old_path);
-  if (!file.binary) {
-    std::optional<std::vector<Import>> imports =
-        languages().imports_of(file.diff.new_path, text.new_text);
-    file.code = imports.has_value();
-    file.imports = std::move(imports).value_or(std::vector<Import>{});
-    file.old_imports =
-        languages().imports_of(file.diff.old_path, text.old_text).value_or(std::vector<Import>{});
-  }
-  return file;
-}
 }
 
 Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& change) {
@@ -77,7 +49,7 @@ Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& c
   }
   std::vector<ChangedFile> files;
   for (std::size_t at = 0; at < diffs->size(); ++at) {
-    files.push_back(changed(std::move((*diffs)[at]), (*texts)[at]));
+    files.push_back(describe(std::move((*diffs)[at]), (*texts)[at]));
   }
   return files;
 }
