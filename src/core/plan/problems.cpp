@@ -9,7 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include "core/diff/diff.hpp"
 #include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
@@ -63,10 +62,6 @@ std::vector<std::uint32_t> mates(Graph next, const CommitNumbers& numbers, std::
   }
   return mate;
 }
-
-bool brings_path(const FileDiff& diff) {
-  return plan_detail::added(diff) || diff.old_path != diff.new_path;
-}
 }
 
 Problems problems(std::span<const ChangedFile> files, std::span<const Slot> slots,
@@ -81,7 +76,7 @@ Problems problems(std::span<const ChangedFile> files, std::span<const Slot> slot
   for (const Piece& piece : pieces[Spot{.held = Held::left_out}]) {
     const std::uint32_t file = slots[piece.slot].file;
     found.left_out_ids.push_back(id_of(files, slots, piece));
-    if (numbers.last[file] == 0 && brings_path(files[file].diff)) {
+    if (numbers.last[file] == 0 && plan_detail::brings_path(files[file].diff)) {
       gone[file] = static_cast<std::uint32_t>(found.left_out_ids.size());
     }
   }

@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <iterator>
-#include <ranges>
 #include <set>
 #include <span>
 #include <string>
@@ -119,8 +118,7 @@ Graph imported(std::span<const ChangedFile> files, std::span<const std::vector<H
       holders[holding.file].push_back(at);
     }
   }
-  for (const std::uint32_t relay : std::views::iota(static_cast<std::uint32_t>(files.size()),
-                                                    static_cast<std::uint32_t>(next.size()))) {
+  for (const std::uint32_t relay : indexes(files.size(), next.size())) {
     for (const std::uint32_t member : next[relay]) {
       std::ranges::copy(holders[member], std::back_inserter(holders[relay]));
     }

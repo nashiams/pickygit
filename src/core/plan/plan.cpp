@@ -17,6 +17,8 @@ bool added(const FileDiff& diff) { return diff.old_mode.empty() && !diff.new_mod
 
 bool deleted(const FileDiff& diff) { return diff.new_mode.empty() && !diff.old_mode.empty(); }
 
+bool brings_path(const FileDiff& diff) { return added(diff) || diff.old_path != diff.new_path; }
+
 namespace {
 std::uint32_t root_of(std::span<std::uint32_t> group, std::uint32_t at) {
   for ([[maybe_unused]] const std::size_t step : std::views::iota(std::size_t{}, group.size())) {
@@ -53,9 +55,8 @@ std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files, std::
   }
   std::vector<std::uint32_t> group = index_list(nodes);
   for (const auto& [path, owner] : paths) {
-    for (const auto& inside :
-         std::ranges::subrange(paths.lower_bound(path + "/"), paths.lower_bound(path + "0"))) {
-      unite(group, owner, inside.second);
+    for (const auto& [within, other] : inside(paths, path)) {
+      unite(group, owner, other);
     }
   }
   return group;

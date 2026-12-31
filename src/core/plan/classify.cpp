@@ -120,7 +120,9 @@ std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
   std::vector<std::uint32_t> rank =
       order_detail::ranks(files, next, group, group_places(files, group), placed,
                           order_detail::ties_of(files, group, next));
-  join_tests(joins, rank);
+  for (const std::uint32_t at : indexes(joins.into.size())) {
+    rank[at] = rank[joins.into[at]];
+  }
   return rank;
 }
 }

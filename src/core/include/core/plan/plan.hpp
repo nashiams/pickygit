@@ -71,9 +71,10 @@ Counts count(std::span<const ChangedFile> files, const Plan& planned);
 namespace plan_detail {
 enum class Place { first, middle, last };
 using Graph = std::vector<std::vector<std::uint32_t>>;
-inline auto indexes(std::size_t count) {
-  return std::views::iota(std::uint32_t{}, static_cast<std::uint32_t>(count));
+inline auto indexes(std::size_t first, std::size_t end) {
+  return std::views::iota(static_cast<std::uint32_t>(first), static_cast<std::uint32_t>(end));
 }
+inline auto indexes(std::size_t count) { return indexes(0, count); }
 inline std::vector<std::uint32_t> index_list(std::size_t count) {
   const auto all = indexes(count);
   return {all.begin(), all.end()};
@@ -81,6 +82,10 @@ inline std::vector<std::uint32_t> index_list(std::size_t count) {
 std::string folder_of(std::string_view path);
 bool added(const FileDiff& diff);
 bool deleted(const FileDiff& diff);
+bool brings_path(const FileDiff& diff);
+auto inside(auto& paths, const std::string& folder) {
+  return std::ranges::subrange(paths.lower_bound(folder + "/"), paths.lower_bound(folder + "0"));
+}
 Place place_of(const ChangedFile& file);
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other);
 void flatten(std::span<std::uint32_t> group);
@@ -95,7 +100,6 @@ Joins joins_of(std::span<const ChangedFile> files, std::span<std::uint32_t> grou
                const Graph& imports, const Graph& next);
 void reroute(const Joins& joins, Graph& next, std::vector<std::uint32_t>& group);
 void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t files);
-void join_tests(const Joins& joins, std::span<std::uint32_t> rank);
 std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
                                           std::span<const std::string> sample);
 }

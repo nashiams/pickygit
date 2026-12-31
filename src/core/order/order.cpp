@@ -136,8 +136,7 @@ std::vector<std::set<std::uint32_t>> needs_of(std::span<const ChangedFile> files
       }
     }
   }
-  for (const std::uint32_t hub : std::views::iota(static_cast<std::uint32_t>(files.size()),
-                                                  static_cast<std::uint32_t>(group.size()))) {
+  for (const std::uint32_t hub : indexes(files.size(), group.size())) {
     for (const std::uint32_t to : next[hub]) {
       if (group[to] != group[hub]) {
         needs[hub].insert(group[to]);
@@ -240,15 +239,14 @@ Imports import_edges(std::span<const ChangedFile> files) {
 }
 
 void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
-  const auto first = static_cast<std::uint32_t>(next.size());
+  const std::size_t first = next.size();
   Sets sets;
   const Graph uses = resolved(side_of(files, true), sets, next);
   std::vector<bool> waits(next.size(), true);
   for (const std::uint32_t at : indexes(files.size())) {
     waits[at] = plan_detail::deleted(files[at].diff);
   }
-  for (const std::uint32_t relay :
-       std::views::iota(first, static_cast<std::uint32_t>(next.size()))) {
+  for (const std::uint32_t relay : indexes(first, next.size())) {
     for (const std::uint32_t member : std::exchange(next[relay], {})) {
       if (waits[member]) {
         next[member].push_back(relay);
@@ -293,8 +291,7 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph
     }
   }
   std::vector<std::uint32_t> rank(group.size());
-  for (const std::uint32_t hub : std::views::iota(static_cast<std::uint32_t>(files.size()),
-                                                  static_cast<std::uint32_t>(group.size()))) {
+  for (const std::uint32_t hub : indexes(files.size(), group.size())) {
     if (needs[hub].empty()) {
       settle(queue, rank, hub);
     }

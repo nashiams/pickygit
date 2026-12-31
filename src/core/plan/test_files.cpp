@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <ranges>
 #include <span>
 #include <string>
 #include <utility>
@@ -104,7 +103,7 @@ void reroute(const Joins& joins, Graph& next, std::vector<std::uint32_t>& group)
 }
 
 void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t files) {
-  const auto size = static_cast<std::uint32_t>(next.size());
+  const std::size_t size = next.size();
   const auto shift = static_cast<std::uint32_t>(size - files);
   for (const std::uint32_t from : indexes(files)) {
     for (std::uint32_t& to : next[from]) {
@@ -113,7 +112,7 @@ void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t file
       }
     }
   }
-  for (const std::uint32_t hub : std::views::iota(static_cast<std::uint32_t>(files), size)) {
+  for (const std::uint32_t hub : indexes(files, size)) {
     std::vector<std::uint32_t> edges;
     for (const std::uint32_t to : next[hub]) {
       if (group[to] != group[hub]) {
@@ -125,15 +124,8 @@ void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t file
     next.push_back(std::move(edges));
   }
   group.resize(next.size());
-  for (const std::uint32_t hub : std::views::iota(static_cast<std::uint32_t>(files),
-                                                  static_cast<std::uint32_t>(next.size()))) {
+  for (const std::uint32_t hub : indexes(files, next.size())) {
     group[hub] = hub;
-  }
-}
-
-void join_tests(const Joins& joins, std::span<std::uint32_t> rank) {
-  for (const std::uint32_t at : indexes(joins.into.size())) {
-    rank[at] = rank[joins.into[at]];
   }
 }
 }
