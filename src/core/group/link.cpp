@@ -177,9 +177,7 @@ std::vector<std::uint32_t> groups_of(std::span<const Weights> files) {
   for ([[maybe_unused]] const std::size_t step : std::views::iota(std::size_t{}, rounds)) {
     live = merged(groups, leader, live, scored(groups, live, found.keys));
   }
-  for (std::uint32_t& at : leader) {
-    at = leader[at];
-  }
+  plan_detail::flatten(leader);
   return leader;
 }
 

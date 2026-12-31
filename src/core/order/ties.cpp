@@ -69,9 +69,11 @@ std::vector<std::vector<std::uint32_t>> classes_of(const Graph& forward,
   }
   return members;
 }
+}
 
-std::vector<std::int64_t> counts_of(const Graph& forward,
-                                    const std::vector<std::vector<std::uint32_t>>& members) {
+std::vector<std::int64_t> reach_counts(const Graph& forward,
+                                       std::span<const std::uint32_t> counted) {
+  const std::vector<std::vector<std::uint32_t>> members = classes_of(forward, counted);
   const auto size = static_cast<std::uint32_t>(forward.size());
   const auto classes = static_cast<std::uint32_t>(members.size());
   std::vector<std::int64_t> count(size);
@@ -103,12 +105,6 @@ std::vector<std::int64_t> counts_of(const Graph& forward,
     }
   }
   return count;
-}
-}
-
-std::vector<std::int64_t> reach_counts(const Graph& forward,
-                                       std::span<const std::uint32_t> counted) {
-  return counts_of(forward, classes_of(forward, counted));
 }
 
 namespace {
