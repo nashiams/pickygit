@@ -19,14 +19,18 @@ namespace pickygit {
 namespace {
 using Laid = std::vector<std::string>;
 
-Session arranged(const std::string& folder, const std::vector<std::string>& own) {
+Session gathered(const std::string& folder, const Spot& to) {
   Session session = opened(folder);
-  const std::vector<Slot> slots = slots_of(session.files);
   std::vector<Piece> all;
-  for (std::uint32_t slot = 0; slot < slots.size(); ++slot) {
+  for (std::uint32_t slot = 0; slot < session.slots.size(); ++slot) {
     all.push_back(Piece{.slot = slot});
   }
-  took(session, Edit{Move{.pieces = all, .to = in(0)}});
+  took(session, Edit{Move{.pieces = all, .to = to}});
+  return session;
+}
+
+Session arranged(const std::string& folder, const std::vector<std::string>& own) {
+  Session session = gathered(folder, in(0));
   took(session, Edit{MoveToNew{.pieces = named(session.files, own), .below = 1}});
   took(session, Edit{MarkReviewed{.commit = 0, .reviewed = true}});
   took(session, Edit{MarkReviewed{.commit = 1, .reviewed = true}});
@@ -172,5 +176,27 @@ TEST_CASE("twin hunks: the first reverted takes its lines away, the second keeps
   const Session after = carried_over(repo, before);
   CHECK(laid(after) == Laid{"#1 other.txt:1", "#2 twins.txt:22"});
   CHECK(marks_of(after) == std::vector<bool>{false, true});
+}
+
+TEST_CASE("work put away beside a new file and brought back is planned as on a first run") {
+  const Folder repo = real_change("flask", "514fc6b3e8..7203feabf7");
+  flask_session(repo);
+  write_file(repo.path() + "/new.txt", "new\n");
+  REQUIRE(run_git(repo.path(), {"stash", "-q"}).status == 0);
+  CHECK(laid(opened(repo.path())) == Laid{"#1 new.txt:0"});
+  REQUIRE(run_git(repo.path(), {"stash", "pop", "-q"}).status == 0);
+  const Session back = opened(repo.path());
+  remove_file(repo.path() + "/.git/pickygit/ops.jsonl");
+  CHECK(back.history.now == opened(repo.path()).history.now);
+}
+
+TEST_CASE("a change left out whole stays left out, and a line added to it is unplaced") {
+  const Folder repo = real_change("flask", "514fc6b3e8..7203feabf7");
+  const Session before = gathered(repo.path(), left_out);
+  const Laid whole{"left out src/flask/app.py:12 src/flask/app.py:721 src/flask/app.py:731" + rest};
+  REQUIRE(laid(before) == whole);
+  replace_text(repo.path() + "/" + app, "from __future__ import annotations\n",
+               "from __future__ import annotations\n# moved\n");
+  CHECK(laid(carried_over(repo, before)) == Laid{"unplaced src/flask/app.py:1", whole[0]});
 }
 }

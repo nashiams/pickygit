@@ -120,14 +120,16 @@ std::optional<EditHistory> carry(const Repo& repo, const Session& session, std::
   if (!moves) {
     return std::nullopt;
   }
-  if (log->history.now.plan == plan(*old_files, sample)) {
+  Plan kept = carried(*old_files, log->history.now.plan, *moves, session.files);
+  const bool empty =
+      kept.commits.empty() && !pieces_of(kept).contains(Spot{.held = Held::left_out});
+  if (empty || log->history.now.plan == plan(*old_files, sample)) {
     return std::nullopt;
   }
-  return begun(
-      SavedPlan{.base = now.base,
-                .tree = now.tree,
-                .version = log->history.now.version + 1,
-                .plan = carried(*old_files, log->history.now.plan, *moves, session.files)});
+  return begun(SavedPlan{.base = now.base,
+                         .tree = now.tree,
+                         .version = log->history.now.version + 1,
+                         .plan = std::move(kept)});
 }
 
 Result<void> logged(Session& session, Log log, const std::string& text) {
