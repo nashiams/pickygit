@@ -1,0 +1,23 @@
+diff --git a/reproc/src/process.windows.c b/reproc/src/process.windows.c
+--- a/reproc/src/process.windows.c
++++ b/reproc/src/process.windows.c
+@@ -443,4 +443,12 @@
+   LPSTARTUPINFOW startup_info_address = &extended_startup_info.StartupInfo;
+ 
++  DWORD flags = CREATION_FLAGS;
++  DWORD mode = 0;
++
++  if (GetFileType(options.handle.in) == FILE_TYPE_CHAR &&
++      !GetConsoleMode(options.handle.in, &mode)) {
++    flags |= CREATE_NO_WINDOW;
++  }
++
+   // Child processes inherit the error mode of their parents. To avoid child
+   // processes creating error dialogs we set our error mode to not create error
+@@ -453,5 +461,5 @@
+ 
+   r = CreateProcessW(NULL, command_line_wstring, &do_not_inherit,
+-                     &do_not_inherit, true, CREATION_FLAGS, env_wstring,
++                     &do_not_inherit, true, flags, env_wstring,
+                      working_directory_wstring, startup_info_address, &info);
+ 

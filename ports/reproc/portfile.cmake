@@ -7,6 +7,7 @@ vcpkg_from_github(
   PATCHES
     loopback-connect.diff
     env-changes.diff
+    no-console.diff
 )
 vcpkg_cmake_configure(
   SOURCE_PATH "${SOURCE_PATH}"
