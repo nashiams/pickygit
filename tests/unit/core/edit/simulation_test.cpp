@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "app/planned.hpp"
+#include "app/session.hpp"
 #include "core/diff/diff.hpp"
 #include "core/edit/edit.hpp"
 #include "core/edit/model.hpp"
@@ -25,6 +26,7 @@
 #include "corpus.hpp"
 #include "edits.hpp"
 #include "fixture.hpp"
+#include "session/sessions.hpp"
 
 namespace pickygit {
 namespace {
@@ -168,13 +170,13 @@ std::size_t kind_of(const Step& step) {
                                             : std::variant_size_v<Edit> + step.index() - 1;
 }
 
-void simulate(const Planned& planned, std::uint32_t seed, std::uint32_t steps,
+void simulate(const Session& session, std::uint32_t seed, std::uint32_t steps,
               std::set<std::size_t>& kinds) {
   CAPTURE(seed);
-  const std::vector<ChangedFile>& files = planned.files;
+  const std::vector<ChangedFile>& files = session.files;
   const std::vector<Slot> slots = slots_of(files);
   Dice dice{.random = std::mt19937(seed)};
-  const SavedPlan saved{.base = planned.base, .tree = planned.tree, .plan = planned.plan};
+  const SavedPlan& saved = session.history.now;
   EditHistory history{.now = saved, .start = saved.plan, .done = {}, .undone = {}};
   Story story{.now = model_of(slots, saved.plan), .done = {}, .undone = {}};
   std::string log = write_plan_json(files, slots_of(files), saved);
@@ -213,9 +215,9 @@ std::size_t simulate_all(const Changes& changes, std::uint32_t seeds, std::uint3
     CAPTURE(repo);
     CAPTURE(range);
     const Folder folder = real_change(repo, range);
-    const Planned planned = planned_in(folder.path());
+    const Session session = opened(folder.path());
     for (std::uint32_t seed = 1; seed <= seeds; ++seed) {
-      simulate(planned, seed, steps, kinds);
+      simulate(session, seed, steps, kinds);
     }
   }
   return kinds.size();

@@ -94,7 +94,6 @@ Result<std::string> recent_log(const Repo& repo) {
 Result<Planned> plan_uncommitted(const std::string& folder) {
   return open_session(folder).transform([](Session session) {
     return Planned{.base = session.history.now.base,
-                   .tree = session.history.now.tree,
                    .branch = std::move(session.branch),
                    .files = std::move(session.files),
                    .plan = std::move(session.history.now.plan),

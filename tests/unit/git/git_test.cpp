@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "app/plan.hpp"
+#include "app/session.hpp"
 #include "core/base.hpp"
 #include "corpus.hpp"
 #include "fixture.hpp"
@@ -361,10 +362,10 @@ TEST_CASE("a git that stops at rev-parse HEAD plans every file as new, as an unb
   const Variables path(
       {{"PATH", joined({fake.path(), program.substr(0, program.find_last_of('/'))})}});
   CHECK(find_git(folder.path()).value_or(Git{}).program == script);
-  const Planned planned = plan_uncommitted(folder.path()).value_or(Planned{});
-  CHECK(planned.base == "4b825dc642cb6eb9a060e54bf8d69288fbee4904");
-  CHECK(planned.tree == "2b02cf308a7b88e172b3e50f609fc32a3aa9bbce");
-  CHECK(planned.files.size() == 66);
+  const Session session = open_session(folder.path()).value_or(Session{});
+  CHECK(session.history.now.base == "4b825dc642cb6eb9a060e54bf8d69288fbee4904");
+  CHECK(session.history.now.tree == "2b02cf308a7b88e172b3e50f609fc32a3aa9bbce");
+  CHECK(session.files.size() == 66);
 }
 
 TEST_CASE("an answer missing or cut short fails while a process git left keeps writing to stderr" *

@@ -12,7 +12,6 @@ struct Repo;
 struct Uncommitted;
 struct Planned {
   std::string base;
-  std::string tree;
   std::optional<std::string> branch;
   std::vector<ChangedFile> files;
   Plan plan;

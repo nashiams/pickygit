@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "app/plan.hpp"
+#include "app/session.hpp"
 #include "changes.hpp"
 #include "core/base.hpp"
 #include "core/plan/pieces.hpp"
@@ -18,6 +19,7 @@
 #include "git/change.hpp"
 #include "git/repo.hpp"
 #include "planned.hpp"
+#include "session/sessions.hpp"
 
 namespace pickygit {
 namespace {
@@ -61,11 +63,9 @@ TEST_CASE("rules/mixed plans assets, config, code that shares words, a deletion 
 TEST_CASE("two runs give the same plan and leave git status as it was") {
   const Folder repo = real_change("flask", "514fc6b3e8..7203feabf7");
   const std::string status = run_git(repo.path(), {"status", "--porcelain"}).out;
-  const Planned first = planned_in(repo.path());
-  const Planned second = planned_in(repo.path());
-  CHECK(first.plan == second.plan);
-  CHECK(first.base == second.base);
-  CHECK(first.tree == second.tree);
+  const Session first = opened(repo.path());
+  const Session second = opened(repo.path());
+  CHECK(first.history.now == second.history.now);
   CHECK(first.branch == std::nullopt);
   CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == status);
 }
@@ -91,20 +91,19 @@ TEST_CASE(
   for (const auto& [name, range] : rows) {
     CAPTURE(name);
     const Folder repo = real_change(name, range);
-    const Planned clean = planned_in(repo.path());
+    const Session clean = opened(repo.path());
     CHECK(set_environment("LANGUAGE", "de"));
     CHECK(set_environment("GIT_INDEX_FILE", repo.path() + "/.git/x"));
     CHECK(set_environment("GIT_DIFF_OPTS", "-u12"));
     CHECK(set_environment("GIT_FLUSH", "0"));
-    const Planned hostile = planned_in(repo.path());
+    const Session hostile = opened(repo.path());
     for (const std::string variable :
          {"LANGUAGE", "GIT_INDEX_FILE", "GIT_DIFF_OPTS", "GIT_FLUSH"}) {
       CHECK(remove_environment(variable));
     }
-    CHECK(hostile.plan == clean.plan);
-    CHECK(shown(hostile.files, hostile.plan) == shown(clean.files, clean.plan));
-    CHECK(hostile.base == clean.base);
-    CHECK(hostile.tree == clean.tree);
+    CHECK(hostile.history.now == clean.history.now);
+    CHECK(shown(hostile.files, hostile.history.now.plan) ==
+          shown(clean.files, clean.history.now.plan));
   }
 }
 
