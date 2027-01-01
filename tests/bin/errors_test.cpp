@@ -93,10 +93,11 @@ TEST_CASE("a pickygit folder it can't write gives the path and the reason") {
 
 TEST_CASE("extra arguments, --help or a later command print the usage and plan nothing") {
   const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
-  const std::vector<std::vector<std::string>> calls{{"--version", "extra"}, {"--help"}, {"show"}};
+  const std::vector<std::vector<std::string>> calls{
+      {"--version", "extra"}, {"apply", "extra"}, {"--help"}, {"show"}};
   for (const std::vector<std::string>& args : calls) {
     CAPTURE(args);
-    CHECK(pickygit_in(repo.path(), args) == Ran{2, "", "usage: pickygit [--version]\n"});
+    CHECK(pickygit_in(repo.path(), args) == Ran{2, "", "usage: pickygit [apply | --version]\n"});
   }
   CHECK(!path_exists(repo.path() + "/.git/pickygit"));
 }
