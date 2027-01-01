@@ -251,8 +251,8 @@ TEST_CASE("r keeps the message's body") {
   KeySession session = four();
   REQUIRE(take_step(slots_of(session.files), session.history,
                     Step{Edit{Reword{1, "fix: a title", "and a body"}}}));
-  session.state = reopened(session.state, session.files, slots_of(session.files),
-                           session.history.now.plan, Style{});
+  session.state = reopened(session.state, session.files, links_of(session.files),
+                           slots_of(session.files), session.history.now.plan, Style{});
   press(session, {"r", "!", "enter"});
   CHECK(session.history.now.plan.commits[1].title == "fix: a title!");
   CHECK(session.history.now.plan.commits[1].body == "and a body");
@@ -277,8 +277,8 @@ TEST_CASE("an outside edit takes the cursor along with most of its commit's line
   CHECK(session.state.at[plan_panel] == 0);
   const Move most{.pieces = {Piece{.slot = 0, .lines = {1, 2}}}, .to = in(1)};
   REQUIRE(take_step(slots_of(session.files), session.history, Step{Edit{most}}));
-  session.state = reopened(session.state, session.files, slots_of(session.files),
-                           session.history.now.plan, Style{});
+  session.state = reopened(session.state, session.files, links_of(session.files),
+                           slots_of(session.files), session.history.now.plan, Style{});
   CHECK(session.state.at[plan_panel] == 1);
 }
 }

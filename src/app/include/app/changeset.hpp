@@ -5,6 +5,7 @@
 
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
+#include "core/order/order.hpp"
 #include "core/plan/plan.hpp"
 #include "core/title/title.hpp"
 namespace pickygit {
@@ -17,6 +18,7 @@ struct Changeset {
   std::optional<std::string> branch{};
   bool unborn{};
   std::vector<ChangedFile> files{};
+  Links links{};
   Style style{};
 };
 ChangedFile describe(FileDiff diff, const FileText& text);

@@ -248,37 +248,39 @@ TEST_CASE("reopening on a changed tree keeps the file and drops what no longer f
   session.state.text = "text";
   const std::vector<ChangedFile> files{added("aa.ts").hunk(0, 1, {"+z"}), session.files[0],
                                        session.files[2]};
-  const State state =
-      reopened(session.state, files, slots_of(files), placed({0, 1, 1, 2}), Style{});
+  const State state = reopened(session.state, files, links_of(files), slots_of(files),
+                               placed({0, 1, 1, 2}), Style{});
   CHECK(state.open == 2);
   CHECK(state.at[files_panel] == 2);
   CHECK(state.text.empty());
   CHECK(state.selected.empty());
   CHECK(state.focus == Panel::patch);
-  const State gone = reopened(session.state, {}, {}, Plan{}, Style{});
+  const State gone = reopened(session.state, {}, {}, {}, Plan{}, Style{});
   CHECK(gone.focus == Panel::files);
   CHECK(gone.open == 0);
   press(session, {"esc", "esc", "4"});
-  CHECK(reopened(session.state, {}, {}, Plan{}, Style{}).focus == Panel::commits);
+  CHECK(reopened(session.state, {}, {}, {}, Plan{}, Style{}).focus == Panel::commits);
 }
 
 TEST_CASE("reopening drops the selection when a file's words or kind changed") {
   KeySession session = four();
   press(session, {"enter", "space"});
   const Plan& planned = session.history.now.plan;
-  CHECK(!reopened(session.state, session.files, slots_of(session.files), planned, Style{})
+  CHECK(!reopened(session.state, session.files, links_of(session.files), slots_of(session.files),
+                  planned, Style{})
              .selected.empty());
   std::vector<ChangedFile> files = session.files;
   files[0].diff.hunks[0].lines[2] = "+TOO";
   files[0].diff.new_id = std::string(40, 'b');
-  const State worded = reopened(session.state, files, slots_of(files), planned, Style{});
+  const State worded =
+      reopened(session.state, files, links_of(files), slots_of(files), planned, Style{});
   CHECK(worded.files[0] == files[0].diff);
   CHECK(worded.selected.empty());
   CHECK(worded.tree.size() == session.state.tree.size());
   files = session.files;
   files[2].whole = true;
-  const State whole =
-      reopened(session.state, files, slots_of(files), placed({1, 1, 0, 2, 3}), Style{});
+  const State whole = reopened(session.state, files, links_of(files), slots_of(files),
+                               placed({1, 1, 0, 2, 3}), Style{});
   CHECK(!whole.slots[3].hunk);
   CHECK(whole.selected.empty());
 }
@@ -287,8 +289,8 @@ TEST_CASE("an edit that failed puts the plan back and keeps the cursor's commit"
   KeySession session = four();
   Turn turn = pressed(session.state, "ctrl+k");
   CHECK(turn.state.at[plan_panel] == 2);
-  const State state = reopened(turn.state, session.files, slots_of(session.files),
-                               session.history.now.plan, Style{});
+  const State state = reopened(turn.state, session.files, links_of(session.files),
+                               slots_of(session.files), session.history.now.plan, Style{});
   CHECK(state.at[plan_panel] == 1);
   CHECK(state.open == 0);
   CHECK(!state.plan[1].reviewed);

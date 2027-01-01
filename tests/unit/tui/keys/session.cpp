@@ -24,7 +24,7 @@ KeySession session_of(const std::vector<ChangedFile>& files, const Plan& planned
   return {.files = files,
           .style = style,
           .history = {.now = {.plan = planned}, .start = planned},
-          .state = opened(files, planned, style)};
+          .state = opened(files, links_of(files), planned, style)};
 }
 
 KeySession four() {
@@ -45,8 +45,8 @@ void press(KeySession& session, const std::vector<std::string>& keys) {
       const bool stepped = take_step(slots, session.history, std::get<Step>(session.action));
       const bool edits = std::holds_alternative<Edit>(std::get<Step>(session.action));
       CHECK((stepped || !edits));
-      session.state = reopened(std::move(session.state), session.files, slots_of(session.files),
-                               session.history.now.plan, session.style);
+      session.state = reopened(std::move(session.state), session.files, links_of(session.files),
+                               slots_of(session.files), session.history.now.plan, session.style);
     }
     if (std::holds_alternative<ReadText>(session.action)) {
       session.state.text = session.text;

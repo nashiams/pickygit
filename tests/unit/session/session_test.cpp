@@ -15,6 +15,7 @@
 #include "core/edit/edit.hpp"
 #include "core/group/group.hpp"
 #include "core/json/plan_json.hpp"
+#include "core/order/order.hpp"
 #include "core/plan/plan.hpp"
 #include "corpus.hpp"
 #include "edits.hpp"
@@ -42,7 +43,7 @@ SavedPlan start_of(const Session& session) {
   return SavedPlan{.base = session.saved().base,
                    .tree = session.saved().tree,
                    .version = 1,
-                   .plan = plan(files, changed_words(files, sample->texts))};
+                   .plan = plan(files, changed_words(files, sample->texts), links_of(files))};
 }
 
 constexpr int access_denied = 5;

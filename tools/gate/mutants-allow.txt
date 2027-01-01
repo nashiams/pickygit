@@ -57,6 +57,11 @@ src/app/changeset.cpp	"--encoding=UTF-8", "--format=%h %s", "HEAD"});	"--encodin
 src/app/changeset.cpp	"--encoding=UTF-8", "--format=%h %s", "HEAD"});	"--encoding=UT-8", "--format=%h %s", "HEAD"});	git log --format turns each message into UTF-8 first and leaves it in UTF-8 when iconv does not know the asked encoding, so a misspelt UTF-8 still overrides i18n.logOutputEncoding and the output is the same; UTF8 is an alias of UTF-8
 src/app/changeset.cpp	"--encoding=UTF-8", "--format=%h %s", "HEAD"});	"--encoding=UTF8", "--format=%h %s", "HEAD"});	git log --format turns each message into UTF-8 first and leaves it in UTF-8 when iconv does not know the asked encoding, so a misspelt UTF-8 still overrides i18n.logOutputEncoding and the output is the same; UTF8 is an alias of UTF-8
 src/app/changeset.cpp	"--encoding=UTF-8", "--format=%h %s", "HEAD"});	"--encoding=UTF-", "--format=%h %s", "HEAD"});	git log --format turns each message into UTF-8 first and leaves it in UTF-8 when iconv does not know the asked encoding, so a misspelt UTF-8 still overrides i18n.logOutputEncoding and the output is the same; UTF8 is an alias of UTF-8
+@both-diffs	both diffs read the saved plan's tree: when it is gone, which is how either one fails, the other fails too
+src/app/session.cpp	if (!old_diff || !moved) {	if (!moved) {	@both-diffs
+src/app/session.cpp	if (!old_diff || !moved) {	if (!old_diff) {	@both-diffs
+src/app/session.cpp	if (!old_diff || !moved) {	if (!old_diff && !moved) {	@both-diffs
+src/app/session.cpp	if (!log || !moves) {	if (!log) {	git writes this diff itself just before, between two trees pickygit made, and parse_diff reads every diff git writes, so moves always holds one
 src/core/edit/edit.cpp	using Whole = std::array<std::string_view, 6>;	using Whole = std::array<std::string_view, 7>;	whole_of fills six elements, so a seventh is always empty and two files' wholes compare the same either way
 src/core/include/core/group/group.hpp	enum class Letters { kept, folded };	enum class Letters { folded, kept };	both callers name the value they mean and documents_of only compares it with ==, so nothing reads the order
 src/core/group/words.cpp	for (std::size_t at = 0; at < picked.size(); ++at) {	for (std::size_t at = 1; at < picked.size(); ++at) {	the first pick is 0 with or without its turn, because the list starts filled with 0

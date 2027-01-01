@@ -18,7 +18,7 @@ struct Groups {
   std::vector<std::uint32_t> of{};
 };
 std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files);
-Wants wants_of(std::span<const ChangedFile> files, const Documents& documents);
+Wants wants_of(std::span<const ChangedFile> files, const Documents& documents, const Links& links);
 Groups groups_of(std::span<const ChangedFile> files, const Wants& wants);
 std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files, const Wants& wants);
 }

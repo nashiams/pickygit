@@ -20,7 +20,7 @@ constexpr std::size_t plan_panel = 2;
 
 State after(const std::vector<ChangedFile>& files, const Plan& planned,
             const std::vector<Edit>& edits) {
-  return opened(files, replayed(slots_of(files), planned, edits), Style{});
+  return opened(files, links_of(files), replayed(slots_of(files), planned, edits), Style{});
 }
 
 State reviewed(const std::vector<ChangedFile>& files, const std::vector<std::uint32_t>& commits) {
@@ -71,18 +71,18 @@ TEST_CASE("the cursor opens on the first unreviewed commit that changes existing
 TEST_CASE("a commit that needs a later one says which and the key that fixes it") {
   const std::vector<ChangedFile> files{Change("a.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"}),
                                        Change("b.ts").old_mode("").hunk(0, 1, {"+b"})};
-  const State state = opened(files, placed({0, 1}), Style{});
+  const State state = opened(files, links_of(files), placed({0, 1}), Style{});
   REQUIRE(state.plan.size() == 2);
   CHECK(state.plan[0].problem == "needs #2 first · move it up: ctrl+k");
   CHECK(state.plan[1].problem.empty());
   CHECK(state.problems == 1);
-  CHECK(opened(files, placed({1, 0}), Style{}).problems == 0);
+  CHECK(opened(files, links_of(files), placed({1, 0}), Style{}).problems == 0);
 }
 
 TEST_CASE("two commits that need each other are squashed, not moved") {
   const std::vector<ChangedFile> files{Change("a.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"}),
                                        Change("b.ts").uses({"a.ts"}).hunk(1, 1, {"-c", "+d"})};
-  const State state = opened(files, placed({0, 1}), Style{});
+  const State state = opened(files, links_of(files), placed({0, 1}), Style{});
   REQUIRE(state.plan.size() == 2);
   CHECK(state.plan[0].problem == "needs #2, which needs it too · squash them: s on #2");
 }
@@ -113,7 +113,7 @@ TEST_CASE("the file tree folds single folders and lists each file's commits") {
       Change("src/core-old.cpp").hunk(1, 1, {"+o"}),
       Change("web/api/y.ts").hunk(1, 1, {"+y"}),
       Change("web/ui/z.ts").hunk(1, 1, {"+z"})};
-  const State state = opened(files, placed({0, 1, 2, 3, 0, 1, 2, 0, 1}), Style{});
+  const State state = opened(files, links_of(files), placed({0, 1, 2, 3, 0, 1, 2, 0, 1}), Style{});
   CHECK(state.tree ==
         std::vector<FileRow>{folder("docs/guide", 0), file("x.md", 1, {1}, 4),
                              file("notes.txt", 0, {3}, 2), folder("src", 0), folder("core", 1),
@@ -142,7 +142,7 @@ TEST_CASE("the file tree marks added, deleted and renamed files and unplaced hun
 }
 
 TEST_CASE("an empty change opens on nothing") {
-  const State state = opened({}, Plan{}, Style{});
+  const State state = opened({}, {}, Plan{}, Style{});
   CHECK(state.plan.empty());
   CHECK(state.tree.empty());
   CHECK(state.at[plan_panel] == 0);

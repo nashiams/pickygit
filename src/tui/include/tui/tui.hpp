@@ -148,12 +148,13 @@ struct Turn {
   State state{};
   Action action{};
 };
-State opened(std::span<const ChangedFile> files, const Plan& planned, const Style& style);
+State opened(std::span<const ChangedFile> files, const Links& links, const Plan& planned,
+             const Style& style);
 Turn pressed(State state, std::string_view key);
 bool at_work(const State& state);
 std::string written_words(std::size_t commits, std::string_view backup);
-State reopened(State shown, std::span<const ChangedFile> files, std::span<const Slot> slots,
-               const Plan& planned, const Style& style);
+State reopened(State shown, std::span<const ChangedFile> files, const Links& links,
+               std::span<const Slot> slots, const Plan& planned, const Style& style);
 using Respond = std::function<State(State, const Action&)>;
 int review(State state, const Respond& respond);
 Menu key_list(Panel focus);

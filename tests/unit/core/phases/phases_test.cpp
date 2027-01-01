@@ -164,7 +164,8 @@ TEST_CASE("the rules of a phase can answer in any order and give the same plan")
     CAPTURE(seed);
     Chance chance{std::mt19937{seed}};
     const std::vector<ChangedFile> files = with_shared_nodes(random_change(chance), chance);
-    plan_detail::Wants wants = plan_detail::wants_of(files, changed_words(files, {}));
+    plan_detail::Wants wants =
+        plan_detail::wants_of(files, changed_words(files, {}), links_of(files));
     const std::vector<std::uint32_t> expected = numbers_of(files, wants);
     auto rules = order_detail::rules_of(files);
     shared += std::ranges::all_of(

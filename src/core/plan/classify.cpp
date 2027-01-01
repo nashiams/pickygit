@@ -155,10 +155,10 @@ bool is_test(const ChangedFile& file) {
          (named || within.contains("/tests/") || within.contains("/test/"));
 }
 
-Wants wants_of(std::span<const ChangedFile> files, const Documents& documents) {
+Wants wants_of(std::span<const ChangedFile> files, const Documents& documents, const Links& links) {
   return Wants{
       .together = {path_groups(files), asset_groups(files), content_groups(files, documents)},
-      .links = links_of(files)};
+      .links = links};
 }
 
 std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files, const Wants& wants) {

@@ -10,6 +10,7 @@
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/diff/utf8.hpp"
+#include "core/order/order.hpp"
 #include "core/plan/plan.hpp"
 #include "core/title/title.hpp"
 #include "git/change.hpp"
@@ -55,11 +56,13 @@ Result<Changeset> read_changeset(const Repo& repo) {
   return read_change(repo).and_then([&repo](const Uncommitted& change) {
     return files_of(repo, change).and_then([&](std::vector<ChangedFile> files) {
       return read_history(repo, change).transform([&](const History& commits) {
+        Links links = links_of(files);
         return Changeset{.base = change.base,
                          .tree = change.tree,
                          .branch = change.branch,
                          .unborn = change.unborn,
                          .files = std::move(files),
+                         .links = std::move(links),
                          .style = style_of(commits)};
       });
     });

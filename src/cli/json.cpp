@@ -9,7 +9,6 @@
 #include "core/diff/utf8.hpp"
 #include "core/json/plan_json.hpp"
 #include "core/note/facts.hpp"
-#include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/problems.hpp"
@@ -32,12 +31,12 @@ nlohmann::ordered_json problems_json(const Problems& found) {
 }
 
 nlohmann::ordered_json commits_json(const Changeset& changes, const Plan& planned,
-                                    const Counts& counts, const Links& links) {
+                                    const Counts& counts) {
   const std::vector<bool> assets = mechanical(changes.files, planned);
   const std::vector<std::vector<Holding>> held =
       holdings(changes.files, slots_of(changes.files), planned);
   const std::vector<std::string> titles = drafts(changes.files, held, changes.style);
-  const std::vector<Facts> noted = facts(changes.files, held, links);
+  const std::vector<Facts> noted = facts(changes.files, held, changes.links);
   nlohmann::ordered_json commits = nlohmann::ordered_json::array();
   for (std::size_t at = 0; at < counts.commits.size(); ++at) {
     const std::string& title = planned.commits[at].title;
@@ -60,8 +59,7 @@ nlohmann::ordered_json commits_json(const Changeset& changes, const Plan& planne
 }
 }
 
-std::string plan_json(const Changeset& changes, const SavedPlan& saved, const Problems& found,
-                      const Links& links) {
+std::string plan_json(const Changeset& changes, const SavedPlan& saved, const Problems& found) {
   const Counts counts = count(changes.files, saved.plan);
   nlohmann::ordered_json branch = nullptr;
   if (changes.branch) {
@@ -77,7 +75,7 @@ std::string plan_json(const Changeset& changes, const SavedPlan& saved, const Pr
       {"binary", {{"files", counts.binary_files}, {"bytes", counts.binary_bytes}}},
       {"problems", problems_json(found)},
       {"left_out", found.left_out_ids},
-      {"commits", commits_json(changes, saved.plan, counts, links)}};
+      {"commits", commits_json(changes, saved.plan, counts)}};
   return json.dump() + "\n";
 }
 

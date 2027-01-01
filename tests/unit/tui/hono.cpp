@@ -17,6 +17,7 @@ const Hono& hono() {
     const std::string text = file_text("tests/fixtures/plans/hono.json");
     const nlohmann::json json = nlohmann::json::parse(text);
     Hono made{.files = opened(repo.path()).changes().files};
+    made.links = links_of(made.files);
     made.plan = read_plan_json(text, made.files).value_or(SavedPlan{}).plan;
     for (const nlohmann::json& commit : json.at("commits")) {
       made.facts.push_back({.lines = commit.at("facts").get<std::vector<std::string>>(),
@@ -38,7 +39,7 @@ State as_drafts(State state) {
 }
 
 State screen_of(const Plan& planned, View view) {
-  State state = as_drafts(opened(hono().files, planned, Style{}));
+  State state = as_drafts(opened(hono().files, hono().links, planned, Style{}));
   state.view = view;
   state.repo = "hono";
   state.branch = "main";

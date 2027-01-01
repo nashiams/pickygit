@@ -2,12 +2,14 @@
 #include <vector>
 
 #include "core/note/facts.hpp"
+#include "core/order/order.hpp"
 #include "core/plan/plan.hpp"
 #include "tui/tui.hpp"
 
 namespace pickygit {
 struct Hono {
   std::vector<ChangedFile> files{};
+  Links links{};
   Plan plan{};
   std::vector<Facts> facts{};
   std::vector<LogRow> log{};

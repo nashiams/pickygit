@@ -19,6 +19,7 @@
 #include "core/edit/edit.hpp"
 #include "core/group/group.hpp"
 #include "core/json/plan_json.hpp"
+#include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "git/change.hpp"
@@ -35,12 +36,9 @@ std::optional<EditHistory> carry(const Repo& repo, const Changeset& now, std::st
                                  const std::string& old_tree, std::span<const std::string> sample) {
   const Result<std::string> old_diff =
       diff_trees(repo, Uncommitted{.base = now.base, .tree = old_tree}, plan_context);
-  if (!old_diff) {
-    return std::nullopt;
-  }
   const Result<std::string> moved =
       diff_trees(repo, Uncommitted{.base = old_tree, .tree = now.tree}, 0);
-  if (!moved) {
+  if (!old_diff || !moved) {
     return std::nullopt;
   }
   const Result<std::vector<ChangedFile>> old_files =
@@ -49,17 +47,15 @@ std::optional<EditHistory> carry(const Repo& repo, const Changeset& now, std::st
     return std::nullopt;
   }
   const std::optional<Log> log = read_log(text, *old_files);
-  if (!log) {
-    return std::nullopt;
-  }
   const std::optional<std::vector<FileDiff>> moves = parse_diff(*moved);
-  if (!moves) {
+  if (!log || !moves) {
     return std::nullopt;
   }
   Plan kept = carried(*old_files, log->history.now.plan, *moves, now.files);
   const bool empty =
       kept.commits.empty() && !pieces_of(kept).contains(Spot{.held = Held::left_out});
-  if (empty || log->history.now.plan == plan(*old_files, changed_words(*old_files, sample))) {
+  if (empty || log->history.now.plan ==
+                   plan(*old_files, changed_words(*old_files, sample), links_of(*old_files))) {
     return std::nullopt;
   }
   return begun(now, log->history.now.version + 1, std::move(kept));
@@ -123,7 +119,8 @@ Result<void> Session::load() {
       same_base ? carry(*repo_, changes_, *text, start[1], sample->texts) : std::nullopt;
   history_ = moved ? std::move(*moved)
                    : begun(changes_, 1,
-                           plan(changes_.files, changed_words(changes_.files, sample->texts)));
+                           plan(changes_.files, changed_words(changes_.files, sample->texts),
+                                changes_.links));
   log_ = snapshot(changes_, history_.now);
   return folder_.replace("ops.jsonl", log_).and_then([this] {
     return folder_.replace("plan.json", log_);

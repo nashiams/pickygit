@@ -11,7 +11,6 @@
 #include "core/apply/steps.hpp"
 #include "core/diff/diff.hpp"
 #include "core/json/plan_json.hpp"
-#include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/problems.hpp"
@@ -42,9 +41,9 @@ Result<std::map<std::uint32_t, BothTexts>> texts_of(const Session& planned,
 }
 
 bool can_apply(const Session& planned) {
-  const std::vector<ChangedFile>& files = planned.changes().files;
+  const Changeset& changes = planned.changes();
   const Plan& plan = planned.saved().plan;
-  const Problems found = problems(files, slots_in(planned), plan, links_of(files));
+  const Problems found = problems(changes.files, slots_in(planned), plan, changes.links);
   return !plan.commits.empty() && found == Problems{.left_out_ids = found.left_out_ids};
 }
 

@@ -160,7 +160,7 @@ inline Change config(const std::string& path) { return Change(path).code(false);
 inline Change asset(const std::string& path) { return Change(path).code(false).binary(true); }
 
 inline Plan plan(std::span<const ChangedFile> files, std::span<const std::string> sample = {}) {
-  return plan(files, changed_words(files, sample));
+  return plan(files, changed_words(files, sample), links_of(files));
 }
 
 using Shown = std::vector<std::string>;
