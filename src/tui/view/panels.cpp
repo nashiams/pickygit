@@ -99,10 +99,11 @@ void status(Canvas& canvas, const Area& area, const State& state) {
   const std::string branch = state.branch.empty() ? "detached HEAD" : state.branch;
   const std::string counts = std::to_string(state.plan.size()) + " planned · " +
                              std::to_string(state.reviewed) + " reviewed";
+  const std::string calm = state.warnings == 0 ? "no problems" : many(state.warnings, "warning");
   const std::string next =
       state.plan.empty() ? "nothing to apply" : "nothing written yet · apply: m";
   std::vector<Row> rows{{{{state.repo + " → " + branch, Look::plain}}, {}},
-                        {{{counts + " · ", Look::plain}, {"no problems", Look::muted}}, {}},
+                        {{{counts + " · ", Look::plain}, {calm, Look::muted}}, {}},
                         {{{left_to_read(state), Look::plain}}, {}},
                         {{{next, Look::muted}}, {}}};
   if (state.problems > 0) {

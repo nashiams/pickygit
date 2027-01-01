@@ -101,6 +101,7 @@ struct State {
   std::size_t reviewed{};
   std::size_t changing{};
   std::size_t problems{};
+  std::size_t warnings{};
   std::vector<FileRow> tree{};
   std::vector<LogRow> log{};
   Panel focus{Panel::plan};

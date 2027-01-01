@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -154,5 +155,20 @@ TEST_CASE("files with unplaced lines come first, and the cursor stays on its fil
   CHECK(session.state.files[session.state.open].new_path == "lib/c.ts");
   press(session, {"z"});
   CHECK(session.state.at[files_panel] == 3);
+}
+
+TEST_CASE("waits that no order can keep are counted as warnings, not as problems") {
+  std::vector<Change> loop;
+  std::vector<std::uint32_t> commits;
+  for (const std::uint32_t at : plan_detail::indexes(17)) {
+    loop.push_back(one("f" + std::to_string(at), {"f" + std::to_string((at + 1) % 17)}));
+    commits.push_back(at);
+  }
+  const KeySession session = linked_session(loop, placed(commits));
+  CHECK(session.state.problems == 0);
+  CHECK(session.state.warnings == 16);
+  CHECK(session.state.plan[0].facts.lines.back() == "may not run before #2");
+  CHECK(rows_of(render(session.state, {124, 36}))[2].contains(
+      "17 planned · 0 reviewed · 16 warnings"));
 }
 }

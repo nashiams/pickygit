@@ -173,6 +173,7 @@ void fill(State& state, std::span<const ChangedFile> files, const Style& style) 
     state.plan[wrong.n - 1].problem = order_words(wrong);
   }
   state.problems = found.order.size() + found.unplaced.size() + found.left_out.size();
+  state.warnings = found.warnings.size();
   state.filled = state.planned.spots;
   mark_tree(state, files, held);
 }
