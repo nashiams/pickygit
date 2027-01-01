@@ -1,1 +1,2 @@
-outside/b.txt 375
+outside/b.txt 400
+outside/c.txt 50

@@ -4,6 +4,6 @@ src/git:0: folder-budget: 1301 lines, budget 1300
 src/app:0: folder-budget: 851 lines, budget 850
 src/apply:0: folder-budget: 751 lines, budget 750
 src/lang:0: folder-budget: 751 lines, budget 750
-src/cli:0: folder-budget: 376 lines, budget 375
+src/cli:0: folder-budget: 451 lines, budget 450
 src/check:0: folder-budget: 301 lines, budget 300
 nvim:0: folder-budget: 151 lines, budget 150
