@@ -58,6 +58,7 @@ pickygit_layer(lang PUBLIC pickygit_core PRIVATE unofficial::tree-sitter::tree-s
 pickygit_layer(git PUBLIC pickygit_core PRIVATE reproc++)
 pickygit_layer(check PUBLIC pickygit_core PRIVATE reproc++)
 pickygit_layer(app PUBLIC pickygit_core PRIVATE pickygit_lang pickygit_git)
+pickygit_layer(apply PUBLIC pickygit_core PRIVATE pickygit_app pickygit_git pickygit_check)
 if(WIN32)
   target_sources(pickygit_git PRIVATE src/git/env_windows.cpp)
   target_sources(pickygit_check PRIVATE src/check/running_windows.cpp)
@@ -105,7 +106,7 @@ set_source_files_properties(tests/unit/main.cpp PROPERTIES
 target_include_directories(pickygit_unit PRIVATE tests/unit)
 target_compile_definitions(pickygit_unit PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 target_link_libraries(pickygit_unit PRIVATE pickygit_core pickygit_lang pickygit_git pickygit_check
-  pickygit_app pickygit_tui reproc++ doctest::doctest nlohmann_json::nlohmann_json)
+  pickygit_app pickygit_apply pickygit_tui reproc++ doctest::doctest nlohmann_json::nlohmann_json)
 if(WIN32)
   file(TO_CMAKE_PATH "$ENV{USERPROFILE}/.cache/pickygit-corpus" corpus)
 else()
@@ -156,8 +157,8 @@ set_source_files_properties(tests/bin/main.cpp PROPERTIES
   COMPILE_DEFINITIONS APPROVALS_DOCTEST_EXISTING_MAIN)
 target_include_directories(pickygit_bin PRIVATE tests/unit)
 target_compile_definitions(pickygit_bin PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
-target_link_libraries(pickygit_bin PRIVATE pickygit_core pickygit_git reproc++ doctest::doctest
-  nlohmann_json::nlohmann_json ApprovalTests::ApprovalTests)
+target_link_libraries(pickygit_bin PRIVATE pickygit_core pickygit_git pickygit_check reproc++
+  doctest::doctest nlohmann_json::nlohmann_json ApprovalTests::ApprovalTests)
 pickygit_test_files("${bin_sources}" pickygit_bin ${corpus} $<TARGET_FILE:pickygit>
   $<TARGET_FILE:pickygit_assert_probe> $<TARGET_FILE:pickygit_bug_probe> $<TARGET_FILE:pickygit_unit>
   $<TARGET_FILE:pickygit_keys_probe> ${missing_handle})

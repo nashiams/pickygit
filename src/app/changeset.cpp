@@ -58,6 +58,7 @@ Result<Changeset> read_changeset(const Repo& repo) {
         return Changeset{.base = change.base,
                          .tree = change.tree,
                          .branch = change.branch,
+                         .unborn = change.unborn,
                          .files = std::move(files),
                          .style = style_of(commits)};
       });

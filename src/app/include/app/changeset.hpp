@@ -15,6 +15,7 @@ struct Changeset {
   std::string base{};
   std::string tree{};
   std::optional<std::string> branch{};
+  bool unborn{};
   std::vector<ChangedFile> files{};
   Style style{};
 };
