@@ -215,11 +215,11 @@ def edits(folder, act, keys, *shown):
     terminal = editing(folder, act, keys)
     left = "ready"
     if act == "append" or act in KEYS:
-        terminal.shows("editor asks")
+        terminal.says("editor asks")
         left += "\neditor asks"
     if act in KEYS:
         terminal.send(KEYS[act])
-        terminal.shows("editor goes on")
+        terminal.says("editor goes on")
         left += "\n" + ("" if os.name == "nt" else {"SIGINT": "^C", "SIGQUIT": "^\\"}[act]) + "editor goes on"
     if act == "append" or act in KEYS:
         terminal.send("a new line\r")
@@ -237,7 +237,7 @@ def edits(folder, act, keys, *shown):
 def messages():
     folder = change("messages")
     terminal = editing(folder, "append", "kR")
-    terminal.shows("editor asks")
+    terminal.says("editor asks")
     plan = folder / ".git/pickygit/plan.json"
     kept = plan.rename(folder.with_name("plan.json"))
     plan.mkdir()
@@ -247,7 +247,7 @@ def messages():
     kept.rename(plan)
     closed(terminal, left="ready\neditor asks\na new line")
     terminal = editing(folder, "append", "kR")
-    terminal.shows("editor asks")
+    terminal.says("editor asks")
     started, *_ = slowed(folder)
     terminal.send("a new line\r")
     terminal.shows("#2 reworded · undo: z")
@@ -300,7 +300,7 @@ def given_back():
     folder = change("given_back")
     for name, key in KEYS.items():
         terminal = editing(folder, "append", "e")
-        terminal.shows("editor asks")
+        terminal.says("editor asks")
         started, *_ = slowed(folder)
         terminal.send("a new line\r")
         waited("git to run its filter", started.exists)

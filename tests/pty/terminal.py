@@ -53,6 +53,10 @@ class Terminal:
         for text in texts:
             self.until(lambda: text in self.screen.text(), text)
 
+    def says(self, line):
+        self.until(lambda: self.screen.x == 0 and self.screen.text().split("\n")[self.screen.y - 1].endswith(line),
+                   f"the whole line {line}")
+
     def lacks(self, text):
         self.until(lambda: text not in self.screen.text(), f"a screen without {text}")
 
