@@ -21,22 +21,9 @@ TEST_CASE("a word starts with a letter or underscore, goes on with digits too, a
               "xyz", "zyw", "zyx"});
 }
 
-TEST_CASE("words are sorted, each once, three letters or more, and never a language keyword") {
+TEST_CASE("words are sorted, each once, three letters or more, whatever a language uses them for") {
   CHECK(words_in("beta alpha beta ab abc") == Words{"abc", "alpha", "beta"});
-  CHECK(words_in("class Return WHILE nullptr elif self classes returned") ==
-        Words{"classes", "returned", "self"});
-  CHECK(words_in("and_eq xor_eq co_await wchar_t _a") == Words{});
-  CHECK(words_in(
-            "ALIGNAS ALIGNOF AND AND_EQ ASM ASSERT ASYNC AUTO AWAIT BITAND BITOR BOOL BREAK CASE "
-            "CATCH CHAR CHAR16_T CHAR32_T CHAR8_T CLASS CO_AWAIT CO_RETURN CO_YIELD COMPL "
-            "CONCEPT CONST CONST_CAST CONSTEVAL CONSTEXPR CONSTINIT CONTINUE DECLTYPE DEF "
-            "DEFAULT DEL DELETE DOUBLE DYNAMIC_CAST ELIF ELSE ENUM EXCEPT EXPLICIT EXPORT EXTERN "
-            "FALSE FINALLY FLOAT FOR FRIEND FROM GLOBAL GOTO IMPORT INLINE INT LAMBDA LONG MATCH "
-            "MUTABLE NAMESPACE NEW NOEXCEPT NONE NONLOCAL NOT NOT_EQ NULLPTR OPERATOR OR_EQ PASS "
-            "PRIVATE PROTECTED PUBLIC RAISE REGISTER REINTERPRET_CAST REQUIRES RETURN SHORT "
-            "SIGNED SIZEOF STATIC STATIC_ASSERT STATIC_CAST STRUCT SWITCH TEMPLATE THIS "
-            "THREAD_LOCAL THROW TRUE TRY TYPE TYPEDEF TYPEID TYPENAME UNION UNSIGNED USING "
-            "VIRTUAL VOID VOLATILE WCHAR_T WHILE WITH XOR XOR_EQ YIELD") == Words{});
+  CHECK(words_in("return Nullptr END fn self _a") == Words{"end", "nullptr", "return", "self"});
   CHECK(words_in("") == Words{});
 }
 

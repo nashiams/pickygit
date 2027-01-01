@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
@@ -14,23 +13,6 @@
 
 namespace pickygit {
 namespace {
-constexpr std::string_view keyword_list =
-    "alignas alignof and and_eq asm assert async auto await bitand bitor bool break case catch "
-    "char char16_t char32_t char8_t class co_await co_return co_yield compl concept const "
-    "const_cast consteval constexpr constinit continue decltype def default del delete double "
-    "dynamic_cast elif else enum except explicit export extern false finally float for friend "
-    "from global goto import inline int lambda long match mutable namespace new noexcept none "
-    "nonlocal not not_eq nullptr operator or_eq pass private protected public raise register "
-    "reinterpret_cast requires return short signed sizeof static static_assert static_cast "
-    "struct switch template this thread_local throw true try type typedef typeid typename union "
-    "unsigned using virtual void volatile wchar_t while with xor xor_eq yield";
-constexpr auto keywords = [] {
-  std::array<std::string_view, std::ranges::count(keyword_list, ' ') + 1> found{};
-  std::ranges::transform(std::views::split(keyword_list, ' '), found.begin(), [](const auto part) {
-    return std::string_view(part.begin(), part.end());
-  });
-  return found;
-}();
 constexpr std::size_t shortest_word = 3;
 constexpr std::size_t sample_size = 256;
 constexpr std::size_t binary_prefix = 8000;
@@ -79,7 +61,7 @@ std::vector<std::string> words_in(std::string_view text) {
   const std::string lower = folded(text);
   std::vector<std::string> words;
   for (const std::string_view word : written_in(lower)) {
-    if (word.size() >= shortest_word && !std::ranges::binary_search(keywords, word)) {
+    if (word.size() >= shortest_word) {
       words.emplace_back(word);
     }
   }
