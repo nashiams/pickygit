@@ -20,7 +20,7 @@ Spot in(std::uint32_t commit) { return Spot{.held = Held::commit, .commit = comm
 
 std::vector<Facts> noted(const std::vector<Change>& changes, const Plan& planned) {
   const std::vector<ChangedFile> files = files_of(changes);
-  return facts(files, holdings(files, slots_of(files), planned), links_of(changes));
+  return facts(files, holdings(files, slots_of(files), planned), links_of(changes), {});
 }
 
 Facts one(const std::vector<Change>& files) {
@@ -252,5 +252,15 @@ TEST_CASE("pieces outside commits state no facts") {
   made.spots[0] = {Spot{.held = Held::left_out}};
   CHECK(noted({gone("a.cpp"), Change("b.cpp").hunk(1, 1, {"+a"})}, made) ==
         std::vector<Facts>{alone("only adds lines")});
+}
+
+TEST_CASE("a commit with a wait that is lost says what it may not run before") {
+  const std::vector<ChangedFile> files{Change("a.cpp").hunk(1, 1, {"+a"}),
+                                       Change("b.cpp").hunk(1, 1, {"+b"})};
+  const std::vector<Facts> found =
+      facts(files, holdings(files, slots_of(files), placed({0, 1})), no_links(files),
+            std::vector<OutOfOrder>{{.n = 1, .needs = 2}});
+  CHECK(found[0].lines.back() == "may not run before #2");
+  CHECK(found[1] == alone("only adds lines"));
 }
 }

@@ -88,7 +88,7 @@ TEST_CASE("the rules of a phase can answer in any order and give the same plan")
     const std::vector<std::uint32_t> expected = plan_detail::commit_numbers(files, wants);
     for ([[maybe_unused]] const std::uint32_t turn : indexes(5)) {
       std::ranges::shuffle(wants.together, chance.random);
-      for (std::vector<std::uint32_t>& waits : wants.waits) {
+      for (std::vector<std::uint32_t>& waits : wants.waits | std::views::join) {
         std::ranges::shuffle(waits, chance.random);
       }
       CHECK(plan_detail::commit_numbers(files, wants) == expected);
@@ -122,7 +122,7 @@ TEST_CASE("no file of a random change comes before what it waits for, unless it 
     const std::vector<Change> changes = random_change(chance);
     const std::vector<ChangedFile> files = files_of(changes);
     const std::vector<std::uint32_t> commits = commits_of(changes);
-    const Links links = links_of(changes);
+    const plan_detail::Graph waits = order_detail::all_of(links_of(changes).waits);
     std::set<std::uint32_t> migrates;
     for (const std::uint32_t at : indexes(files.size())) {
       if (plan_detail::migration(files[at]) && !plan_detail::deleted(files[at].diff)) {
@@ -130,7 +130,7 @@ TEST_CASE("no file of a random change comes before what it waits for, unless it 
       }
     }
     for (const std::uint32_t at : indexes(files.size())) {
-      for (const std::uint32_t to : links.waits[at]) {
+      for (const std::uint32_t to : waits[at]) {
         apart += commits[to] < commits[at] ? 1U : 0U;
         CHECK((commits[to] <= commits[at] || migrates.contains(commits[at])));
       }

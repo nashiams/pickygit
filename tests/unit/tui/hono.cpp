@@ -17,9 +17,9 @@ const Hono& hono() {
     const std::string text = file_text("tests/fixtures/plans/hono.json");
     const nlohmann::json json = nlohmann::json::parse(text);
     Hono made{.files = opened(repo.path()).changes().files};
-    made.links.waits.resize(made.files.size());
+    plan_detail::Graph& waits = made.links.waits.emplace_back(made.files.size());
     for (const nlohmann::json& wait : json.at("waits")) {
-      made.links.waits[wait.at(0).get<std::size_t>()].push_back(wait.at(1).get<std::uint32_t>());
+      waits[wait.at(0).get<std::size_t>()].push_back(wait.at(1).get<std::uint32_t>());
     }
     made.plan = read_plan_json(text, made.files).value_or(SavedPlan{}).plan;
     for (const nlohmann::json& commit : json.at("commits")) {

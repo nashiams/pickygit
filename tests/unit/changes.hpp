@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/diff/diff.hpp"
@@ -98,8 +99,10 @@ class Change {
     return *this;
   }
 
-  Change& uses(const std::vector<std::string>& paths) {
-    std::ranges::copy(paths, std::back_inserter(uses_));
+  Change& uses(const std::vector<std::string>& paths, std::uint32_t step = 0) {
+    for (const std::string& path : paths) {
+      uses_.emplace_back(step, path);
+    }
     return *this;
   }
 
@@ -122,14 +125,14 @@ class Change {
 
   void tie(Links& links, const std::map<std::string, std::uint32_t>& present,
            const std::map<std::string, std::uint32_t>& gone, std::uint32_t at) const {
-    for (const std::string& path : uses_) {
+    for (const auto& [step, path] : uses_) {
       if (present.contains(path)) {
-        links.waits[at].push_back(present.at(path));
+        links.waits[step][at].push_back(present.at(path));
       }
     }
     for (const std::string& path : used_) {
       if (gone.contains(path)) {
-        links.waits[gone.at(path)].push_back(at);
+        links.waits[0][gone.at(path)].push_back(at);
       }
     }
     links.beside[at] = beside_ ? present.at(*beside_) : at;
@@ -137,7 +140,7 @@ class Change {
 
  private:
   ChangedFile file_;
-  std::vector<std::string> uses_;
+  std::vector<std::pair<std::uint32_t, std::string>> uses_;
   std::vector<std::string> used_;
   std::optional<std::string> beside_;
 };
@@ -161,7 +164,7 @@ inline Links links_of(const std::vector<Change>& changes) {
   for (const std::uint32_t at : plan_detail::indexes(files.size())) {
     (plan_detail::deleted(files[at].diff) ? gone : present).emplace(files[at].diff.new_path, at);
   }
-  Links links{.waits = plan_detail::Graph(files.size()),
+  Links links{.waits = std::vector<plan_detail::Graph>(3, plan_detail::Graph(files.size())),
               .beside = std::vector<std::uint32_t>(files.size())};
   for (const std::uint32_t at : plan_detail::indexes(files.size())) {
     changes[at].tie(links, present, gone, at);
@@ -175,7 +178,7 @@ inline Plan plan(const std::vector<Change>& changes, std::span<const std::string
 }
 
 inline Links no_links(std::span<const ChangedFile> files) {
-  return Links{.waits = plan_detail::Graph(files.size())};
+  return Links{.waits = {plan_detail::Graph(files.size())}};
 }
 
 inline Plan plan(std::span<const ChangedFile> files, std::span<const std::string> sample = {}) {

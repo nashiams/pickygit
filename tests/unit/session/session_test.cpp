@@ -15,7 +15,6 @@
 #include "core/edit/edit.hpp"
 #include "core/group/group.hpp"
 #include "core/json/plan_json.hpp"
-#include "core/order/order.hpp"
 #include "core/plan/plan.hpp"
 #include "corpus.hpp"
 #include "edits.hpp"
@@ -40,10 +39,11 @@ SavedPlan start_of(const Session& session) {
   const Result<Sample> sample =
       read_sample(session.repo(), Uncommitted{.base = session.saved().base});
   REQUIRE(sample);
-  return SavedPlan{.base = session.saved().base,
-                   .tree = session.saved().tree,
-                   .version = 1,
-                   .plan = plan(files, changed_words(files, sample->texts), links_of(files))};
+  return SavedPlan{
+      .base = session.saved().base,
+      .tree = session.saved().tree,
+      .version = 1,
+      .plan = plan(files, changed_words(files, sample->texts), session.changes().links)};
 }
 
 constexpr int access_denied = 5;

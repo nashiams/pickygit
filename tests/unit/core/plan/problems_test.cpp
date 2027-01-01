@@ -51,6 +51,23 @@ std::vector<Change> random_change(std::mt19937& random) {
   }
   return files;
 }
+
+std::vector<Change> loop_of(std::uint32_t files, const std::string& first) {
+  const auto name = [&](std::uint32_t at) { return at == 0 ? first : "f" + std::to_string(at); };
+  std::vector<Change> loop;
+  for (const std::uint32_t at : plan_detail::indexes(files)) {
+    loop.push_back(Change(name(at)).uses({name((at + 1) % files)}));
+  }
+  return loop;
+}
+
+Problems in_loop(std::uint32_t files, const std::string& first) {
+  std::vector<Change> loop = loop_of(files, first);
+  loop[0].uses({"made"});
+  loop.push_back(Change("user").uses({"made"}));
+  loop.push_back(added("made"));
+  return problems_of(loop, placed(plan_detail::index_list(files + 2)));
+}
 }
 
 TEST_CASE("a plan from the rules has no problem") {
@@ -222,5 +239,40 @@ TEST_CASE("a commit that holds nothing gives no problem of its own") {
   Plan planned = placed({1, 0});
   planned.spots[0] = {unplaced};
   CHECK(problems_of(files, planned) == Problems{.unplaced = {"a.cpp:0"}});
+}
+
+TEST_CASE("a wait that no order can keep in a loop of over sixteen files is a warning") {
+  const Problems small = in_loop(16, "f0");
+  CHECK(small.order.size() == 16);
+  CHECK(small.warnings.empty());
+  const Problems big = in_loop(17, "f0");
+  CHECK(big.order ==
+        std::vector<OutOfOrder>{{.n = 1, .needs = 19, .mate = 2}, {.n = 18, .needs = 19}});
+  CHECK(big.warnings.size() == 16);
+  CHECK(big.warnings[0] == OutOfOrder{.n = 1, .needs = 2, .mate = 2});
+}
+
+TEST_CASE("a wait inside one commit of a loop of over sixteen files gives no warning") {
+  std::vector<std::uint32_t> commits = plan_detail::index_list(18);
+  commits.back() = 16;
+  const Problems found = problems_of(loop_of(18, "f0"), placed(commits));
+  CHECK(found.order.empty());
+  CHECK(found.warnings.size() == 16);
+  CHECK(found.warnings.back().n == 16);
+}
+
+TEST_CASE("a migration in a loop of over sixteen files gives no warning") {
+  const Problems found = in_loop(17, "migrations/0");
+  CHECK(found.order == std::vector<OutOfOrder>{{.n = 18, .needs = 19}});
+  CHECK(found.warnings.size() == 15);
+  CHECK(found.warnings[0].n == 2);
+}
+
+TEST_CASE("a plan with nothing but warnings is sound") {
+  const std::vector<OutOfOrder> waits{{.n = 1, .needs = 2}};
+  CHECK(sound(Problems{.warnings = waits}));
+  CHECK_FALSE(sound(Problems{.order = waits}));
+  CHECK_FALSE(sound(Problems{.unplaced = {"a.cpp:0"}}));
+  CHECK_FALSE(sound(Problems{.left_out = {{.n = 1, .hunk = "a.cpp:0"}}}));
 }
 }

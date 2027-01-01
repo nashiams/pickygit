@@ -245,6 +245,15 @@ TEST_CASE("nothing to warn of gives no warning but the missing build check") {
         std::vector<std::string>{"no build check: git config pickygit.check \"<command>\""});
 }
 
+TEST_CASE("a plan that has commits and a piece in none of them is not prepared") {
+  const Folder repo = one_file();
+  write_file(repo.path() + "/b.txt", "b\n");
+  Session session = opened(repo.path());
+  took(session, Edit{Move{.pieces = {Piece{.slot = 0}}, .to = unplaced}});
+  CHECK_FALSE(session.saved().plan.commits.empty());
+  CHECK(failed(session).exit == Exit::problems);
+}
+
 TEST_CASE("a plan with problems, without commits or of older files is not prepared") {
   const Folder repo = one_file();
   Session session = opened(repo.path());

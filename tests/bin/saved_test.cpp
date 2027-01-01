@@ -168,7 +168,7 @@ TEST_CASE("plan with problems") {
   saved["left_out"] = nlohmann::ordered_json::array({"b.ts:0"});
   write_start(repo, saved);
   const Ran ran = run_program({programs().pickygit}, repo.path());
-  CHECK(ran.status == 0);
+  CHECK(ran.status == 1);
   CHECK(ran.err == "");
   CHECK(ran.out.ends_with("}\n"));
   CHECK_NOTHROW(

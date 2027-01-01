@@ -44,7 +44,7 @@ bool can_apply(const Session& planned) {
   const Changeset& changes = planned.changes();
   const Plan& plan = planned.saved().plan;
   const Problems found = problems(changes.files, slots_in(planned), plan, changes.links);
-  return !plan.commits.empty() && found == Problems{.left_out_ids = found.left_out_ids};
+  return !plan.commits.empty() && sound(found);
 }
 
 std::vector<std::string> messages_of(const Session& planned) {

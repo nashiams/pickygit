@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <ranges>
 #include <span>
 #include <vector>
@@ -58,6 +60,17 @@ std::span<const std::uint32_t> finish_from(Search& search, std::uint32_t start) 
 }
 }
 
+Graph all_of(std::span<const Graph> steps) {
+  Graph all;
+  for (const Graph& step : steps) {
+    all.resize(step.size());
+    for (const std::uint32_t from : indexes(step.size())) {
+      std::ranges::copy(step[from], std::back_inserter(all[from]));
+    }
+  }
+  return all;
+}
+
 Graph between(const Graph& waits, std::span<const std::uint32_t> group) {
   Graph next(group.size());
   for (const std::uint32_t from : indexes(group.size())) {
@@ -103,5 +116,24 @@ std::vector<std::uint32_t> loops_of(const Graph& waits, std::span<const std::uin
   }
   plan_detail::flatten(loop);
   return loop;
+}
+
+Graph kept_of(std::span<const Graph> steps, std::span<const std::uint32_t> group) {
+  Graph kept(group.size());
+  for (const Graph& step : steps) {
+    const std::vector<std::uint32_t> loop = loops_of(all_of(std::array{kept, step}), group);
+    std::vector<std::size_t> files(loop.size());
+    for (const std::uint32_t head : loop) {
+      ++files[head];
+    }
+    for (const std::uint32_t from : indexes(step.size())) {
+      for (const std::uint32_t to : step[from]) {
+        if (loop[from] != loop[to] || files[loop[from]] <= largest_loop) {
+          kept[from].push_back(to);
+        }
+      }
+    }
+  }
+  return kept;
 }
 }

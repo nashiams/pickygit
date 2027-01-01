@@ -11,6 +11,7 @@
 #include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
+#include "core/plan/problems.hpp"
 
 namespace pickygit {
 using plan_detail::Graph;
@@ -138,13 +139,17 @@ std::string many(std::uint64_t count, std::string_view noun) {
 }
 
 std::vector<Facts> facts(std::span<const ChangedFile> files,
-                         std::span<const std::vector<Holding>> held, const Links& links) {
-  const Graph edges = needed(held, links.waits);
+                         std::span<const std::vector<Holding>> held, const Links& links,
+                         std::span<const OutOfOrder> warnings) {
+  const Graph edges = needed(held, order_detail::all_of(links.waits));
   const std::vector<std::int64_t> later = order_detail::reach_counts(edges);
   std::vector<Facts> found;
   for (const std::uint32_t at : indexes(held.size())) {
     found.push_back(
         stated(tally_of(files, held[at]), static_cast<std::uint64_t>(later[at]), edges[at]));
+  }
+  for (const OutOfOrder& lost : warnings) {
+    found[lost.n - 1].lines.push_back("may not run before #" + std::to_string(lost.needs));
   }
   return found;
 }

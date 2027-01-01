@@ -15,12 +15,6 @@
 #include "core/plan/phases.hpp"
 #include "core/plan/plan.hpp"
 
-namespace pickygit {
-Links links_of(std::span<const ChangedFile> files) {
-  return Links{.waits = plan_detail::Graph(files.size())};
-}
-}
-
 namespace pickygit::order_detail {
 using plan_detail::folder_of;
 using plan_detail::indexes;
@@ -79,8 +73,9 @@ Graph needs_of(std::span<const ChangedFile> files, const Graph& waits,
 }
 }
 
-std::vector<std::uint32_t> ordered(std::span<const ChangedFile> files, const Graph& waits,
+std::vector<std::uint32_t> ordered(std::span<const ChangedFile> files, std::span<const Graph> steps,
                                    std::span<const std::uint32_t> together) {
+  const Graph waits = kept_of(steps, together);
   const std::vector<std::uint32_t> group = loops_of(waits, together);
   Graph needs = needs_of(files, waits, group);
   const Graph needed_by = reversed(needs);

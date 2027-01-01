@@ -35,11 +35,10 @@ int print_json(const Session& session, bool applies) {
   const Changeset& changes = session.changes();
   const Problems found =
       problems(changes.files, slots_of(changes.files), session.saved().plan, changes.links);
-  const bool sound = found == Problems{.left_out_ids = found.left_out_ids};
   if (!applies) {
-    return to_stdout(plan_json(changes, session.saved(), found), sound);
+    return to_stdout(plan_json(changes, session.saved(), found), sound(found));
   }
-  const Result<Progress> run = dry_run(session, sound);
+  const Result<Progress> run = dry_run(session, sound(found));
   return run ? to_stdout(dry_run_json(found, *run),
                          run->stage == Stage::ready && run->problems.empty())
              : refused(run.error());

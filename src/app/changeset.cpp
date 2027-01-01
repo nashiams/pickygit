@@ -10,7 +10,8 @@
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/diff/utf8.hpp"
-#include "core/order/order.hpp"
+#include "core/group/group.hpp"
+#include "core/names/names.hpp"
 #include "core/plan/plan.hpp"
 #include "core/title/title.hpp"
 #include "git/change.hpp"
@@ -36,34 +37,37 @@ Result<std::vector<FileDiff>> parsed(std::string_view diff) {
 }
 }
 
-Result<std::vector<ChangedFile>> files_of(const Repo& repo, const Uncommitted& change) {
+Result<Changeset> changes_in(const Repo& repo, const Uncommitted& change, const Sample& sample) {
   Result<std::vector<FileDiff>> diffs = parsed(change.diff);
   if (!diffs) {
     return std::unexpected(diffs.error());
   }
-  const Result<std::vector<FileText>> texts = read_files(repo, change, *diffs);
-  if (!texts) {
-    return std::unexpected(texts.error());
+  const Result<std::vector<FileText>> read = read_files(repo, change, *diffs);
+  if (!read) {
+    return std::unexpected(read.error());
   }
-  std::vector<ChangedFile> files;
+  Changeset changes{
+      .base = change.base, .tree = change.tree, .branch = change.branch, .unborn = change.unborn};
+  std::vector<Texts> texts;
   for (std::size_t at = 0; at < diffs->size(); ++at) {
-    files.push_back(describe(std::move((*diffs)[at]), (*texts)[at]));
+    const FileText& text = (*read)[at];
+    changes.files.push_back(describe(std::move((*diffs)[at]), text));
+    texts.push_back(Texts{.before = text.old_text, .after = text.new_text});
   }
-  return files;
+  changes.links = name_links(changes.files, texts, sample);
+  return changes;
 }
 
 Result<Changeset> read_changeset(const Repo& repo) {
-  return read_change(repo).and_then([&repo](const Uncommitted& change) {
-    return files_of(repo, change).and_then([&](std::vector<ChangedFile> files) {
-      return read_history(repo, change).transform([&](const History& commits) {
-        Links links = links_of(files);
-        return Changeset{.base = change.base,
-                         .tree = change.tree,
-                         .branch = change.branch,
-                         .unborn = change.unborn,
-                         .files = std::move(files),
-                         .links = std::move(links),
-                         .style = style_of(commits)};
+  return read_change(repo).and_then([&](const Uncommitted& change) {
+    Result<Sample> read = change.diff.empty() ? Result<Sample>{} : read_sample(repo, change);
+    return read.and_then([&](Sample& sample) {
+      return changes_in(repo, change, sample).and_then([&](Changeset changes) {
+        return read_history(repo, change).transform([&](const History& commits) {
+          changes.style = style_of(commits);
+          changes.sample = std::move(sample);
+          return std::move(changes);
+        });
       });
     });
   });

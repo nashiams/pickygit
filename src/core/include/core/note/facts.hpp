@@ -8,6 +8,7 @@
 #include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
+#include "core/plan/problems.hpp"
 namespace pickygit {
 enum class ReadingLevel : std::uint8_t { skim, read, closely };
 struct Facts {
@@ -20,5 +21,6 @@ struct Facts {
 };
 std::string many(std::uint64_t count, std::string_view noun);
 std::vector<Facts> facts(std::span<const ChangedFile> files,
-                         std::span<const std::vector<Holding>> held, const Links& links);
+                         std::span<const std::vector<Holding>> held, const Links& links,
+                         std::span<const OutOfOrder> warnings);
 }

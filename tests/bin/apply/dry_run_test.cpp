@@ -23,8 +23,8 @@ struct Answer {
 std::string line_of(const Answer& answer) {
   return R"({"schema":2,"dry_run":true,"writes":)" + std::to_string(answer.writes) +
          R"(,"tree_matches":)" + answer.matches + R"(,"problems":)" + answer.problems +
-         R"(,"check":)" + answer.check + R"(,"next":"a person applies it from the terminal UI"})" +
-         "\n";
+         R"(,"warnings":[],"check":)" + answer.check +
+         R"(,"next":"a person applies it from the terminal UI"})" + "\n";
 }
 
 Ran apply_in(const std::string& folder) {

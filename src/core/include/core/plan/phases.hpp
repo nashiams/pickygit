@@ -9,7 +9,7 @@
 namespace pickygit::plan_detail {
 struct Wants {
   std::vector<std::vector<std::uint32_t>> together{};
-  Graph waits{};
+  std::vector<Graph> waits{};
 };
 std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files);
 Wants wants_of(std::span<const ChangedFile> files, const Documents& documents, const Links& links);
