@@ -93,6 +93,21 @@ void link_file(const std::string& target, const std::string& path) {
   CHECK(!error);
 }
 
+void link_folder(const std::string& target, const std::string& path) {
+  if (posix()) {
+    link_file(target, path);
+    return;
+  }
+  const auto shown = [](const std::string& text) { return native(text).make_preferred().string(); };
+  CHECK(run_program({"cmd", "/c", "mklink", "/J", shown(path), shown(target)}).status == 0);
+}
+
+void symlink_folder(const std::string& target, const std::string& path) {
+  std::error_code error{};
+  std::filesystem::create_directory_symlink(native(target), native(path), error);
+  CHECK(!error);
+}
+
 std::string stat_error(const std::string& path) {
   std::error_code error{};
   static_cast<void>(std::filesystem::exists(native(path), error));
@@ -310,6 +325,24 @@ std::vector<std::string> names_in(const std::string& folder) {
   CHECK(!error);
   std::ranges::sort(names);
   return names;
+}
+
+std::vector<std::string> entries_in(const std::string& folder) {
+  const std::filesystem::path top = native(folder);
+  std::vector<std::string> entries{};
+  for (const std::filesystem::directory_entry& entry :
+       std::filesystem::recursive_directory_iterator(top)) {
+    const std::filesystem::file_status found = entry.symlink_status();
+    const std::u8string name = entry.path().lexically_relative(top).generic_u8string();
+    const std::string text(name.begin(), name.end());
+    if (is_regular_file(found)) {
+      entries.push_back(text + "=" + read_file(entry.path()));
+    } else {
+      entries.push_back(text + (is_directory(found) ? "/" : "@"));
+    }
+  }
+  std::ranges::sort(entries);
+  return entries;
 }
 
 std::string unnumbered(std::string text) {

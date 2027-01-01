@@ -39,4 +39,6 @@ std::function<void()> lend_terminal() {
     static_cast<void>(tcsetattr(STDIN_FILENO, TCSANOW, &modes));
   };
 }
+
+Result<std::filesystem::path> on_disk(std::string_view text) { return std::filesystem::path(text); }
 }

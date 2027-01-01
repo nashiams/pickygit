@@ -9,7 +9,9 @@
 #include <string_view>
 #include <vector>
 
+#include "core/diff/utf8.hpp"
 #include "git/env.hpp"
+#include "git/repo.hpp"
 namespace pickygit {
 std::string variable(std::string_view name) {
   const std::wstring wide(name.begin(), name.end());
@@ -48,5 +50,14 @@ std::function<void()> lend_terminal() {
     static_cast<void>(SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), in));
     static_cast<void>(SetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), out));
   };
+}
+
+Result<std::filesystem::path> on_disk(std::string_view text) {
+  const std::string shown = escape_non_utf8(text);
+  if (shown != text) {
+    return refuse("path is not UTF-8: " + shown);
+  }
+  const std::wstring path = native(text).make_preferred().native();
+  return path.starts_with(LR"(\\)") ? LR"(\\?\UNC)" + path.substr(1) : LR"(\\?\)" + path;
 }
 }
