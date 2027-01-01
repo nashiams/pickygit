@@ -9,18 +9,20 @@
 #include "git/repo.hpp"
 namespace pickygit {
 namespace {
-constexpr std::array<std::array<std::string_view, 2>, 5> markers{{
+constexpr std::array<std::array<std::string_view, 2>, 7> markers{{
     {"MERGE_HEAD", "a merge is in progress"},
     {"rebase-merge", "a rebase is in progress"},
     {"rebase-apply/rebasing", "a rebase is in progress"},
     {"CHERRY_PICK_HEAD", "a cherry-pick is in progress"},
     {"REVERT_HEAD", "a revert is in progress"},
+    {"rebase-apply/applying", "a git am is in progress"},
+    {"BISECT_LOG", "a bisect is in progress"},
 }};
 
 Result<Repo> top_level(const Git& git) {
   return git.run({"rev-parse", "--show-toplevel"}).and_then([&git](const std::string& top) {
     return git.run({"rev-parse", "--git-dir"}).transform([&](const std::string& dir) {
-      return Repo{Git{git.program, top.substr(0, top.size() - 1)}, dir.substr(0, dir.size() - 1)};
+      return Repo{Git{git.program, one_line(top)}, one_line(dir)};
     });
   });
 }

@@ -130,15 +130,24 @@ TEST_CASE("a marker that cannot be read stops the run, from the top level or a s
                                              "/REVERT_HEAD: " + stat_error(marker));
 }
 
-TEST_CASE("a stopped git am -3 is refused, and a git am whose patch did not apply is not") {
+TEST_CASE("a stopped git am is refused, with or without unmerged files") {
   const Folder three = real_conflict();
   const std::string patch = run_git(three.path(), {"format-patch", "-1", "--stdout", "other"}).out;
   CHECK(run_git(three.path(), {"am", "-3"}, patch).status != 0);
-  CHECK(refusal(three.path()) == "the index has unmerged files");
+  CHECK(refusal(three.path()) == "a git am is in progress");
   const Folder plain = real_conflict();
   CHECK(run_git(plain.path(), {"am"}, patch).status != 0);
-  CHECK(run_git(plain.path(), {"am", "--show-current-patch"}).status == 0);
+  CHECK(refusal(plain.path()) == "a git am is in progress");
+  CHECK(run_git(plain.path(), {"am", "--abort"}).status == 0);
   CHECK(repo_in(plain.path()).git_dir == ".git");
+}
+
+TEST_CASE("a bisect is refused until it is reset") {
+  const Folder repo = real_conflict();
+  CHECK(run_git(repo.path(), {"bisect", "start", "HEAD", "HEAD~4"}).status == 0);
+  CHECK(refusal(repo.path()) == "a bisect is in progress");
+  CHECK(run_git(repo.path(), {"bisect", "reset"}).status == 0);
+  CHECK(repo_in(repo.path()).git_dir == ".git");
 }
 
 TEST_CASE("a clean repo with untracked files passes") {
