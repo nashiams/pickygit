@@ -4,7 +4,7 @@ import signal
 import sys
 from pathlib import Path
 
-from hono import BASE, CONFIG, ENV, PICKYGIT, PROBE, WORK, change, closed, corpus, opened, piped, run, saved
+from hono import BASE, CONFIG, ENV, PICKYGIT, PROBE, WORK, change, closed, corpus, opened, pair, piped, run, saved
 from terminal import Terminal, same, waited
 
 CTRL_BREAK = "\x1b[3;70;3;1;8;1_\x1b[3;70;3;0;8;1_"
@@ -16,30 +16,21 @@ COLOURS = {
     " package.json ": " bbbbbbbbbbbb ",
     "#1   chore": "##########",
     "@@ -351": "cc cccc",
-    "M handler.ts": "y           ",
+    "M utils.ts": "y         ",
     '-    "vite-plus": "1.0.0"': "r    rrrrrrrrrrrr rrrRrrr",
     '+    "vite-plus": "1.12.0"': "g    gggggggggggg gggGGggg",
 }
 
 
 def session():
-    folder = change("session")
-    piped(folder)
+    folder = pair("session")
     want = saved(folder)
     terminal = opened(folder)
     same("the colours", {text: terminal.screen.look_of(text) for text in COLOURS}, COLOURS)
-    terminal.send("x")
-    terminal.shows("planned · 1 reviewed")
-    terminal.send("\r")
-    terminal.shows("hunk 1 of")
-    terminal.send(" ")
-    terminal.shows("1 hunk selected")
-    terminal.send("\x10")
-    terminal.shows("Patch options")
-    terminal.send("\r")
-    terminal.shows("Moved 1 hunk to")
-    terminal.send("z")
-    terminal.shows("undone")
+    for sent, shown in (("x", "planned · 1 reviewed"), ("\r", "hunk 1 of"), (" ", "1 hunk selected"),
+                        ("\x10", "Patch options"), ("\r", "Moved 1 hunk to"), ("z", "undone")):
+        terminal.send(sent)
+        terminal.shows(shown)
     closed(terminal, "qx")
     want["version"] += 3
     want["commits"][0]["reviewed"] = True
@@ -47,9 +38,8 @@ def session():
     same("the hint counts", (CONFIG / "pickygit/hints").read_text(), "ctrl+p 1\nenter 1\nq 1\nspace 1\nx 1\nz 1\n")
 
 
-
 def keys():
-    folder = change("keys")
+    folder = pair("keys")
     (CONFIG / "pickygit").mkdir(parents=True, exist_ok=True)
     (CONFIG / "pickygit/hints").write_text("x 2\n")
     terminal = opened(folder)
@@ -77,7 +67,7 @@ def keys():
 
 
 def disk():
-    folder = change("disk")
+    folder = pair("disk")
     terminal = opened(folder)
     before = saved(folder)
     plan = folder / ".git/pickygit/plan.json"
@@ -100,7 +90,6 @@ def disk():
     terminal.send("}")
     terminal.shows('"@types/jsdom": "^21.1.7"', "4 lines of context")
     closed(terminal)
-
 
 
 def slowed(folder):
@@ -250,7 +239,7 @@ def finished():
 
 
 def editor():
-    folder = change("editor")
+    folder = pair("editor")
     edits(folder, "reword", "R", "fix: a new title")
     edits(folder, "append", "e", "1 problem", "fix: a new title")
     plan = saved(folder)

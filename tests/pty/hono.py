@@ -25,6 +25,15 @@ def change(name, tip=TIP):
     return folder
 
 
+def pair(name):
+    folder = change(name, BASE)
+    corpus.git(folder, "restore", "--source", TIP, "package.json", "src/jsx/utils.ts")
+    piped(folder)
+    files = [[hunk.split(":")[0] for hunk in commit["hunks"]] for commit in saved(folder)["commits"]]
+    same("the plan", files, [["package.json"] * 2, ["src/jsx/utils.ts"] * 2])
+    return folder
+
+
 def piped(folder):
     ran = subprocess.run([PICKYGIT], cwd=folder, env=ENV, stdin=subprocess.DEVNULL, capture_output=True,
                          encoding="utf-8")
