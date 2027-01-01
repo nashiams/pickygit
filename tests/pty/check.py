@@ -57,7 +57,7 @@ for end in (killed, terminal_closed):
     left = end()
     waited(f"the program to end with the one that started it ({end.__name__})", lambda: gone(left))
 for how, why in REFUSED.items() if WINDOWS else ():
-    refuse = [sys.executable, "-B", str(Path(__file__).with_name("refused_windows.py")), how, *STAY]
+    refuse = [sys.executable, "-B", str(Path(__file__).parent / "programs/refused_windows.py"), how, *STAY]
     run = subprocess.run(refuse, cwd=WORK, stdout=subprocess.PIPE, text=True)
     same("what start said", (run.returncode, run.stdout), (2, f"cannot start {sys.executable} in .: {why}\n"))
     waited("the refused program to end", lambda: gone(0))
