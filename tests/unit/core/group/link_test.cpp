@@ -88,9 +88,19 @@ TEST_CASE("two folders that share words inside each folder give two groups") {
         Paths{"a/1.py", "a/1.py", "b/1.py", "b/1.py"});
 }
 
-TEST_CASE("two files join when their score reaches 0.18 of the scale, not below") {
-  CHECK(groups_of(std::vector<Weights>{one("x", 1), one("x", 773094114)}) == Leaders{0, 0});
-  CHECK(groups_of(std::vector<Weights>{one("x", 1), one("x", 773094113)}) == Leaders{0, 1});
+TEST_CASE("the score that joins two files falls with each doubling of the files, from 8 on") {
+  const std::vector<std::pair<std::size_t, std::uint64_t>> least{
+      {2, 773094114},  {7, 773094114},  {8, 579820585},   {15, 579820585},
+      {16, 463856468}, {32, 386547057}, {127, 331326049}, {128, 289910293}};
+  for (const auto& [count, score] : least) {
+    CAPTURE(count);
+    std::vector<Weights> files(count);
+    files[0] = one("x", 1);
+    files[1] = one("x", score);
+    CHECK(groups_of(files)[1] == 0);
+    files[1] = one("x", score - 1);
+    CHECK(groups_of(files)[1] == 1);
+  }
   CHECK(groups_of(std::vector<Weights>{}) == Leaders{});
 }
 
@@ -146,21 +156,20 @@ TEST_CASE("a group proposes through its 32 rarest shared entries only") {
 TEST_CASE("joining stops after twice the bit width of the file count in rounds") {
   std::vector<Weights> files{{{"x0", 262144}, {"x1", 262144}}};
   for (const std::size_t at : std::views::iota(std::size_t{}, std::size_t{15})) {
-    files.push_back(one(at < 8 ? "x0" : "x1", 27804));
+    files.push_back(one(at < 8 ? "x0" : "x1", 21537));
   }
   CHECK(groups_of(files) == Leaders{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 12, 13, 14, 15});
 }
 
 TEST_CASE("a score exactly at the threshold joins") {
-  std::vector<Weights> files{{{"x0", 1048576}, {"x1", 1048576}, {"x2", 1048576}, {"y", 196608}}};
-  for (const std::size_t at : std::views::iota(std::size_t{}, std::size_t{24})) {
-    files.push_back(one("x" + std::to_string(at / 8), 27804));
+  for (const std::uint64_t last : {std::uint64_t{36864}, std::uint64_t{36863}}) {
+    CAPTURE(last);
+    std::vector<Weights> files(25, one("x", 131072));
+    files[0].emplace("y", 196608);
+    files.push_back(one("y", last));
+    files.resize(128);
+    CHECK(groups_of(files)[24] == 0);
+    CHECK(groups_of(files)[25] == (last == 36864 ? 0 : 25));
   }
-  files.push_back(one("y", 98304));
-  files.resize(4096);
-  Leaders want(files.size());
-  std::iota(want.begin(), want.end(), std::uint32_t{});
-  std::fill(want.begin(), want.begin() + 26, 0);
-  CHECK(groups_of(files) == want);
 }
 }

@@ -14,6 +14,25 @@
 
 namespace pickygit {
 namespace {
+std::string numbered(const std::string& stem, std::size_t count) {
+  std::string text = "+";
+  for (const std::size_t at : std::views::iota(std::size_t{}, count)) {
+    text += " " + stem + std::to_string(at);
+  }
+  return text;
+}
+
+Shown among(std::size_t files, const ChangedFile& one, const ChangedFile& other) {
+  std::vector<ChangedFile> changed{one, other};
+  for (const std::size_t at : std::views::iota(changed.size(), files)) {
+    const std::string name = std::to_string(at);
+    changed.push_back(Change("z" + name + "/z.py").hunk(1, 1, {"+alone" + name}));
+  }
+  Shown commits = shown(changed, plan(changed, std::vector<std::string>{"other text"}));
+  std::erase_if(commits, [](const std::string& commit) { return commit.starts_with('z'); });
+  return commits;
+}
+
 Shown bumped(std::size_t sampled, std::size_t holding) {
   std::vector<std::string> sample(sampled, "other text");
   std::fill_n(sample.begin(), holding, "version text");
@@ -30,6 +49,22 @@ TEST_CASE("files that share rare changed words become one commit") {
       Change("docs/notes.md").hunk(1, 1, {"+unrelated plain text"}),
       Change("lib/parse.cpp").hunk(4, 4, {"-tokenizer_state", "-parse_header"})};
   CHECK(shown(files) == Shown{"docs/notes.md", "lib/parse.cpp tools/dump.cpp"});
+}
+
+TEST_CASE("in a change of 8 files two of them join with less in common than in one of 7") {
+  const ChangedFile one =
+      Change("a/x.py").hunk(1, 1, {numbered("shared", 3), numbered("only_here", 17)});
+  const ChangedFile other =
+      Change("b/y.py").hunk(1, 1, {numbered("shared", 3), numbered("only_there", 17)});
+  CHECK(among(7, one, other) == Shown{"a/x.py", "b/y.py"});
+  CHECK(among(8, one, other) == Shown{"a/x.py b/y.py"});
+}
+
+TEST_CASE("in a change of 32 files the files of one folder join, in one of 31 they need more") {
+  const ChangedFile one = Change("lib/x.py").hunk(1, 1, {"+only_here"});
+  const ChangedFile other = Change("lib/y.py").hunk(1, 1, {"+only_there"});
+  CHECK(among(31, one, other) == Shown{"lib/x.py", "lib/y.py"});
+  CHECK(among(32, one, other) == Shown{"lib/x.py lib/y.py"});
 }
 
 TEST_CASE("a word held by more than one in sixteen sampled files is common and joins nothing") {
@@ -70,7 +105,7 @@ TEST_CASE("files with no changed lines take no place in the windows that pick pa
   }
   for (const std::uint32_t at : std::views::iota(0U, 8U)) {
     std::string line = "+shared";
-    for (const std::uint32_t own : std::views::iota(0U, 6U)) {
+    for (const std::uint32_t own : std::views::iota(0U, 10U)) {
       line += " own" + std::to_string(at) + std::to_string(own);
     }
     files.push_back(Change("f/h" + std::to_string(at) + "/1.x").hunk(1, 1, {line}));

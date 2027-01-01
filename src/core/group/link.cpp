@@ -20,7 +20,8 @@ namespace {
 using plan_detail::indexes;
 constexpr std::size_t window = 8;
 constexpr std::size_t rarest = 32;
-constexpr double threshold = 0.18 * 65536.0 * 65536.0;
+constexpr double joining_percent = 54.0;
+constexpr double fewest_bits = 3.0;
 constexpr std::uint64_t common_above_one_in = 16;
 
 struct Group {
@@ -72,12 +73,14 @@ std::vector<Pair> scored(const std::vector<Group>& groups, std::span<const std::
       }
     }
   }
+  const double bits = std::max(fewest_bits, static_cast<double>(std::bit_width(groups.size())));
+  const double least = joining_percent * 65536.0 * 65536.0 / (100.0 * bits);
   std::vector<Pair> pairs;
   for (const auto& [first, second] : proposed) {
     const double value =
         static_cast<double>(dot_of(groups[first].entries, groups[second].entries)) /
         static_cast<double>(groups[first].files * groups[second].files);
-    if (value >= threshold) {
+    if (value >= least) {
       pairs.push_back(Pair{.value = value, .first = first, .second = second});
     }
   }
