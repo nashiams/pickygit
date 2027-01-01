@@ -15,6 +15,7 @@ class Session {
   Result<void> take(const Step& step);
   Result<void> read_again();
   const std::string& folder() const;
+  const std::string& notice() const;
   const Repo& repo() const { return *repo_; }
   const Changeset& changes() const { return changes_; }
   const SavedPlan& saved() const { return history_.now; }
@@ -29,5 +30,6 @@ class Session {
   Changeset changes_{};
   EditHistory history_{};
   std::string log_{};
+  std::string notice_{};
 };
 }

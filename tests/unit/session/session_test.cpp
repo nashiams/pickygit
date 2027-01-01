@@ -214,9 +214,12 @@ TEST_CASE("a log or plan file that can't be written gives the path and the syste
     write_file(folder + name + "/keep", "x");
     CHECK(usage_error(Session::open(repo.path())) == message);
     const bool logged = name.starts_with("plan");
-    std::vector<std::string> names{"files.index", "files.index.log", name, "plan.lock"};
+    std::vector<std::string> names{name, "plan.lock"};
     if (logged) {
-      names.insert(names.begin() + 2, "ops.jsonl");
+      names.insert(names.begin(), "ops.jsonl");
+    }
+    if (name != "ops.jsonl") {
+      names.insert(names.begin(), {"files.index", "files.index.log"});
     }
     CHECK(kept_in(folder) == names);
     remove_file(folder + name + "/keep");

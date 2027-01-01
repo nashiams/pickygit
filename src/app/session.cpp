@@ -10,7 +10,9 @@
 #include <vector>
 
 #include "app/changeset.hpp"
+#include "app/finish.hpp"
 #include "app/folder.hpp"
+#include "app/patiently.hpp"
 #include "app/session.hpp"
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
@@ -77,7 +79,17 @@ Result<Session> Session::open(const std::string& path) {
   }
   Session session(*found);
   return session.folder_.create()
-      .and_then([&] { return session.folder_.locked([&] { return session.load(); }); })
+      .and_then([&] {
+        return session.folder_.locked([&] {
+          return patiently([&] { return finish_apply(*session.repo_, session.folder_); })
+              .and_then([&](bool finished) {
+                session.notice_ =
+                    finished ? "finished an apply that was broken off; your files are untouched"
+                             : "";
+                return session.load();
+              });
+        });
+      })
       .transform([&session] { return std::move(session); });
 }
 
@@ -170,8 +182,13 @@ Result<void> Session::take(const Step& step) {
 }
 
 Result<void> Session::read_again() {
-  return open(repo_->git.folder).transform([this](Session fresh) { *this = std::move(fresh); });
+  return open(repo_->git.folder).transform([this](Session fresh) {
+    *this = std::move(fresh);
+    notice_.clear();
+  });
 }
 
 const std::string& Session::folder() const { return repo_->git.folder; }
+
+const std::string& Session::notice() const { return notice_; }
 }
