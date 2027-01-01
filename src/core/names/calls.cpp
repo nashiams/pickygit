@@ -1,12 +1,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
-#include <unordered_set>
 #include <vector>
 
 #include "core/group/group.hpp"
@@ -17,7 +15,6 @@ namespace pickygit::names_detail {
 namespace {
 constexpr std::ptrdiff_t deepest = 32;
 constexpr std::size_t crowd = 32;
-constexpr std::size_t most_alike = 256;
 
 struct Reader {
   const Calls& calls;
@@ -45,16 +42,16 @@ void keep_under(Index& index, std::size_t most) {
   std::erase_if(index, [most](const auto& entry) { return entry.second.size() > most; });
 }
 
-bool in_path(char letter) {
+constexpr auto in_path = [](char letter) {
   return letter == '_' || (letter >= '-' && letter <= '9') || (letter >= 'a' && letter <= 'z') ||
          (letter >= 'A' && letter <= 'Z');
-}
+};
 
 std::string slashed(std::string_view text) {
   std::string path;
   for (const char letter : text) {
     if (letter == ':' && path.ends_with(':')) {
-      path.back() = path.size() > 1 && in_path(path[path.size() - 2]) ? '/' : ' ';
+      path.back() = path.size() > 1 ? '/' : ' ';
     } else {
       path += letter == '\\' ? '/' : letter;
     }
@@ -62,15 +59,20 @@ std::string slashed(std::string_view text) {
   return path;
 }
 
-std::unordered_set<std::string_view> tokens_in(std::string_view text) {
-  std::unordered_set<std::string_view> tokens;
-  for (const std::string_view run : runs_of(text, [](char letter) { return in_path(letter); })) {
-    const std::string_view token = run.substr(0, run.find_last_not_of("-./") + 1);
-    if (std::ranges::any_of(token, [](char letter) { return letter >= '-' && letter <= '/'; })) {
-      tokens.insert(token);
-    }
-  }
-  return tokens;
+constexpr auto joins = [](char letter) {
+  return (letter >= '-' && letter <= '/') || letter == ':' || letter == '\\';
+};
+
+WordSet ways_in(std::string_view text) {
+  WordSet ways;
+  each_run(
+      text, [](char letter) { return in_path(letter) || joins(letter); },
+      [&ways](std::string_view run) {
+        if (std::ranges::any_of(run, joins)) {
+          ways.insert(run);
+        }
+      });
+  return ways;
 }
 
 std::string from_folder(std::string_view folder, std::string_view way) {
@@ -154,8 +156,6 @@ void put(Index& index, std::string_view key, std::uint32_t at) {
   }
 }
 
-void thin(Index& index) { keep_under(index, most_alike); }
-
 Calls calls_of(const Names& paths, const Paths& shared) {
   Calls calls{.names_of = std::vector<std::vector<Name>>(paths.size())};
   for (const std::uint32_t at : plan_detail::indexes(paths.size())) {
@@ -187,36 +187,34 @@ Calls calls_of(const Names& paths, const Paths& shared) {
       put(calls.folders, part, at);
     }
   }
-  thin(calls.paths);
-  thin(calls.tails);
+  keep_under(calls.paths, most_alike);
+  keep_under(calls.tails, most_alike);
   keep_under(calls.names, crowd);
   keep_under(calls.folders, crowd);
   return calls;
 }
 
-Heard named_in(std::string_view text, const Names& words, std::string_view by, const Calls& calls) {
+Heard named_in(std::string_view text, const WordSet& words, std::string_view by,
+               const Calls& calls) {
   Reader reader{.calls = calls,
                 .stem = stem_of(by),
                 .folder = folder_in(by),
                 .home = parts_of(folder_in(by))};
-  Names known;
-  std::ranges::copy_if(words, std::back_inserter(known), [&calls](std::string_view word) {
-    return calls.names.contains(word) || calls.folders.contains(word);
-  });
-  sort_once(known);
-  for (const std::string_view word : known) {
+  for (const std::string_view word : words) {
     hear_name(reader, word);
     if (!reader.home.contains(word)) {
       hear(reader, calls.folders, word, Clarity::folder);
     }
   }
-  const std::string slashes = slashed(text);
-  for (const std::string_view token : tokens_in(slashes)) {
-    if (token.contains('/')) {
-      follow(reader, token);
-    } else {
-      follow_dots(reader, token);
-    }
+  for (const std::string_view way : ways_in(text)) {
+    each_run(slashed(way), in_path, [&reader](std::string_view run) {
+      const std::string_view token = run.substr(0, run.find_last_not_of("-./") + 1);
+      if (token.contains('/')) {
+        follow(reader, token);
+      } else if (token.find_first_of("-.") != std::string_view::npos) {
+        follow_dots(reader, token);
+      }
+    });
   }
   return reader.heard;
 }

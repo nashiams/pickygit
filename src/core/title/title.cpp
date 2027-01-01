@@ -15,11 +15,14 @@
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/group/group.hpp"
+#include "core/names/calls.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/title/title.hpp"
 
 namespace pickygit {
+using names_detail::stem_of;
+
 namespace {
 constexpr auto known_types = std::to_array<std::string_view>(
     {"build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test"});
@@ -69,11 +72,6 @@ std::string_view folder_name(std::string_view path) {
   }
   folder.remove_suffix(folder.empty() ? 0U : 1U);
   return folder.substr(folder.rfind('/') + 1);
-}
-
-std::string_view stem_of(std::string_view path) {
-  const std::string_view file = path.substr(path.rfind('/') + 1);
-  return file.substr(0, file.rfind('.') == 0 ? file.size() : file.rfind('.'));
 }
 
 bool is_doc(std::string_view path) {

@@ -36,6 +36,12 @@ TEST_CASE("a file that loses a word waits for the file that stops naming it too"
                   rewritten("old-part.js", before, after)}) == Shown{"old-part.js > main.js"});
 }
 
+TEST_CASE("a file waits only for what it both names and uses itself") {
+  CHECK(waits_in({rewritten("a.js", "", "util\nrender()\n"), rewritten("b.js", "", "render()\n"),
+                  rewritten("c.js", "", "util\n"),
+                  rewritten("util.js", "", "function render() {}\n")}) == Shown{"a.js > util.js"});
+}
+
 TEST_CASE("only a word that is new to the whole file ties the files that use it") {
   CHECK(waits_in(
             {rewritten("lib/text.rb", "def trim(line)\nend\n", "def trim(line)\nend\ntrim(line)\n"),

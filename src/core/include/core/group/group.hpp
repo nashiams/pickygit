@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 #include "core/diff/diff.hpp"
@@ -26,17 +27,16 @@ struct Documents {
 using Weights = std::map<std::string, std::uint64_t, std::less<>>;
 std::string folded(std::string_view text);
 std::string lines_of(const FileDiff& diff, char sign);
-template <typename Letters>
-std::vector<std::string_view> runs_of(std::string_view text, Letters inside) {
-  std::vector<std::string_view> runs;
+template <typename Letters, typename Visit>
+void each_run(std::string_view text, Letters inside, Visit visit) {
   for (auto from = std::ranges::find_if(text, inside); from != text.end();) {
     const auto to = std::find_if_not(from, text.end(), inside);
-    runs.emplace_back(from, to);
+    visit(std::string_view(from, to));
     from = std::find_if(to, text.end(), inside);
   }
-  return runs;
 }
-std::vector<std::string_view> written_in(std::string_view text);
+using WordSet = std::unordered_set<std::string_view>;
+WordSet written_in(std::string_view text);
 std::vector<std::string> words_in(std::string_view text);
 std::vector<std::size_t> sample_picks(std::size_t blobs);
 std::vector<std::size_t> sample_within(std::span<const std::uint64_t> sizes);

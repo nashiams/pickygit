@@ -77,7 +77,7 @@ TEST_CASE("the base sample takes every blob up to 256, then 256 spread evenly") 
 }
 
 TEST_CASE("words are found as they are written, without the digits before them") {
-  CHECK(written_in("Abc _uv 12 9tuv\nAbc") == Views{"Abc", "_uv", "tuv", "Abc"});
+  CHECK(written_in("Abc _uv 12 9tuv\nAbc") == WordSet{"Abc", "_uv", "tuv"});
   CHECK(written_in("").empty());
 }
 

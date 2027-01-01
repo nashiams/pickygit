@@ -3,11 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -35,7 +33,7 @@ constexpr std::uint64_t common_above_one_in = 16;
 using Ties = std::map<std::pair<std::uint32_t, std::uint32_t>, Clarity>;
 struct Part {
   std::string lines{};
-  Names words{};
+  WordSet words{};
   Heard whole{};
   Heard changed{};
 };
@@ -75,8 +73,8 @@ Documents held_outside(std::span<const Side> sides, const Sample& sample, const 
   return documents_of(texts, asked, Letters::kept);
 }
 
-void read(Side& side, std::uint32_t at, std::string_view text, const Names& words,
-          const Names& others, const Documents& held) {
+void read(Side& side, std::uint32_t at, std::string_view text, const WordSet& words,
+          const WordSet& others, const Documents& held) {
   Part& part = side.parts[at];
   part.whole = names_detail::named_in(text, words, side.paths[at], side.calls);
   part.changed = names_detail::named_in(part.lines, part.words, side.paths[at], side.calls);
@@ -85,47 +83,41 @@ void read(Side& side, std::uint32_t at, std::string_view text, const Names& word
   std::erase_if(part.words, [&held](std::string_view word) {
     return word.size() < shortest_word || common(held, word, held.count / common_above_one_in);
   });
-  sort_once(part.words);
-  std::unordered_set<std::string_view> gained;
-  if (!text.empty()) {
-    gained.insert(part.words.begin(), part.words.end());
-  }
-  for (const std::string_view word : others) {
-    gained.erase(word);
-  }
-  for (const std::string_view word : gained) {
-    names_detail::put(side.gained, word, at);
+  for (const std::string_view word : part.words) {
+    if (!text.empty() && !others.contains(word)) {
+      names_detail::put(side.gained, word, at);
+    }
   }
 }
 
 Clarity how_clearly(const Side& side, std::uint32_t user, std::uint32_t file) {
-  const names_detail::Heard& whole = side.parts[user].whole;
-  const auto found = whole.find(file);
-  return found == whole.end() ? Clarity::none : found->second;
+  const Heard& whole = side.parts[user].whole;
+  return whole.contains(file) ? whole.at(file) : Clarity::none;
 }
 
-void add(Ties& ties, std::pair<std::uint32_t, std::uint32_t> wait, Clarity how) {
-  Clarity& held = ties[wait];
-  held = std::max(held, how);
-}
-
-void add_by_word(Ties& ties, const Side& side, std::uint32_t user) {
-  for (const std::string_view word : side.parts[user].words) {
-    const auto gained = side.gained.find(word);
-    if (gained == side.gained.end()) {
-      continue;
+void add_by_word(Ties& ties, const Side& side) {
+  std::vector<Clarity> named(side.parts.size());
+  std::vector<Clarity> waited(side.parts.size());
+  const auto clarity = [&named](std::uint32_t file) { return named[file]; };
+  for (const std::uint32_t user : indexes(side.parts.size())) {
+    for (const auto& [file, how] : side.parts[user].whole) {
+      const bool clearer = how == Clarity::path || how > how_clearly(side, file, user);
+      named[file] = clearer ? how : Clarity::none;
     }
-    std::set<std::pair<Clarity, std::uint32_t>> named;
-    for (const std::uint32_t file : gained->second) {
-      const Clarity how = how_clearly(side, user, file);
-      if (how == Clarity::path || how > how_clearly(side, file, user)) {
-        named.emplace(how, file);
+    for (const std::string_view word : side.parts[user].words) {
+      const auto gained = side.gained.find(word);
+      if (gained != side.gained.end() && gained->second.size() <= names_detail::most_alike) {
+        const Clarity best = named[std::ranges::max(gained->second, {}, clarity)];
+        for (const std::uint32_t file : gained->second) {
+          waited[file] = named[file] == best ? best : waited[file];
+        }
       }
     }
-    for (const auto& [how, file] : named) {
-      if (how == named.rbegin()->first) {
-        add(ties, {user, file}, how);
+    for (const auto& [file, how] : side.parts[user].whole) {
+      if (waited[file] != Clarity::none) {
+        ties[{user, file}] = how;
       }
+      named[file] = waited[file] = Clarity::none;
     }
   }
 }
@@ -136,7 +128,7 @@ void add_by_name(Ties& ties, const Side& side, std::uint32_t user,
   const auto stands = [&](const names_detail::Name& name) {
     return side.calls.names.contains(name.text) &&
            (name.folder == names_detail::folder_in(side.paths[user]) ||
-            std::ranges::binary_search(part.words, name.text));
+            part.words.contains(name.text));
   };
   for (const auto& [file, how] : part.changed) {
     const FileDiff& diff = files[file].diff;
@@ -145,15 +137,15 @@ void add_by_name(Ties& ties, const Side& side, std::uint32_t user,
         (how == Clarity::word && std::ranges::any_of(side.calls.names_of[file], stands));
     if (clear && (plan_detail::brings_path(diff) || plan_detail::deleted(diff)) &&
         how_clearly(side, file, user) <= how_clearly(side, user, file)) {
-      add(ties, {user, file}, how);
+      ties.emplace(std::pair(user, file), how);
     }
   }
 }
 
 Ties ties_of(const Side& side, std::span<const ChangedFile> files) {
   Ties ties;
+  add_by_word(ties, side);
   for (const std::uint32_t user : indexes(files.size())) {
-    add_by_word(ties, side, user);
     add_by_name(ties, side, user, files);
   }
   return ties;
@@ -203,22 +195,16 @@ Links name_links(std::span<const ChangedFile> files, std::span<const Texts> text
     read(sides[0], at, text[0], words[0], words[1], held);
     read(sides[1], at, text[1], words[1], words[0], held);
   }
-  for (Side& side : sides) {
-    names_detail::thin(side.gained);
-  }
   Ties waits = ties_of(sides[1], files);
   for (const auto& [wait, how] : ties_of(sides[0], files)) {
-    add(waits, {wait.second, wait.first}, how);
+    Clarity& clearest = waits[{wait.second, wait.first}];
+    clearest = std::max(clearest, how);
   }
-  constexpr std::array strongest_first{Clarity::path, Clarity::word, Clarity::folder};
-  Links links{.beside = beside_of(files, sides[1])};
-  for (const Clarity step : strongest_first) {
-    plan_detail::Graph& graph = links.waits.emplace_back(files.size());
-    for (const auto& [wait, how] : waits) {
-      if (how == step) {
-        graph[wait.first].push_back(wait.second);
-      }
-    }
+  constexpr std::size_t strongest = std::to_underlying(Clarity::path);
+  Links links{.waits = std::vector<plan_detail::Graph>(strongest, plan_detail::Graph(files.size())),
+              .beside = beside_of(files, sides[1])};
+  for (const auto& [wait, how] : waits) {
+    links.waits[strongest - std::to_underlying(how)][wait.first].push_back(wait.second);
   }
   return links;
 }

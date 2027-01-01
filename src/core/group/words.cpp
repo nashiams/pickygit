@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "core/diff/diff.hpp"
@@ -36,10 +37,10 @@ constexpr std::size_t binary_prefix = 8000;
 constexpr std::uint64_t largest_sampled_blob = std::uint64_t{1} << 20;
 constexpr std::uint64_t sampled_bytes_at_most = std::uint64_t{16} << 20;
 
-bool in_word(char letter) {
+constexpr auto in_word = [](char letter) {
   return letter == '_' || (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
          (letter >= '0' && letter <= '9');
-}
+};
 }
 
 std::string folded(std::string_view text) {
@@ -63,23 +64,27 @@ std::string lines_of(const FileDiff& diff, char sign) {
   return lines;
 }
 
-std::vector<std::string_view> written_in(std::string_view text) {
-  std::vector<std::string_view> words = runs_of(text, [](char letter) { return in_word(letter); });
-  for (std::string_view& word : words) {
-    word.remove_prefix(std::min(word.find_first_not_of("0123456789"), word.size()));
-  }
-  std::erase_if(words, [](std::string_view word) { return word.empty(); });
+WordSet written_in(std::string_view text) {
+  WordSet words;
+  each_run(text, in_word, [&words](std::string_view run) {
+    run.remove_prefix(std::min(run.find_first_not_of("0123456789"), run.size()));
+    if (!run.empty()) {
+      words.insert(run);
+    }
+  });
   return words;
 }
 
 std::vector<std::string> words_in(std::string_view text) {
   const std::string lower = folded(text);
-  std::vector<std::string_view> words = written_in(lower);
-  std::erase_if(words, [](std::string_view word) {
-    return word.size() < shortest_word || std::ranges::binary_search(keywords, word);
-  });
-  sort_once(words);
-  return std::vector<std::string>(words.begin(), words.end());
+  std::vector<std::string> words;
+  for (const std::string_view word : written_in(lower)) {
+    if (word.size() >= shortest_word && !std::ranges::binary_search(keywords, word)) {
+      words.emplace_back(word);
+    }
+  }
+  std::ranges::sort(words);
+  return words;
 }
 
 std::vector<std::size_t> sample_picks(std::size_t blobs) {
@@ -109,24 +114,24 @@ std::vector<std::size_t> sample_within(std::span<const std::uint64_t> sizes) {
 Documents documents_of(std::span<const std::string_view> texts, std::span<const std::string> asked,
                        Letters letters) {
   Documents documents;
+  std::unordered_map<std::string_view, std::uint64_t> holding;
   for (const std::string& word : asked) {
-    documents.holding.try_emplace(word);
+    holding.try_emplace(word);
   }
   for (const std::string_view text : texts) {
     if (!text.substr(0, binary_prefix).contains('\0')) {
       ++documents.count;
-      const std::string shown = letters == Letters::folded ? folded(text) : std::string(text);
-      std::vector<std::string_view> words = written_in(shown);
-      sort_once(words);
-      for (const std::string_view word : words) {
-        const auto found = documents.holding.find(word);
-        if (found != documents.holding.end()) {
+      const std::string lower = letters == Letters::folded ? folded(text) : std::string();
+      for (const std::string_view word : written_in(letters == Letters::folded ? lower : text)) {
+        const auto found = holding.find(word);
+        if (found != holding.end()) {
           ++found->second;
         }
       }
     }
   }
-  std::erase_if(documents.holding, [](const auto& entry) { return entry.second == 0; });
+  std::erase_if(holding, [](const auto& entry) { return entry.second == 0; });
+  documents.holding.insert(holding.begin(), holding.end());
   return documents;
 }
 }
