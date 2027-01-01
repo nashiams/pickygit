@@ -2,32 +2,16 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "frame/frame.hpp"
 namespace pickygit::tui_detail {
 namespace {
-constexpr std::string_view letters = " msharRAgwbc";
-
 Line border(std::string_view left, std::string_view right, std::size_t inside, Look look) {
   Line line(inside + 2, Cell{"─", look});
   line.front().text = left;
   line.back().text = right;
   return line;
-}
-
-std::string joined(const Canvas& canvas, const auto& shown) {
-  std::vector<std::string> rows(canvas.size.height);
-  for (std::size_t at = 0; at < canvas.cells.size(); ++at) {
-    rows[at / canvas.size.width] += shown(canvas.cells[at]);
-  }
-  std::string out{};
-  for (const std::string& row : rows) {
-    out += row.substr(0, row.find_last_not_of(' ') + 1);
-    out += '\n';
-  }
-  return out;
 }
 }
 
@@ -79,15 +63,5 @@ Line clipped(const std::vector<Span>& spans, std::size_t width) {
   Line cut = rows_in(width - 1)[0];
   cut.push_back({"…", cut.back().look});
   return cut;
-}
-
-std::string text_of(const Canvas& canvas) {
-  return joined(canvas, [](const Cell& cell) -> const std::string& { return cell.text; });
-}
-
-std::string looks_of(const Canvas& canvas) {
-  return joined(canvas, [](const Cell& cell) {
-    return letters[static_cast<std::size_t>(std::to_underlying(cell.look))];
-  });
 }
 }
