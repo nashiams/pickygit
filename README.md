@@ -163,6 +163,32 @@ must not fall below the repository's row in `tests/corpus/scores.tsv`, nor below
 commit per file unless that row gives the reason. `python tools/corpus.py pick <folder>` picks the
 changes again from the repositories fetched into that folder and writes `tests/corpus/changes.tsv`.
 
+### When planning rules disagree
+
+Each planning rule reads only the changed files and says what it wants: these files belong together,
+or this file waits for that one. No rule sees another's answer. `src/core/plan` and `src/core/order`
+settle them in this order:
+
+1. Files that belong together, by path, asset folder or content, stay in one commit.
+2. A file with a new import waits for the file it imports, and a deleted file waits for the files
+   that stop importing it. If such waits close a loop, the loop becomes one commit.
+3. An import that was there before counts too, unless it would close a loop.
+4. A test file without changed lines never joins other files into one commit. If it imports a
+   changed file outside its own group and rule 3 kept all its imports, it goes with the last file
+   it imports. If rule 3 left one out, as when the test and its file import each other, it goes
+   with the first file that needs it, or with the last file it imports if that comes earlier, but
+   never before a file it still waits for.
+
+Two kinds of commits wait for nothing: one with a migration that stays, and one with only assets or
+config, unless it deletes a file. Among the commits that could come next, assets and config go
+before code and migrations go last, by file name. Then the folder of the commit before, the number
+of files that depend on it, new files before edits, and the path decide.
+
+### Calls of git that can run a hook
+
+They write their errors to a file, not to a pipe. A program that a hook leaves running can hold a
+pipe open, and on Windows a hook's shell can't write to the socket that stands in for the pipe.
+
 ## Download
 
 Each release has archives for Windows x64, Linux x64 and macOS on Apple silicon. The Windows build
