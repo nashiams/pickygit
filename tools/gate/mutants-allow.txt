@@ -62,3 +62,6 @@ src/core/plan/groups.cpp	PICKYGIT_ASSERT(groups.of[groups.of[at]] == groups.of[a
 @stage-order	gives two stages of Stage each other's number; stages are only compared for being the same, never by order or number
 src/apply/include/apply/preparation.hpp	enum class Stage { titles, trees, builds, ready };	enum class Stage { titles, builds, trees, ready };	@stage-order
 src/apply/include/apply/preparation.hpp	enum class Stage { titles, trees, builds, ready };	enum class Stage { titles, trees, ready, builds };	@stage-order
+src/app/include/app/patiently.hpp	for ([[maybe_unused]] const int turn : std::views::iota(0, 40)) {	for ([[maybe_unused]] const int turn : std::views::iota(0, 41)) {	allows one more try; 40 pauses of 50 ms already use up the 2 s, so the clock stops the loop before it
+src/app/include/app/patiently.hpp	if (!result && std::chrono::steady_clock::now() < end) {	if (!result && std::chrono::steady_clock::now() <= end) {	tries once more if the clock stands on the last nanosecond of the 2 s, which no test can hit
+src/app/include/app/patiently.hpp	std::this_thread::sleep_for(std::chrono::milliseconds(50));	std::this_thread::sleep_for(std::chrono::milliseconds(51));	pauses 51 ms, not 50, between two tries; the 2 s and the outcome stay the same

@@ -1,5 +1,4 @@
 #include <cerrno>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -8,21 +7,17 @@
 #include <functional>
 #include <ios>
 #include <ostream>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <thread>
 
 #include "app/folder.hpp"
+#include "app/patiently.hpp"
 #include "core/base.hpp"
 #include "git/repo.hpp"
 #include "system.hpp"
 namespace pickygit {
 namespace {
-constexpr std::chrono::seconds lock_wait{2};
-constexpr std::chrono::milliseconds lock_pause{10};
-
 std::unexpected<Error> cannot(std::string_view verb, const SavedFolder& folder,
                               std::string_view file, const std::string& reason) {
   return std::unexpected(Error{Exit::usage, "cannot " + std::string(verb) + " " + folder.name +
@@ -94,24 +89,19 @@ Result<void> SavedFolder::create() const {
   return {};
 }
 
-Result<void> SavedFolder::locked(const std::function<Result<void>()>& work) const {
-  const auto began = std::chrono::steady_clock::now();
-  const std::expected<int, std::error_code> busy = std::unexpected(std::error_code());
-  std::expected<int, std::error_code> lock = busy;
-  for (const auto pause : std::views::iota(std::chrono::seconds::rep{}, lock_wait / lock_pause)) {
-    if (lock == busy) {
-      std::this_thread::sleep_until(began + pause * lock_pause);
-      lock = app_detail::try_lock(path / "plan.lock");
-    }
-  }
+Result<Lock> SavedFolder::hold(std::string_view file, const std::string& busy) const {
+  const app_detail::Locked lock = app_detail::try_lock(path / file);
   if (!lock) {
-    return cannot("write", *this, "plan.lock",
-                  lock == busy ? "another pickygit is writing; try again when it's done"
-                               : lock.error().message());
+    return cannot("write", *this, file, lock.error() ? lock.error().message() : busy);
   }
-  const Result<void> result = work();
-  app_detail::unlock(*lock);
-  return result;
+  return *lock;
+}
+
+Result<void> SavedFolder::locked(const std::function<Result<void>()>& work) const {
+  return patiently([this] {
+           return hold("plan.lock", "another pickygit is writing; try again when it's done");
+         })
+      .and_then([&work](const Lock&) { return work(); });
 }
 
 Result<std::string> SavedFolder::read(std::string_view file) const {
@@ -138,6 +128,21 @@ Result<void> SavedFolder::cut(std::string_view file, std::size_t size) const {
   std::error_code error;
   std::filesystem::resize_file(path / file, size, error);
   return written(*this, file, error);
+}
+
+Result<void> SavedFolder::remove(std::string_view file) const {
+  std::error_code error;
+  static_cast<void>(std::filesystem::remove(path / file, error));
+  return written(*this, file, error);
+}
+
+SavedFolder SavedFolder::inside(const std::string& folder) const {
+  return {.path = path / folder, .name = name + "/" + folder};
+}
+
+std::string SavedFolder::file(std::string_view file) const {
+  const std::u8string text = (path / file).generic_u8string();
+  return {text.begin(), text.end()};
 }
 
 SavedFolder saved_folder(const Repo& repo) {
