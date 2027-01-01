@@ -113,7 +113,7 @@ std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
   order_detail::drop_cycle_closers(imports, next, group);
   const Joins joins = joins_of(files, group, imported, next);
   reroute(joins, next, group);
-  order_detail::merge_cycles(next, group);
+  group = order_detail::loops_of(next, group);
   split_hubs(next, group, files.size());
   std::vector<std::uint32_t> placed = ordered(keys_of(files));
   std::erase_if(placed, [&joins](std::uint32_t at) { return joins.into[at] != at; });

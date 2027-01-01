@@ -96,7 +96,7 @@ struct Joins {
   std::vector<std::uint32_t> into{};
   Graph hubs{};
 };
-Joins joins_of(std::span<const ChangedFile> files, std::span<std::uint32_t> group,
+Joins joins_of(std::span<const ChangedFile> files, std::vector<std::uint32_t>& group,
                const Graph& imports, const Graph& next);
 void reroute(const Joins& joins, Graph& next, std::vector<std::uint32_t>& group);
 void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t files);

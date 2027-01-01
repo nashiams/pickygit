@@ -53,8 +53,8 @@ std::vector<std::uint32_t> mates(Graph next, const CommitNumbers& numbers, std::
       next[file].push_back(before + numbers.first[file]);
     }
   }
-  std::vector<std::uint32_t> ring = plan_detail::index_list(next.size());
-  order_detail::merge_cycles(next, ring);
+  const std::vector<std::uint32_t> ring =
+      order_detail::loops_of(next, plan_detail::index_list(next.size()));
   std::vector<std::uint32_t> above(ring.size());
   std::vector<std::uint32_t> mate(commits);
   for (const std::uint32_t at : indexes(commits) | std::views::reverse) {

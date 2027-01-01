@@ -22,7 +22,7 @@ struct Imports {
   Graph added{};
   Graph kept{};
 };
-void merge_cycles(const Graph& next, std::span<std::uint32_t> group);
+std::vector<std::uint32_t> loops_of(const Graph& next, std::span<const std::uint32_t> group);
 void drop_cycle_closers(const Imports& imports, Graph& next, std::span<const std::uint32_t> group);
 Ties ties_of(std::span<const ChangedFile> files, std::span<const std::uint32_t> group,
              const Graph& next);

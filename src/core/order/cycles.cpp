@@ -68,7 +68,7 @@ void take(std::vector<bool>& merged, std::vector<std::uint32_t>& work, std::uint
 }
 }
 
-void merge_cycles(const Graph& next, std::span<std::uint32_t> group) {
+std::vector<std::uint32_t> loops_of(const Graph& next, std::span<const std::uint32_t> group) {
   Graph after(group.size());
   Graph before(group.size());
   for (const std::uint32_t from : indexes(group.size())) {
@@ -77,6 +77,7 @@ void merge_cycles(const Graph& next, std::span<std::uint32_t> group) {
       before[group[to]].push_back(group[from]);
     }
   }
+  std::vector<std::uint32_t> loop(group.begin(), group.end());
   std::vector<bool> merged(group.size());
   for (const std::uint32_t head : finish_order(after) | std::views::reverse) {
     std::vector<std::uint32_t> work;
@@ -90,15 +91,15 @@ void merge_cycles(const Graph& next, std::span<std::uint32_t> group) {
       }
     }
     for (const std::uint32_t member : work) {
-      plan_detail::unite(group, member, head);
+      plan_detail::unite(loop, member, head);
     }
   }
-  plan_detail::flatten(group);
+  plan_detail::flatten(loop);
+  return loop;
 }
 
 void drop_cycle_closers(const Imports& imports, Graph& next, std::span<const std::uint32_t> group) {
-  std::vector<std::uint32_t> cycle(group.begin(), group.end());
-  merge_cycles(next, cycle);
+  const std::vector<std::uint32_t> cycle = loops_of(next, group);
   for (const std::uint32_t from : indexes(imports.kept.size())) {
     std::vector<std::uint32_t>& out = next[from];
     const auto kept = out.begin() + static_cast<std::ptrdiff_t>(imports.added[from].size());

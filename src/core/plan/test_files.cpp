@@ -66,10 +66,10 @@ bool is_test(const ChangedFile& file) {
          (named || within.contains("/tests/") || within.contains("/test/"));
 }
 
-Joins joins_of(std::span<const ChangedFile> files, std::span<std::uint32_t> group,
+Joins joins_of(std::span<const ChangedFile> files, std::vector<std::uint32_t>& group,
                const Graph& imports, const Graph& next) {
   const std::vector<bool> only = tests_only(files, group);
-  order_detail::merge_cycles(tests_between(only, next, group), group);
+  group = order_detail::loops_of(tests_between(only, next, group), group);
   const std::vector<bool> joining = joining_of(only, imports, group);
   const auto hubs = static_cast<std::uint32_t>(next.size());
   Joins joins{.into = {}, .hubs = Graph(next.size())};
