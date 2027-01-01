@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <ranges>
@@ -16,45 +17,6 @@ namespace pickygit::order_detail {
 using plan_detail::indexes;
 
 namespace {
-struct Dag {
-  Graph after;
-  std::vector<std::uint32_t> sources;
-  std::vector<std::uint32_t> order;
-};
-
-Dag dag_of(const Graph& next, std::span<const std::uint32_t> group) {
-  Dag dag{.after = Graph(group.size()), .sources = {}, .order = {}};
-  std::vector<std::uint32_t> waits(group.size());
-  for (const std::uint32_t from : indexes(group.size())) {
-    for (const std::uint32_t to : next[from]) {
-      if (group[from] != group[to]) {
-        if (dag.after[group[from]].empty()) {
-          dag.sources.push_back(group[from]);
-        }
-        dag.after[group[from]].push_back(group[to]);
-        ++waits[group[to]];
-      }
-    }
-  }
-  for (const std::uint32_t node : dag.sources) {
-    if (waits[node] == 0) {
-      dag.order.push_back(node);
-    }
-  }
-  for (const std::uint32_t step : indexes(group.size())) {
-    if (step == dag.order.size()) {
-      break;
-    }
-    for (const std::uint32_t to : dag.after[dag.order[step]]) {
-      --waits[to];
-      if (waits[to] == 0) {
-        dag.order.push_back(to);
-      }
-    }
-  }
-  return dag;
-}
-
 std::vector<std::vector<std::uint32_t>> classes_of(const Graph& forward,
                                                    std::span<const std::uint32_t> counted) {
   std::map<std::vector<std::uint32_t>, std::uint32_t> class_of;
@@ -110,28 +72,38 @@ std::vector<std::int64_t> reach_counts(const Graph& forward,
 namespace {
 std::vector<std::int64_t> dependents_of(const Graph& next, std::span<const std::uint32_t> group,
                                         std::size_t files) {
-  const Dag dag = dag_of(next, group);
-  const auto size = static_cast<std::uint32_t>(dag.order.size());
-  std::vector<std::uint32_t> slot(group.size());
-  for (const std::uint32_t at : indexes(size)) {
-    slot[dag.order[at]] = at;
-  }
-  Graph forward(size);
-  for (const std::uint32_t at : indexes(size)) {
-    for (const std::uint32_t to : dag.after[dag.order[at]]) {
-      forward[at].push_back(slot[to]);
+  Graph after(group.size());
+  std::vector<bool> tied(group.size());
+  for (const std::uint32_t from : indexes(group.size())) {
+    for (const std::uint32_t to : next[from]) {
+      if (group[from] != group[to]) {
+        after[group[from]].push_back(group[to]);
+        tied[group[from]] = true;
+        tied[group[to]] = true;
+      }
     }
   }
+  std::vector<std::uint32_t> order;
+  std::ranges::copy_if(finish_order(after) | std::views::reverse, std::back_inserter(order),
+                       [&tied](std::uint32_t node) { return tied[node]; });
+  std::vector<std::uint32_t> slot(group.size());
   std::vector<std::uint32_t> counted;
-  for (const std::uint32_t node : dag.sources) {
-    if (node < files) {
-      counted.push_back(slot[node]);
+  for (const std::uint32_t at : indexes(order.size())) {
+    slot[order[at]] = at;
+    if (order[at] < files) {
+      counted.push_back(at);
+    }
+  }
+  Graph forward(order.size());
+  for (const std::uint32_t at : indexes(order.size())) {
+    for (const std::uint32_t to : after[order[at]]) {
+      forward[at].push_back(slot[to]);
     }
   }
   const std::vector<std::int64_t> count = reach_counts(forward, counted);
   std::vector<std::int64_t> dependents(group.size());
-  for (const std::uint32_t at : indexes(size)) {
-    dependents[dag.order[at]] = count[at];
+  for (const std::uint32_t at : indexes(order.size())) {
+    dependents[order[at]] = count[at];
   }
   return dependents;
 }

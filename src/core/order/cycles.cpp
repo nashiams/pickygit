@@ -47,6 +47,14 @@ void finish_from(const Graph& after, Search& search, std::size_t steps) {
   }
 }
 
+void take(std::vector<bool>& merged, std::vector<std::uint32_t>& work, std::uint32_t node) {
+  if (!merged[node]) {
+    merged[node] = true;
+    work.push_back(node);
+  }
+}
+}
+
 std::vector<std::uint32_t> finish_order(const Graph& after) {
   std::size_t edges{};
   for (const std::vector<std::uint32_t>& out : after) {
@@ -58,14 +66,6 @@ std::vector<std::uint32_t> finish_order(const Graph& after) {
     finish_from(after, search, after.size() + edges);
   }
   return search.done;
-}
-
-void take(std::vector<bool>& merged, std::vector<std::uint32_t>& work, std::uint32_t node) {
-  if (!merged[node]) {
-    merged[node] = true;
-    work.push_back(node);
-  }
-}
 }
 
 std::vector<std::uint32_t> loops_of(const Graph& next, std::span<const std::uint32_t> group) {
