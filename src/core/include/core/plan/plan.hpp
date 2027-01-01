@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "core/diff/diff.hpp"
-#include "core/imports/imports.hpp"
 namespace pickygit {
 struct Documents;
 template <typename Item>
@@ -21,17 +20,21 @@ void sort_once(std::vector<Item>& items) {
   items.erase(repeated.begin(), repeated.end());
 }
 struct Links;
+struct TestName {
+  std::string_view prefix{};
+  std::string_view suffix{};
+};
+struct Language {
+  std::vector<TestName> tests{};
+};
 struct ChangedFile {
   FileDiff diff{};
   bool code{};
   bool binary{};
   bool link{};
   bool whole{};
-  std::vector<Import> imports{};
-  std::vector<Import> old_imports{};
   std::uint64_t new_bytes{};
   std::optional<Language> language{};
-  std::optional<Language> old_language{};
 };
 struct Piece {
   std::uint32_t slot{};
