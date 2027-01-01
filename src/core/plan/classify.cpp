@@ -51,22 +51,6 @@ bool migration(const ChangedFile& file) {
   return ('/' + file.diff.new_path).contains("/migrations/");
 }
 
-bool is_test(const ChangedFile& file) {
-  const std::string& path = file.diff.new_path;
-  const std::string base = path.substr(folder_of(path).size());
-  const std::string within = '/' + path;
-  const bool named =
-      file.language
-          .transform([&base](const Language& language) {
-            return std::ranges::any_of(language.tests, [&base](const TestName& name) {
-              return base.starts_with(name.prefix) && base.ends_with(name.suffix);
-            });
-          })
-          .value_or(false);
-  return file.code && !file.binary && !file.link && !migration(file) &&
-         (named || within.contains("/tests/") || within.contains("/test/"));
-}
-
 Wants wants_of(std::span<const ChangedFile> files, const Documents& documents, const Links& links) {
   return Wants{.together = {path_groups(files), asset_groups(files),
                             content_groups(files, documents), links.beside},

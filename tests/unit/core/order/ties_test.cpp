@@ -208,10 +208,9 @@ TEST_CASE("the folder after a commit with tests is that of its first non-test fi
              Change("lib/s_test.py").uses({"tests/h.py"}), Change("tests/h.py").uses({"src/a.py"}),
              Change("z/k.py").uses({"src/a.py"}), Change("src/b.py"), Change("lib/c.py")}) ==
       Shown{"lib/s_test.py src/a.py tests/h.py", "src/b.py", "lib/c.py", "z/k.py"});
-  CHECK(
-      shown({deleted("x_test.go"), added("x_test.go/b.go"), Change("z.go").uses({"x_test.go/b.go"}),
-             Change("a/k.go").uses({"x_test.go/b.go"})}) ==
-      Shown{"x_test.go x_test.go/b.go", "a/k.go", "z.go"});
+  CHECK(shown({deleted("x"), added("x/b_test.go"), Change("z.go").uses({"x/b_test.go"}),
+               Change("a/k.go").uses({"x/b_test.go"})}) ==
+        Shown{"x x/b_test.go", "z.go", "a/k.go"});
 }
 
 TEST_CASE("the folder after a commit of tests only is that of its first test") {

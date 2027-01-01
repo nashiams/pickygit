@@ -31,8 +31,7 @@ ChangedFile describe(FileDiff diff, const FileText& text) {
                    .link = link,
                    .whole = text.old_text.starts_with(lfs_pointer),
                    .new_bytes = text.new_bytes};
-  file.language = language_of(file.diff.new_path);
-  file.code = !file.binary && file.language.has_value();
+  file.code = !file.binary && is_code(file.diff.new_path);
   return file;
 }
 }

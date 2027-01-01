@@ -26,10 +26,6 @@ struct Reader {
 
 std::string_view base_in(std::string_view path) { return path.substr(path.rfind('/') + 1); }
 
-std::string_view without_ending(std::string_view path) {
-  return path.substr(0, path.size() - base_in(path).size() + stem_of(path).size());
-}
-
 Paths parts_of(std::string_view folder) {
   Paths parts;
   for (const auto part : folder | std::views::split('/')) {
@@ -147,6 +143,10 @@ std::string_view stem_of(std::string_view path) {
   const std::string_view base = base_in(path);
   const std::size_t dot = base.rfind('.');
   return base.substr(0, dot == 0 ? base.size() : dot);
+}
+
+std::string_view without_ending(std::string_view path) {
+  return path.substr(0, path.size() - base_in(path).size() + stem_of(path).size());
 }
 
 void put(Index& index, std::string_view key, std::uint32_t at) {

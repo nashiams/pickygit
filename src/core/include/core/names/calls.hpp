@@ -26,6 +26,7 @@ enum class Clarity : std::uint8_t { none, folder, word, path };
 using Heard = std::map<std::uint32_t, Clarity>;
 std::string_view folder_in(std::string_view path);
 std::string_view stem_of(std::string_view path);
+std::string_view without_ending(std::string_view path);
 void put(Index& index, std::string_view key, std::uint32_t at);
 Calls calls_of(const Names& paths, const Paths& shared);
 Heard named_in(std::string_view text, const WordSet& words, std::string_view by,

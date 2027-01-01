@@ -41,7 +41,7 @@ std::vector<Key> keys_of(std::span<const ChangedFile> files, std::span<const std
   std::vector<bool> edits(files.size());
   for (const std::uint32_t at : indexes(files.size())) {
     const std::string& path = files[at].diff.new_path;
-    paths[group[at]].emplace(plan_detail::is_test(files[at]), path);
+    paths[group[at]].emplace(files[at].test, path);
     if (migration(files[at])) {
       migrations[group[at]].insert(path.substr(folder_of(path).size()));
     }

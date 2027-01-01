@@ -17,7 +17,7 @@
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/problems.hpp"
-#include "lang/lang.hpp"
+#include "core/plan/test_files.hpp"
 
 namespace pickygit {
 inline std::string times(const std::string& unit, int count) {
@@ -53,7 +53,7 @@ class Change {
                 FileDiff{
                     .old_path = path, .new_path = path, .old_mode = "100644", .new_mode = "100644"},
             .code = true,
-            .language = language_of(path)} {}
+            .test = names_test(path, {"test", "tests", "spec"})} {}
 
   Change& from(const std::string& path) {
     file_.diff.old_path = path;

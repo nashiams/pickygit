@@ -20,13 +20,6 @@ void sort_once(std::vector<Item>& items) {
   items.erase(repeated.begin(), repeated.end());
 }
 struct Links;
-struct TestName {
-  std::string_view prefix{};
-  std::string_view suffix{};
-};
-struct Language {
-  std::vector<TestName> tests{};
-};
 struct ChangedFile {
   FileDiff diff{};
   bool code{};
@@ -34,7 +27,7 @@ struct ChangedFile {
   bool link{};
   bool whole{};
   std::uint64_t new_bytes{};
-  std::optional<Language> language{};
+  bool test{};
 };
 struct Piece {
   std::uint32_t slot{};
@@ -100,7 +93,6 @@ auto inside(auto& paths, const std::string& folder) {
 bool migration(const ChangedFile& file);
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other);
 void flatten(std::span<std::uint32_t> group);
-bool is_test(const ChangedFile& file);
 std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile> files);
 }
 }

@@ -94,7 +94,7 @@ std::string verb_of(const FileDiff& diff, const Holding& holding) {
 Holding main_of(std::span<const ChangedFile> files, std::span<const Holding> held) {
   return std::ranges::min(held, {}, [&files](const Holding& holding) {
     const ChangedFile& file = files[holding.file];
-    return std::tuple(!file.code || plan_detail::is_test(file),
+    return std::tuple(!file.code || file.test,
                       -static_cast<std::int64_t>(holding.added + holding.removed),
                       std::string_view(file.diff.new_path));
   });
@@ -142,7 +142,7 @@ std::string drafted(std::span<const ChangedFile> files, std::span<const Holding>
   });
   const auto learned = style.types.find(diff.old_path);
   const std::string_view type =
-      all([](const ChangedFile& file, bool) { return plan_detail::is_test(file); })   ? "test"
+      all([](const ChangedFile& file, bool) { return file.test; })                    ? "test"
       : all([](const ChangedFile& file, bool) { return is_doc(file.diff.new_path); }) ? "docs"
       : config                                                                        ? "chore"
       : verb == "add" || learned == style.types.end()                                 ? "feat"

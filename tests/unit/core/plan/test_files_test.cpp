@@ -2,13 +2,20 @@
 
 #include <cstdint>
 #include <ranges>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "changes.hpp"
 #include "core/plan/plan.hpp"
+#include "core/plan/test_files.hpp"
 
 namespace pickygit {
+namespace {
+using Marks = std::set<std::string>;
+using Words = std::vector<std::string>;
+}
+
 TEST_CASE("a test nothing ties to another file stands alone, placed like any edited file") {
   CHECK(shown({Change("m/lonely_test.go"), Change("z/y.go"), Change("a/x.go")}) ==
         Shown{"a/x.go", "m/lonely_test.go", "z/y.go"});
@@ -60,35 +67,56 @@ TEST_CASE("a test that joins an asset commit takes its kind away") {
   CHECK(shown(files) == Shown{"assets/icon.png assets/logo.png assets/logo.test.ts"});
 }
 
-TEST_CASE("each naming convention is recognized, and so is a test folder") {
-  for (const std::string path : {"card-fonts.spec.ts", "a/x.test.ts", "x_test.go", "test_card.py",
-                                 "a/test_x.py", "a/x_test.py", "x_test.cpp", "card.test.cpp",
-                                 "tests/x.cpp", "a/tests/x.cpp", "test/x.go", "a/test/b/x.go"}) {
-    CAPTURE(path);
-    CHECK(plan_detail::is_test(Change(path)));
-  }
-  for (const std::string path :
-       {"xspec.ts", "latest.ts", "xtest.go", "xtest.py", "xtest.cpp", "testing.py", "test_happy",
-        "test_x.ts", "x.spec.py", "unittests/x.cpp", "testsuite/x.cpp", "latest/x.cpp",
-        "testing/x.cpp", "test_dir/x.py", "tests/migrations/x_test.py"}) {
-    CAPTURE(path);
-    CHECK_FALSE(plan_detail::is_test(Change(path)));
-  }
-  for (const std::string extension : {"tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"}) {
-    CAPTURE(extension);
-    CHECK(plan_detail::is_test(Change("a/card.test." + extension)));
-    CHECK(plan_detail::is_test(Change("card.spec." + extension)));
-    CHECK_FALSE(plan_detail::is_test(Change("latest." + extension)));
-    CHECK_FALSE(plan_detail::is_test(Change("xspec." + extension)));
-  }
-  CHECK_FALSE(plan_detail::is_test(Change("src/helpers.cpp").from("test/helpers.cpp")));
+TEST_CASE("a name is split at signs and where capitals begin, in lower case") {
+  CHECK(name_words("HttpTest_file-2b") == Words{"http", "test", "file", "2b"});
+  CHECK(name_words("aB ABc AB A a9Z0") == Words{"a", "b", "abc", "ab", "a", "a9", "z0"});
+  CHECK(name_words("az`AZ{09@b[d/e:f") == Words{"az", "az", "09", "b", "d", "e", "f"});
+  CHECK(name_words("caf\xC3\xA9"
+                   "Bar\x7F\x80") == Words{"caf\xC3\xA9", "bar", "\x80"});
+  CHECK(name_words("") == Words{});
 }
 
-TEST_CASE("data, images and links under tests/ are no tests") {
-  CHECK_FALSE(plan_detail::is_test(config("tests/data.json")));
-  CHECK_FALSE(plan_detail::is_test(asset("tests/logo.png")));
-  CHECK_FALSE(plan_detail::is_test(Change("tests/x_test.py").binary(true)));
-  CHECK_FALSE(plan_detail::is_test(Change("tests/x_test.py").link(true)));
+TEST_CASE("a path is a test's when a word of it is a mark, whatever its ending") {
+  const Marks marks{"test", "tests"};
+  for (const std::string path :
+       {"x_test.go", "test_card.py", "a/x.test.ts", "a/tests/x.zig", "test/b/x.go",
+        "FooTests.swift", "src/HttpTest.java", "test_happy", "a/test-data/x.json", "tests"}) {
+    CAPTURE(path);
+    CHECK(names_test(path, marks));
+  }
+  for (const std::string path : {"latest.ts", "xtest.go", "testing.py", "attest/x.rs", "x.test",
+                                 "testsuite/x.cpp", "card.spec.ts", "a.b/x.tests"}) {
+    CAPTURE(path);
+    CHECK_FALSE(names_test(path, marks));
+  }
+}
+
+TEST_CASE("the mark of tests is learned where fewer than three files say test") {
+  Words paths{"lib/a.rb",       "lib/b.rb",       "lib/c.rb",    "spec/a_spec.rb",
+              "spec/b_spec.rb", "spec/c_spec.rb", "test/one.sh", "test/two.sh"};
+  CHECK(test_marks(paths) == Marks{"spec", "test", "tests"});
+  paths.push_back("test/three.sh");
+  CHECK(test_marks(paths) == Marks{"test", "tests"});
+  CHECK(test_marks(Words{}) == Marks{"test", "tests"});
+}
+
+TEST_CASE("a mark ends three names in one folder that holds it, and the rest of each is a name") {
+  const Marks english{"test", "tests"};
+  CHECK(test_marks(Words{"lib/a.rb", "lib/b.rb", "lib/c.rb", "spec/a_spec.rb", "spec/b_spec.rb",
+                         "spec/d_spec.rb"}) == english);
+  CHECK(test_marks(Words{"src/app.rs", "src/arg.rs", "src/lib.rs", "docs/app.rs/app.rs.html",
+                         "docs/arg.rs/arg.rs.html", "docs/lib.rs/lib.rs.html"}) == english);
+  CHECK(test_marks(Words{"lib/_.js", "spec/spec.js", "spec/spec.ts", "spec/spec.md"}) == english);
+  const Words async{"lib/a.cs",       "lib/b.cs",       "lib/c.cs",       "lib/d.cs",
+                    "lib/a_async.cs", "lib/b_async.cs", "lib/c_async.cs", "lib/d_async.cs"};
+  CHECK(test_marks(async) == english);
+  Words both = async;
+  both.insert(both.end(), {"checks/a_checks.cs", "checks/b_checks.cs", "checks/c_checks.cs"});
+  CHECK(test_marks(both) == Marks{"checks", "test", "tests"});
+  both.insert(both.end(), {"zeta/a_zeta.cs", "zeta/b_zeta.cs", "zeta/c_zeta.cs"});
+  CHECK(test_marks(both) == Marks{"test", "tests", "zeta"});
+  both.push_back("checks/d_checks.cs");
+  CHECK(test_marks(both) == Marks{"checks", "test", "tests"});
 }
 
 TEST_CASE("a test that shares a path with a non-test file stays in that file's commit") {

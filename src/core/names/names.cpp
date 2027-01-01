@@ -154,7 +154,7 @@ Ties ties_of(const Side& side, std::span<const ChangedFile> files) {
 std::vector<std::uint32_t> beside_of(std::span<const ChangedFile> files, const Side& side) {
   std::vector<std::uint32_t> beside = plan_detail::index_list(files.size());
   for (const std::uint32_t at : indexes(files.size())) {
-    if (plan_detail::is_test(files[at]) && !content_file(files[at])) {
+    if (files[at].test && !content_file(files[at])) {
       const std::string_view test = names_detail::stem_of(side.paths[at]);
       std::pair<Clarity, std::size_t> best{Clarity::folder, test.size()};
       for (const auto& [file, how] : side.parts[at].whole) {

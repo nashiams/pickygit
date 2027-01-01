@@ -23,7 +23,7 @@ using plan_detail::indexes;
 constexpr std::uint32_t random_changes = 400;
 
 bool bare_test(const ChangedFile& file) {
-  return plan_detail::is_test(file) && file.diff.hunks.empty() && !plan_detail::deleted(file.diff);
+  return file.test && file.diff.hunks.empty() && !plan_detail::deleted(file.diff);
 }
 
 std::vector<Change> random_change(Chance& chance) {
