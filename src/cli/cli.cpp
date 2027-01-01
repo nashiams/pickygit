@@ -63,7 +63,7 @@ int run_cli(const std::vector<std::string>& args) {
     return refused(session.error());
   }
   if (in_a_terminal() && !dumb_terminal()) {
-    const Result<int> ended = open_screen(std::move(*session));
+    const Result<int> ended = open_screen(std::move(*session), applies);
     return ended ? *ended : refused(ended.error());
   }
   if (!session->notice().empty()) {

@@ -243,6 +243,10 @@ foreach(pty_test IN LISTS pty_tests)
 endforeach()
 add_test(NAME pty.check COMMAND ${Python3_EXECUTABLE} -X utf8 -B ${PROJECT_SOURCE_DIR}/tests/pty/check.py
   $<TARGET_FILE:pickygit_check_probe> ${PROJECT_BINARY_DIR}/pty/check)
+add_test(NAME pty.command COMMAND ${Python3_EXECUTABLE} -X utf8 -B
+  ${PROJECT_SOURCE_DIR}/tests/pty/apply/command.py $<TARGET_FILE:pickygit>
+  $<TARGET_FILE:pickygit_review_probe> ${corpus} ${PROJECT_BINARY_DIR}/pty/command)
+set_tests_properties(pty.command PROPERTIES FIXTURES_REQUIRED corpus)
 foreach(corpus_row IN LISTS corpus_rows)
   string(REGEX MATCH "^[^\t]+" repo "${corpus_row}")
   foreach(corpus_set IN LISTS corpus_sets)

@@ -7,8 +7,11 @@
 #include "screen.hpp"
 #include "tui/tui.hpp"
 namespace pickygit {
-Result<int> open_screen(Session session) {
+Result<int> open_screen(Session session, bool applies) {
   State state = opened(session.changes().files, session.saved().plan, session.changes().style);
+  if (applies) {
+    state = pressed(std::move(state), "m").state;
+  }
   state.uses = read_hint_counts();
   state.message = session.notice();
   return show_repo(session, state).transform([&session, &state] {
