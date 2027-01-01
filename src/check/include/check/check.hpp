@@ -27,5 +27,4 @@ class Program {
   std::shared_ptr<Running> running;
 };
 Result<Program> start(const Command& command);
-std::string build_script(const std::string& command);
 }

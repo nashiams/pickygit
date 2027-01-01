@@ -28,9 +28,4 @@ Result<Program> start(const Command& command) {
   }
   return Program(std::move(*launched));
 }
-
-std::string build_script(const std::string& command) {
-  return "unset $(git rev-parse --local-env-vars)\ntrap : HUP INT TERM\n(\n" + command +
-         "\n)\nexit $?";
-}
 }

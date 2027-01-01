@@ -18,13 +18,6 @@ TEST_CASE("a large exit code is never a success") {
   }
 }
 
-TEST_CASE("a build whose program crashes fails, also behind exec") {
-  const Folder folder = temp_folder();
-  const std::string crash = "cmd //c 'exit -1073741819'";
-  CHECK(code_of(shell(folder.path(), build_script(crash))) == 139);
-  CHECK(code_of(shell(folder.path(), build_script("exec " + crash))) == 139);
-}
-
 TEST_CASE("the files of a dropped program are free at once") {
   const Folder folder = temp_folder();
   const std::string big = "$n = 2e8; $big = q(x) x $n; $| = 1; print qq(up\\n); sleep 120";
