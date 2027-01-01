@@ -213,7 +213,7 @@ TEST_CASE("a split that git's answer does not prove is a bug, and nothing is wri
   const Folder programs = temp_folder();
   const std::string real = "'" + git_in(repo.path()).program + "' \"$@\"";
   make_script(programs.path() + "/git",
-              "#!/bin/sh\ncase \" $* \" in *\" cat-file --batch \"*)\n  " + real +
+              "#!/bin/sh\ncase \" $* \" in *\" cat-file --batch-command \"*)\n  " + real +
                   " | sed 's/^ONE$/ODD/'\n  exit ;;\nesac\nexec " + real + "\n");
   const Variables path({{"PATH", joined({programs.path(), environment("PATH").value_or("")})}});
   Session session = opened(repo.path());

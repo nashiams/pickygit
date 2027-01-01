@@ -241,6 +241,7 @@ Result<std::string> Git::run_lent(const std::vector<std::string>& args) const {
 Result<std::vector<std::string>> Git::exchange(const std::vector<std::string>& args,
                                                const std::vector<std::string>& requests,
                                                Answer answer) const {
+  const bool commands = std::ranges::contains(args, "--batch-command");
   std::string input{};
   for (const std::string& request : requests) {
     input += request;
@@ -249,9 +250,12 @@ Result<std::vector<std::string>> Git::exchange(const std::vector<std::string>& a
     std::vector<std::string> answers{};
     std::string_view rest = out;
     for (const std::string& request : requests) {
-      const std::size_t size = answer_size(rest, request, answer);
+      const std::size_t verb = commands ? request.find(' ') + 1 : 0;
+      const std::string name = request.substr(verb);
+      const std::size_t size =
+          answer_size(rest, name, request.substr(0, verb) == "info " ? Answer::line : answer);
       if (size == 0 || (answers.size() + 1 == requests.size() && size < rest.size())) {
-        return failure(args, "unexpected answer for " + blamed(rest, request, answers));
+        return failure(args, "unexpected answer for " + blamed(rest, name, answers));
       }
       answers.emplace_back(rest.substr(0, size));
       rest.remove_prefix(size);

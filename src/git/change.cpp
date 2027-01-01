@@ -25,9 +25,7 @@ namespace pickygit {
 namespace {
 struct Asked {
   std::vector<std::string> blobs{};
-  std::vector<std::pair<std::size_t, bool>> texts{};
-  std::vector<std::string> sizes{};
-  std::vector<std::size_t> sized{};
+  std::vector<std::pair<std::size_t, bool>> sides{};
   std::vector<std::string> paths{};
 };
 
@@ -98,14 +96,10 @@ Asked ask(std::span<const FileDiff> files, std::map<std::string_view, Listed> li
     std::ranges::copy(file.raw, texts[at].raw.begin());
     for (const auto& [mode, id, side] :
          {std::tuple(new_mode, new_id, true), std::tuple(old_mode, old_id, false)}) {
-      if (!file.binary && stored(mode, id)) {
-        asked.blobs.push_back(std::string(id) + "\n");
-        asked.texts.emplace_back(at, side);
+      if (stored(mode, id) && (side || !file.binary)) {
+        asked.blobs.push_back((file.binary ? "info " : "contents ") + std::string(id) + "\n");
+        asked.sides.emplace_back(at, side);
       }
-    }
-    if (stored(new_mode, new_id)) {
-      asked.sizes.push_back(std::string(new_id) + "\n");
-      asked.sized.push_back(at);
     }
     asked.paths.push_back(files[at].new_path + '\0');
   }
@@ -166,24 +160,19 @@ Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& ch
   }
   std::vector<FileText> texts(files.size());
   const Asked asked = ask(files, listed_of(*out), texts);
-  return repo.git.exchange({"cat-file", "--batch"}, asked.blobs, Answer::object)
-      .and_then([&](std::vector<std::string> answers) {
+  return repo.git.exchange({"cat-file", "--batch-command"}, asked.blobs, Answer::object)
+      .and_then([&](std::vector<std::string> answers) -> Result<std::vector<std::string>> {
         for (std::size_t at = 0; at < answers.size(); ++at) {
-          const auto [file, side] = asked.texts[at];
-          keep_body(answers[at]);
-          (side ? texts[file].new_text : texts[file].old_text) = std::move(answers[at]);
-        }
-        return repo.git.exchange({"cat-file", "--batch-check"}, asked.sizes, Answer::line);
-      })
-      .and_then([&](const std::vector<std::string>& answers) -> Result<std::vector<std::string>> {
-        for (std::size_t at = 0; at < answers.size(); ++at) {
-          std::string_view header = answers[at];
-          header.remove_suffix(1);
+          const auto [file, side] = asked.sides[at];
+          FileText& text = texts[file];
+          const std::string header = answers[at].substr(0, answers[at].find('\n'));
           const auto bytes = to_number<std::uint64_t>(header.substr(header.rfind(' ') + 1));
-          if (!bytes) {
-            return refuse("git cat-file failed: " + std::string(header));
+          if (side && !bytes) {
+            return refuse("git cat-file failed: " + header);
           }
-          texts[asked.sized[at]].new_bytes = *bytes;
+          text.new_bytes = side ? *bytes : text.new_bytes;
+          keep_body(answers[at]);
+          (side ? text.new_text : text.old_text) = std::move(answers[at]);
         }
         return repo.git.exchange({"check-attr", "-z", "--stdin", "filter"}, asked.paths,
                                  Answer::attribute);
