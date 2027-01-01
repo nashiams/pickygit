@@ -10,7 +10,7 @@ struct BranchMove {
   std::optional<std::string> from{};
   std::string to{};
 };
-Result<void> move_branch(const Repo& repo, const BranchMove& move);
+Result<std::string> move_branch(const Repo& repo, const BranchMove& move);
 Result<std::string> index_tree(const Repo& repo);
-Result<void> sync_index(const Repo& repo);
+Result<void> sync_index(const Repo& repo, const std::string& base, const std::string& tip);
 }

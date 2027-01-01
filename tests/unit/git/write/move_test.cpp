@@ -22,14 +22,14 @@ const std::vector<std::string> backups{"for-each-ref", "--format=%(refname) %(ob
 struct Side {
   std::string branch{};
   Repo repo{};
-  std::vector<Result<void>> moved{};
+  std::vector<Result<std::string>> moved{};
 };
 
 std::string child_of(const std::string& folder, const std::string& parent) {
   return said(folder, {"commit-tree", "-p", parent, "-m", "next", parent + "^{tree}"});
 }
 
-std::string repo_changed(const Result<void>& moved) {
+std::string repo_changed(const Result<std::string>& moved) {
   REQUIRE(!moved);
   CHECK(moved.error().exit == Exit::repo_changed);
   return moved.error().message;
@@ -57,13 +57,18 @@ TEST_CASE("a branch moves, its old tip is kept, and the synced index matches the
   const std::string to = "c8289c1030";
   const std::string tip = said(folder.path(), {"rev-parse", to});
   const std::string staged = said(folder.path(), {"write-tree"});
-  CHECK(move_branch(repo, {.branch = "topic", .from = from, .to = tip}));
+  const std::string log = folder.path() + "/.git/pickygit/git.log";
+  write_file(log, "an old error\n");
+  CHECK(move_branch(repo, {.branch = "topic", .from = from, .to = tip}) ==
+        "refs/pickygit/backup/1");
+  CHECK(file_text(log).empty());
   CHECK(said(folder.path(), {"symbolic-ref", "HEAD"}) == "refs/heads/topic");
   CHECK(said(folder.path(), {"rev-parse", "HEAD"}) == tip);
   CHECK(said(folder.path(), backups) == "refs/pickygit/backup/1 " + from);
   CHECK(said(folder.path(), {"log", "-g", "-1", "--format=%gs", "HEAD"}) == "pickygit apply");
+  CHECK(names_in(folder.path() + "/.git/pickygit") == std::vector<std::string>{"git.log"});
   CHECK(index_tree(repo) == staged);
-  CHECK(sync_index(repo));
+  CHECK(sync_index(repo, from, tip));
   CHECK(said(folder.path(), {"status", "--porcelain"}).empty());
   CHECK(index_tree(repo) == said(folder.path(), {"rev-parse", "HEAD^{tree}"}));
 }
@@ -89,8 +94,8 @@ TEST_CASE("the first commits of a branch leave no backup") {
   const std::string tree = said(folder.path(), {"hash-object", "-t", "tree", "-w", "--stdin"});
   const std::string to = said(folder.path(), {"commit-tree", "-m", "first", tree});
   const Repo repo = repo_of(folder.path());
-  CHECK(move_branch(repo, {.branch = "main", .from = {}, .to = to}));
-  CHECK(sync_index(repo));
+  CHECK(move_branch(repo, {.branch = "main", .from = {}, .to = to}) == "");
+  CHECK(sync_index(repo, tree, to));
   CHECK(said(folder.path(), {"for-each-ref", "--format=%(refname) %(objectname)"}) ==
         "refs/heads/main " + to);
   CHECK(said(folder.path(), {"status", "--porcelain"}) == "?? a");
@@ -179,6 +184,21 @@ TEST_CASE("a hook that refuses the move changes nothing and leaves no lock") {
   CHECK(said(folder.path(), backups) == "refs/pickygit/backup/1 " + from);
 }
 
+TEST_CASE("a move that another commit follows at once is still a move") {
+  const Folder folder = empty_repo();
+  write_file(folder.path() + "/a", "x\n");
+  const std::string from = committed(folder.path(), "base");
+  const std::string to = child_of(folder.path(), from);
+  const std::string later = child_of(folder.path(), to);
+  make_script(folder.path() + "/.git/hooks/reference-transaction",
+              "#!/bin/sh\n[ \"$1\" = committed ] && [ ! -f .git/followed ] || exit 0\n"
+              "echo x > .git/followed\ngit update-ref HEAD " +
+                  later + "\n");
+  CHECK(move_branch(repo_of(folder.path()), {.branch = "main", .from = from, .to = to}) ==
+        "refs/pickygit/backup/1");
+  CHECK(said(folder.path(), {"rev-parse", "main"}) == later);
+}
+
 TEST_CASE("two worktrees that move at the same time each keep a backup of every move") {
   constexpr int moves = 4;
   const Folder folder = empty_repo();
@@ -209,7 +229,7 @@ TEST_CASE("two worktrees that move at the same time each keep a backup of every 
     kept += "refs/pickygit/backup/" + std::to_string(number) + "\n";
   }
   for (const Side& side : sides) {
-    for (const Result<void>& one : side.moved) {
+    for (const Result<std::string>& one : side.moved) {
       CHECK(one);
     }
   }
@@ -231,7 +251,7 @@ TEST_CASE("a backup number taken meanwhile is passed over, ten times at most" *
     Repo repo = repo_of(folder.path());
     const Folder fake = temp_folder();
     repo.git.program = busy_git(fake.path(), repo.git.program, others);
-    const Result<void> moved = move_branch(repo, {.branch = "main", .from = from, .to = to});
+    const Result<std::string> moved = move_branch(repo, {.branch = "main", .from = from, .to = to});
     CHECK(moved.has_value() == (others < 10));
     CHECK(said(folder.path(), {"rev-parse", "main"}) == (others < 10 ? to : from));
     CHECK(names_in(folder.path() + "/.git/refs/pickygit/backup").size() == kept);

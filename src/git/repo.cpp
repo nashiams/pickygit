@@ -77,4 +77,8 @@ Result<Repo> find_repo(const Git& git) {
 std::filesystem::path git_path(const Repo& repo, std::string_view name) {
   return native(repo.git.folder) / native(repo.git_dir) / native(name);
 }
+
+Index logged(const Repo& repo, const std::string& index) {
+  return {.file = index, .log = utf8_text(git_path(repo, "pickygit/git.log"))};
+}
 }

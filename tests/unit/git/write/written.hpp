@@ -16,6 +16,7 @@ namespace pickygit {
 inline Repo repo_of(const std::string& folder) {
   const Result<Repo> repo = find_repo(git_in(folder));
   REQUIRE(repo);
+  write_file(utf8_text(git_path(*repo, "pickygit/git.log")), "");
   return *repo;
 }
 

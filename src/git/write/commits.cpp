@@ -11,7 +11,7 @@ Result<GitCommand> message_hook(const Repo& repo, const std::string& tree,
   std::filesystem::remove(native(index + ".lock"), unborn);
   std::filesystem::copy_file(git_path(repo, "index"), native(index),
                              std::filesystem::copy_options::overwrite_existing, unborn);
-  return repo.git.run({"read-tree", "-i", "-m", tree}, {}, {.file = index, .log = {}})
+  return repo.git.run({"read-tree", "-i", "-m", tree}, {}, logged(repo, index))
       .transform([&](const std::string&) {
         return GitCommand{.args = {repo.git.program, "hook", "run", "--ignore-missing",
                                    "commit-msg", "--", message_file},
@@ -25,13 +25,11 @@ Result<bool> signs_commits(const Repo& repo) {
 }
 
 Result<std::string> write_commit(const Repo& repo, const NewCommit& commit, bool sign) {
-  std::vector<std::string> args{"-c", "i18n.commitEncoding=utf8", "commit-tree", commit.tree,
-                                "-F", commit.message_file};
+  std::vector<std::string> args{
+      "-c", "i18n.commitEncoding=utf8", "commit-tree", sign ? "-S" : "--no-gpg-sign", commit.tree,
+      "-F", commit.message_file};
   if (commit.parent) {
     args.insert(args.end(), {"-p", *commit.parent});
-  }
-  if (sign) {
-    args.emplace_back("-S");
   }
   return (sign ? repo.git.run_lent(args) : repo.git.run(args)).transform(one_line);
 }

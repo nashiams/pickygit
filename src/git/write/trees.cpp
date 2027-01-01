@@ -42,7 +42,7 @@ Result<std::vector<Draft>> write_trees(const Repo& repo, const std::optional<std
                                        std::span<const TreeStep> steps) {
   return repo.git
       .run({"-c", "core.ignorecase=false", "fast-import", "--done", "--date-format=now"},
-           stream_of(base, steps))
+           stream_of(base, steps), logged(repo))
       .transform([&](const std::string& out) {
         std::istringstream words(out);
         std::vector<Draft> drafts(steps.size());
