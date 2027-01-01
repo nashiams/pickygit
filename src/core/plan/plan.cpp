@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/plan/phases.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 
@@ -45,7 +46,7 @@ void flatten(std::span<std::uint32_t> group) {
   }
 }
 
-std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files, std::size_t nodes) {
+std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files) {
   std::multimap<std::string, std::uint32_t> paths;
   std::uint32_t at = 0;
   for (const ChangedFile& file : files) {
@@ -53,7 +54,7 @@ std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files, std::
     paths.emplace(file.diff.new_path, at);
     ++at;
   }
-  std::vector<std::uint32_t> group = index_list(nodes);
+  std::vector<std::uint32_t> group = index_list(files.size());
   for (const auto& [path, owner] : paths) {
     for (const auto& [within, other] : inside(paths, path)) {
       unite(group, owner, other);
@@ -61,11 +62,11 @@ std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files, std::
   }
   return group;
 }
-
 }
 
 Plan plan(std::span<const ChangedFile> files, std::span<const std::string> sample) {
-  const std::vector<std::uint32_t> commit_of = plan_detail::commit_numbers(files, sample);
+  const std::vector<std::uint32_t> commit_of =
+      plan_detail::commit_numbers(files, plan_detail::wants_of(files, sample));
   Plan result;
   for (const Slot& slot : slots_of(files)) {
     const std::uint32_t commit = commit_of[slot.file];

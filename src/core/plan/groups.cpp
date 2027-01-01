@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <iterator>
 #include <span>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -14,6 +13,17 @@
 
 namespace pickygit::plan_detail {
 namespace {
+struct Units {
+  std::vector<std::uint32_t> of;
+  Graph waits;
+};
+
+struct Routes {
+  Graph next;
+  std::vector<std::uint32_t> unit;
+  std::vector<std::uint32_t> into;
+};
+
 std::vector<bool> tests_only(std::span<const ChangedFile> files,
                              std::span<const std::uint32_t> group) {
   std::vector<bool> only(group.size(), true);
@@ -46,22 +56,17 @@ std::vector<bool> joining_of(const std::vector<bool>& only, const Graph& imports
   }
   return joining;
 }
-}
 
-bool is_test(const ChangedFile& file) {
-  const std::string& path = file.diff.new_path;
-  const std::string base = path.substr(folder_of(path).size());
-  const std::string within = '/' + path;
-  const bool named =
-      file.language
-          .transform([&base](const Language& language) {
-            return std::ranges::any_of(language.tests, [&base](const TestName& name) {
-              return base.starts_with(name.prefix) && base.ends_with(name.suffix);
-            });
-          })
-          .value_or(false);
-  return place_of(file) == Place::middle &&
-         (named || within.contains("/tests/") || within.contains("/test/"));
+Units units_of(const Wants& wants) {
+  std::vector<std::uint32_t> unit = index_list(wants.links.firm.size());
+  for (const std::vector<std::uint32_t>& leaders : wants.together) {
+    for (const std::uint32_t at : indexes(leaders.size())) {
+      unite(unit, at, leaders[at]);
+    }
+  }
+  flatten(unit);
+  Graph waits = order_detail::settled(wants.links, unit);
+  return Units{.of = std::move(unit), .waits = std::move(waits)};
 }
 
 Routes routes_of(std::span<const ChangedFile> files, const Graph& imported, const Units& units) {
@@ -91,8 +96,10 @@ Routes routes_of(std::span<const ChangedFile> files, const Graph& imported, cons
   }
   return routes;
 }
+}
 
-Groups groups_of(std::span<const ChangedFile> files, Routes routes) {
+Groups groups_of(std::span<const ChangedFile> files, const Wants& wants) {
+  Routes routes = routes_of(files, wants.links.imported, units_of(wants));
   Groups groups{.next = std::move(routes.next), .loop = {}, .of = std::move(routes.into)};
   groups.loop = order_detail::loops_of(groups.next, routes.unit);
   for (const std::uint32_t at : indexes(files.size())) {

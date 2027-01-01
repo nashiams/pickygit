@@ -8,22 +8,19 @@
 #include "core/order/order.hpp"
 #include "core/plan/plan.hpp"
 namespace pickygit::plan_detail {
-struct Units {
-  std::vector<std::uint32_t> of{};
-  Graph waits{};
-};
-struct Routes {
-  Graph next{};
-  std::vector<std::uint32_t> unit{};
-  std::vector<std::uint32_t> into{};
+struct Wants {
+  std::vector<std::vector<std::uint32_t>> together{};
+  Links links{};
 };
 struct Groups {
   Graph next{};
   std::vector<std::uint32_t> loop{};
   std::vector<std::uint32_t> of{};
 };
-Routes routes_of(std::span<const ChangedFile> files, const Graph& imported, const Units& units);
-Groups groups_of(std::span<const ChangedFile> files, Routes routes);
+std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files);
+Wants wants_of(std::span<const ChangedFile> files, std::span<const std::string> sample);
+Groups groups_of(std::span<const ChangedFile> files, const Wants& wants);
+std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files, const Wants& wants);
 }
 namespace pickygit::order_detail {
 struct Ties {

@@ -7,7 +7,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "core/group/group.hpp"
@@ -35,22 +34,12 @@ std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile>
 }
 
 namespace {
-void join_asset_folders(std::span<const ChangedFile> files, std::span<std::uint32_t> group) {
-  std::uint32_t at = 0;
+std::vector<std::uint32_t> asset_groups(std::span<const ChangedFile> files) {
+  std::vector<std::uint32_t> group;
   for (const std::optional<std::uint32_t>& asset : assets_of(files)) {
-    unite(group, at, asset.value_or(at));
-    ++at;
+    group.push_back(asset.value_or(static_cast<std::uint32_t>(group.size())));
   }
-}
-
-void join_content(std::span<const ChangedFile> files, std::span<const std::string> sample,
-                  std::span<std::uint32_t> group) {
-  std::uint32_t at = 0;
-  for (const std::uint32_t leader : content_groups(files, sample)) {
-    unite(group, at, leader);
-    ++at;
-  }
-  flatten(group);
+  return group;
 }
 
 struct Key {
@@ -108,16 +97,29 @@ Place place_of(const ChangedFile& file) {
   return Place::middle;
 }
 
-std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
-                                          std::span<const std::string> sample) {
-  const Links links = links_of(files);
-  std::vector<std::uint32_t> group = path_groups(files, links.firm.size());
-  join_asset_folders(files, group);
-  join_content(files, sample, group);
-  Graph waits = order_detail::settled(links, group);
-  const Groups groups = groups_of(
-      files,
-      routes_of(files, links.imported, Units{.of = std::move(group), .waits = std::move(waits)}));
+bool is_test(const ChangedFile& file) {
+  const std::string& path = file.diff.new_path;
+  const std::string base = path.substr(folder_of(path).size());
+  const std::string within = '/' + path;
+  const bool named =
+      file.language
+          .transform([&base](const Language& language) {
+            return std::ranges::any_of(language.tests, [&base](const TestName& name) {
+              return base.starts_with(name.prefix) && base.ends_with(name.suffix);
+            });
+          })
+          .value_or(false);
+  return place_of(file) == Place::middle &&
+         (named || within.contains("/tests/") || within.contains("/test/"));
+}
+
+Wants wants_of(std::span<const ChangedFile> files, std::span<const std::string> sample) {
+  return Wants{.together = {path_groups(files), asset_groups(files), content_groups(files, sample)},
+               .links = links_of(files)};
+}
+
+std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files, const Wants& wants) {
+  const Groups groups = groups_of(files, wants);
   return order_detail::ranks(files, groups, turns_of(files, groups), group_places(files, groups),
                              order_detail::ties_of(files, groups));
 }
