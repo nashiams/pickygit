@@ -85,6 +85,9 @@ class Pty:
         kernel.WaitForSingleObject(self.process.process, FOREVER)
         kernel.ClosePseudoConsole(self.console)
 
+    def close(self):
+        kernel.ClosePseudoConsole(self.console)
+
     def kill(self):
         kernel.TerminateProcess(self.process.process, KILLED)
 

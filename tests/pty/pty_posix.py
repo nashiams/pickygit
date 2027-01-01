@@ -31,6 +31,9 @@ class Pty:
     def wait(self):
         os.waitpid(self.pid, 0)
 
+    def close(self):
+        os.close(self.fd)
+
     def kill(self):
         os.killpg(self.pid, signal.SIGKILL)
 
