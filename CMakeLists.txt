@@ -215,7 +215,8 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_
 file(STRINGS tests/corpus/repos.tsv corpus_rows)
 list(POP_FRONT corpus_rows)
 set(corpus_sets quick)
-set(pty_tests pty.session pty.saves pty.messages pty.editor pty.apply.keys pty.apply.writes pty.apply.stops pty.ends pty.plain)
+set(pty_tests pty.session pty.saves pty.messages pty.editor pty.apply.keys pty.apply.writes pty.apply.stops pty.ends pty.plain
+  pty.agent.edits pty.agent.refusals pty.agent.together pty.agent.beside)
 if(PICKYGIT_HEAVY)
   list(APPEND corpus_sets heavy)
   list(APPEND pty_tests heavy.pty.lock)
@@ -225,6 +226,8 @@ foreach(pty_test IN LISTS pty_tests)
   set(script review)
   if(pty_test MATCHES "apply")
     set(script apply/steps)
+  elseif(pty_test MATCHES "agent")
+    set(script agent/commands)
   endif()
   add_test(NAME ${pty_test} COMMAND ${Python3_EXECUTABLE} -X utf8 -B
     ${PROJECT_SOURCE_DIR}/tests/pty/${script}.py $<TARGET_FILE:pickygit> $<TARGET_FILE:pickygit_review_probe>
