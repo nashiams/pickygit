@@ -51,6 +51,8 @@ TEST_CASE("a top level whose name holds a newline is read whole" * doctest::skip
   const Repo repo = repo_in(top);
   CHECK(repo.git.folder + "\n" == run_git(top, {"rev-parse", "--show-toplevel"}).out);
   CHECK(repo.git_dir == ".git");
+  write_file(top + "/sub/file", "");
+  CHECK(repo_in(top + "/sub").git_dir == repo.git.folder + "/.git");
 }
 
 TEST_CASE("outside a repository, or inside a git dir, there is no top level") {
@@ -59,6 +61,19 @@ TEST_CASE("outside a repository, or inside a git dir, there is no top level") {
   const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
   CHECK(refusal(repo.path() + "/.git") ==
         "git rev-parse failed: fatal: this operation must be run in a work tree");
+}
+
+TEST_CASE("a repository git calls somebody else's is refused with git's line, bare or not") {
+  const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
+  const Folder bare = temp_folder();
+  CHECK(run_git(repo.path(), {"clone", "-q", "--bare", repo.path(), bare.path()}).status == 0);
+  const Variables owner({{"GIT_TEST_ASSUME_DIFFERENT_OWNER", "1"},
+                         {"GIT_CONFIG_NOSYSTEM", "1"},
+                         {"GIT_CONFIG_GLOBAL", bare.path() + "/none"}});
+  for (const std::string& folder : {repo.path(), bare.path()}) {
+    const std::string line = run_git(folder, {"rev-parse", "--git-dir"}).err;
+    CHECK(refusal(folder) == "git rev-parse failed: " + line.substr(0, line.find('\n')));
+  }
 }
 
 TEST_CASE("a bare repository is refused") {
