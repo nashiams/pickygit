@@ -31,8 +31,11 @@ pickygit::State prepared(pickygit::State state, std::size_t turn,
   pickygit::ApplyPopup& popup = std::get<pickygit::ApplyPopup>(state.popup);
   if (popup.done == 0) {
     popup.done = 1;
-  } else if (turn < quiet) {
+  } else if (!popup.problems.empty() || turn < quiet) {
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  } else if (turn == quiet) {
+    held(command, "problem");
+    popup.problems = {{.what = "#1 the title"}};
   } else {
     held(command, "ready");
     popup.stage = pickygit::ApplyStage::ready;

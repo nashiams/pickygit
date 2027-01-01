@@ -37,7 +37,7 @@ void prepare(ftxui::App& app, Turn& now, const Respond& respond) {
   follow(app, now, respond);
   const bool ended = !at_work(now.state);
   const ApplyPopup after = ended ? ApplyPopup{} : std::get<ApplyPopup>(now.state.popup);
-  if (ended) {
+  if (ended || after.problems.empty() != before.problems.empty()) {
     tui_detail::drop_waiting_keys();
   }
   if (after != before) {

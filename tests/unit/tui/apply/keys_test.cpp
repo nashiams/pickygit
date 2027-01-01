@@ -40,6 +40,13 @@ KeySession asked(const ApplyPopup& progress) {
 
 ApplyPopup at_stage(ApplyStage stage) { return {.stage = stage, .all = 4, .command = "make"}; }
 
+ApplyPopup refused(ApplyStage stage) {
+  ApplyPopup popup = at_stage(stage);
+  popup.problems = {{.what = "#3 the title", .lines = {"no scope"}},
+                    {.what = "#2 the build", .lines = {"b.ts:2: no such name", "1 error"}}};
+  return popup;
+}
+
 bool closed(const KeySession& session) {
   return std::holds_alternative<std::monostate>(session.state.popup);
 }
@@ -119,15 +126,78 @@ TEST_CASE("an empty plan offers nothing to apply") {
 TEST_CASE("esc and Cancel stop it at every stage") {
   for (const ApplyStage stage :
        {ApplyStage::titles, ApplyStage::trees, ApplyStage::builds, ApplyStage::ready}) {
-    for (const Lines& keys : {Lines{"esc"}, Lines{"down", "enter"}}) {
-      KeySession session = asked(at_stage(stage));
-      press(session, keys);
-      CHECK(std::holds_alternative<CancelApply>(session.action));
-      CHECK(closed(session));
-      CHECK(!at_work(session.state));
-      CHECK(session.state.message == "nothing was written");
+    for (const ApplyPopup& progress : {at_stage(stage), refused(stage)}) {
+      for (const Lines& keys : {Lines{"esc"}, Lines{"down", "enter"}}) {
+        KeySession session = asked(progress);
+        press(session, keys);
+        CHECK(std::holds_alternative<CancelApply>(session.action));
+        CHECK(closed(session));
+        CHECK(!at_work(session.state));
+        CHECK(session.state.message == "nothing was written");
+      }
     }
   }
+}
+
+TEST_CASE("a problem takes Apply away, and the rest is still checked") {
+  const Lines problems{" Nothing can be written. Fix these, then press m again:",
+                       " ✗ #3 the title",
+                       "   no scope",
+                       " ✗ #2 the build",
+                       "   b.ts:2: no such name",
+                       "   1 error"};
+  Lines working = problems;
+  working.insert(working.end(), {" … building each commit: 0 of 4 · make", "", " Cancel"});
+  CHECK(inside(asked(refused(ApplyStage::builds)).state) == working);
+  CHECK(at_work(asked(refused(ApplyStage::builds)).state));
+  Lines ended = problems;
+  ended.insert(ended.end(), {"", " Cancel"});
+  KeySession session = asked(refused(ApplyStage::ready));
+  CHECK(inside(session.state) == ended);
+  press(session, {"enter"});
+  CHECK(std::holds_alternative<CancelApply>(session.action));
+}
+
+TEST_CASE("m lists what is wrong in the plan itself and prepares nothing") {
+  KeySession session = four();
+  press(session, {"enter", "ctrl+p"});
+  choose(session, "Move back to Files");
+  session.state.tree[1].unplaced = true;
+  session.state.plan[0].problem = "needs #2 first · move it up: ctrl+k";
+  session.state.plan[1].problem = "needs #3 first · move it up: ctrl+k";
+  press(session, {"m"});
+  CHECK(!at_work(session.state));
+  CHECK(inside(session.state) == Lines{" Nothing can be written. Fix these, then press m again:",
+                                       " ✗ #1 needs #2 first · move it up: ctrl+k",
+                                       " ✗ #2 needs #3 first · move it up: ctrl+k",
+                                       " ✗ a.ts has lines in no commit · place them: ctrl+p in [2]",
+                                       " ✗ b.ts has lines in no commit · place them: ctrl+p in [2]",
+                                       "", " Cancel"});
+  press(session, {"enter"});
+  CHECK(closed(session));
+}
+
+TEST_CASE("the cursor stays where the person put it while the list grows") {
+  struct Case {
+    Lines keys{};
+    std::string before{};
+    std::string after{};
+  };
+  for (const Case& each :
+       {Case{{}, "4 of 5", "9 of 9"}, Case{{"k", "k"}, "2 of 5", "2 of 9"},
+        Case{{"j", "j"}, "5 of 5", "9 of 9"}, Case{{"j", "k"}, "4 of 5", "9 of 9"}}) {
+    const auto shows = [](const KeySession& session, const std::string& position) {
+      return render(session.state, {124, 36}).contains("─" + position + "─╯");
+    };
+    KeySession session = asked(at_stage(ApplyStage::titles));
+    press(session, each.keys);
+    CHECK(shows(session, each.before));
+    std::get<ApplyPopup>(session.state.popup).problems = refused(ApplyStage::titles).problems;
+    CHECK(shows(session, each.after));
+  }
+  KeySession session = asked(refused(ApplyStage::ready));
+  press(session, {"k", "k", "k"});
+  CHECK(render(session.state, {124, 36}).contains("─5 of 8─╯"));
 }
 
 TEST_CASE("the screen's own keys do nothing while the popup is open") {

@@ -68,12 +68,18 @@ struct Prompt {
   std::string key{};
 };
 enum class ApplyStage { titles, trees, builds, ready };
+struct ApplyProblem {
+  std::string what{};
+  std::vector<std::string> lines{};
+  bool operator==(const ApplyProblem&) const = default;
+};
 struct ApplyPopup {
   ApplyStage stage{};
   std::size_t done{};
   std::size_t all{};
   std::string command{};
   bool signs{};
+  std::vector<ApplyProblem> problems{};
   std::vector<std::string> warnings{};
   std::optional<std::size_t> row{};
   bool operator==(const ApplyPopup&) const = default;

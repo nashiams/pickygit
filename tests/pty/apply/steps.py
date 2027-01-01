@@ -18,7 +18,7 @@ HOLD = ("import pathlib, sys, time; step = pathlib.Path(sys.argv[1]); step.touch
 
 
 def unheard():
-    for step in ("ready", "written"):
+    for step in ("problem", "ready", "written"):
         (WORK / step).unlink(missing_ok=True)
         (WORK / f"{step}.go").unlink(missing_ok=True)
 
@@ -33,8 +33,13 @@ def unheard():
     terminal.send("m")
     terminal.shows("checking the titles: 1 of 2")
     said = len(terminal.screen.said)
-    waited("the turns that change nothing", (WORK / "ready").exists)
+    waited("the turns that change nothing", (WORK / "problem").exists)
     same("less than ten screens are drawn in them", len(terminal.screen.said) - said < 10 * 124 * 36, True)
+    during("problem", "\r")
+    stays(terminal, "✗ #1 the title")
+    terminal.send("\x1b")
+    terminal.shows("nothing was written")
+    terminal.send("m")
     during("ready", "\r")
     terminal.lacks("not ready yet")
     stays(terminal, "Apply 2 commits")
