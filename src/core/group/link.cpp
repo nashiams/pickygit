@@ -17,7 +17,6 @@
 
 namespace pickygit {
 namespace {
-using plan_detail::indexes;
 constexpr std::size_t window = 8;
 constexpr std::size_t rarest = 32;
 constexpr double joining_percent = 54.0;
@@ -47,11 +46,8 @@ std::vector<std::vector<std::uint32_t>> postings_of(const std::vector<Group>& gr
   std::vector<std::vector<std::uint32_t>> postings(keys);
   for (const std::uint32_t at : live) {
     std::vector<std::uint32_t> shared;
-    for (const auto& entry : groups[at].entries) {
-      if (holders[entry.first] > 1) {
-        shared.push_back(entry.first);
-      }
-    }
+    std::ranges::copy_if(groups[at].entries | std::views::keys, std::back_inserter(shared),
+                         [&holders](std::uint32_t key) { return holders[key] > 1; });
     std::ranges::sort(shared, {},
                       [&holders](std::uint32_t key) { return std::pair{holders[key], key}; });
     shared.resize(std::min(shared.size(), rarest));
@@ -84,10 +80,8 @@ std::vector<Pair> scored(const std::vector<Group>& groups, std::span<const std::
       pairs.push_back(Pair{.value = value, .first = first, .second = second});
     }
   }
-  std::ranges::sort(pairs, [](const Pair& one, const Pair& other) {
-    return std::tuple{other.value, one.first, one.second} <
-           std::tuple{one.value, other.first, other.second};
-  });
+  std::ranges::sort(
+      pairs, {}, [](const Pair& pair) { return std::tuple{-pair.value, pair.first, pair.second}; });
   return pairs;
 }
 
@@ -190,7 +184,7 @@ Documents changed_words(std::span<const ChangedFile> files, std::span<const std:
 std::vector<std::uint32_t> content_groups(std::span<const ChangedFile> files,
                                           const Documents& documents) {
   std::vector<std::uint32_t> changed;
-  std::ranges::copy_if(indexes(files.size()), std::back_inserter(changed),
+  std::ranges::copy_if(plan_detail::indexes(files.size()), std::back_inserter(changed),
                        [&files](std::uint32_t at) { return content_file(files[at]); });
   std::ranges::stable_sort(changed, {}, [&files](std::uint32_t at) -> const std::string& {
     return files[at].diff.new_path;
