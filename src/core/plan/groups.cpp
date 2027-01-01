@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/base.hpp"
 #include "core/group/group.hpp"
 #include "core/order/order.hpp"
 #include "core/plan/phases.hpp"
@@ -106,6 +107,7 @@ Groups groups_of(std::span<const ChangedFile> files, const Wants& wants) {
     if (groups.of[at] < files.size()) {
       groups.of[at] = groups.loop[at];
     }
+    PICKYGIT_ASSERT(groups.of[groups.of[at]] == groups.of[at]);
   }
   return groups;
 }

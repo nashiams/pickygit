@@ -3,23 +3,34 @@
 #include <algorithm>
 #include <cstdint>
 #include <iterator>
+#include <map>
 #include <random>
 #include <ranges>
+#include <set>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "changes.hpp"
 #include "core/apply/scripts.hpp"
 #include "core/order/order.hpp"
 #include "core/plan/phases.hpp"
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
 namespace {
 using plan_detail::indexes;
+using Steps = std::set<std::pair<std::uint32_t, std::uint32_t>>;
 
 constexpr std::uint32_t random_changes = 400;
+
+struct Ask {
+  std::uint32_t from{};
+  std::uint32_t to{};
+  bool kept{};
+};
 
 std::vector<ChangedFile> random_change(Chance& chance) {
   const std::vector<std::string> folders{"a/", "b/", "tests/", "tests/", "db/migrations/"};
@@ -59,6 +70,66 @@ std::vector<ChangedFile> random_change(Chance& chance) {
     files.push_back(file);
   }
   return files;
+}
+
+std::vector<std::uint32_t> commits_of(std::span<const ChangedFile> files) {
+  const Plan planned = plan(files);
+  const std::vector<Slot> slots = slots_of(files);
+  std::vector<std::uint32_t> commits(files.size());
+  for (const std::uint32_t at : indexes(slots.size())) {
+    commits[slots[at].file] = planned.spots[at].front().commit;
+  }
+  return commits;
+}
+
+std::set<std::string> named(const std::vector<Import>& imports) {
+  std::set<std::string> names;
+  for (const Import& import : imports) {
+    names.insert(import.front().text);
+  }
+  return names;
+}
+
+std::vector<Ask> asked(std::span<const ChangedFile> files) {
+  std::map<std::string, std::uint32_t> index;
+  for (const std::uint32_t at : indexes(files.size())) {
+    index[files[at].diff.new_path] = at;
+  }
+  std::vector<Ask> asks;
+  for (const std::uint32_t at : indexes(files.size())) {
+    const std::set<std::string> before = named(files[at].old_imports);
+    for (const std::string& name : named(files[at].imports)) {
+      asks.push_back(Ask{.from = at, .to = index[name], .kept = before.contains(name)});
+    }
+    for (const std::string& name : before) {
+      if (plan_detail::deleted(files[index[name]].diff)) {
+        asks.push_back(Ask{.from = index[name], .to = at});
+      }
+    }
+  }
+  return asks;
+}
+
+Steps reached(std::span<const Ask> asks, std::span<const std::uint32_t> commits) {
+  Steps steps;
+  for (const Ask& ask : asks) {
+    steps.emplace(commits[ask.from], commits[ask.to]);
+  }
+  for (const std::uint32_t by : indexes(commits.size())) {
+    for (const std::uint32_t from : indexes(commits.size())) {
+      for (const std::uint32_t to : indexes(commits.size())) {
+        if (steps.contains({from, by}) && steps.contains({by, to})) {
+          steps.emplace(from, to);
+        }
+      }
+    }
+  }
+  return steps;
+}
+
+bool runs_migration(const ChangedFile& file) {
+  return plan_detail::place_of(file) == plan_detail::Place::last &&
+         !plan_detail::deleted(file.diff);
 }
 
 std::vector<ChangedFile> with_shared_nodes(std::vector<ChangedFile> files, Chance& chance) {
@@ -127,5 +198,78 @@ TEST_CASE("a new rule with a shared node of its own puts no two files in one com
     CHECK(wants.links.firm.size() == files.size() + 2);
     CHECK(numbers_of(files, wants) == plan_detail::index_list(files.size()));
   }
+}
+
+TEST_CASE("every hunk of a random change is in one commit, and every commit holds one") {
+  for (const std::uint32_t seed : indexes(random_changes)) {
+    CAPTURE(seed);
+    Chance chance{std::mt19937{seed}};
+    const std::vector<ChangedFile> files = random_change(chance);
+    const Plan planned = plan(files);
+    std::set<std::uint32_t> held;
+    for (const std::vector<Spot>& spots : planned.spots) {
+      REQUIRE(spots.size() == 1);
+      CHECK(spots.front().held == Held::commit);
+      held.insert(spots.front().commit);
+    }
+    CHECK(planned.spots.size() == slots_of(files).size());
+    CHECK(held.size() == planned.commits.size());
+    CHECK(std::ranges::max(held) + 1 == planned.commits.size());
+  }
+}
+
+TEST_CASE("no file of a random change comes before what it waits for, except in a loop") {
+  std::uint32_t loops{};
+  for (const std::uint32_t seed : indexes(random_changes)) {
+    CAPTURE(seed);
+    Chance chance{std::mt19937{seed}};
+    const std::vector<ChangedFile> files = random_change(chance);
+    const std::vector<std::uint32_t> commits = commits_of(files);
+    const std::vector<Ask> asks = asked(files);
+    const Steps steps = reached(asks, commits);
+    std::set<std::uint32_t> migrates;
+    for (const std::uint32_t at : indexes(files.size())) {
+      if (runs_migration(files[at])) {
+        migrates.insert(commits[at]);
+      }
+    }
+    for (const Ask& ask : asks) {
+      const std::uint32_t from = commits[ask.from];
+      const std::uint32_t to = commits[ask.to];
+      const bool loop = ask.kept && steps.contains({to, from});
+      loops += to > from && loop ? 1U : 0U;
+      CHECK((to <= from || loop || migrates.contains(from)));
+    }
+  }
+  CHECK(loops > 0);
+}
+
+TEST_CASE("a test of a random change with no changed lines goes with the last file it imports") {
+  std::uint32_t joined{};
+  for (const std::uint32_t seed : indexes(random_changes)) {
+    CAPTURE(seed);
+    Chance chance{std::mt19937{seed}};
+    const std::vector<ChangedFile> files = random_change(chance);
+    const std::vector<std::uint32_t> commits = commits_of(files);
+    std::map<std::uint32_t, std::uint32_t> last;
+    std::set<std::uint32_t> kept;
+    for (const Ask& ask : asked(files)) {
+      const ChangedFile& file = files[ask.from];
+      if (plan_detail::is_test(file) && file.diff.hunks.empty() &&
+          !plan_detail::deleted(file.diff)) {
+        last[ask.from] = std::max(last[ask.from], commits[ask.to]);
+        if (ask.kept) {
+          kept.insert(ask.from);
+        }
+      }
+    }
+    for (const auto& [test, commit] : last) {
+      if (!kept.contains(test)) {
+        ++joined;
+        CHECK(commits[test] == commit);
+      }
+    }
+  }
+  CHECK(joined > 0);
 }
 }

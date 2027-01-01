@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/base.hpp"
 #include "core/imports/imports.hpp"
 #include "core/order/order.hpp"
 #include "core/plan/phases.hpp"
@@ -336,6 +337,15 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Group
       }
     }
     settle(queue, rank, node);
+  }
+  for (const std::uint32_t node : indexes(group.size())) {
+    PICKYGIT_ASSERT(std::ranges::all_of(
+        needs[node], [&](std::uint32_t need) { return rank[need] <= rank[node]; }));
+  }
+  for (const std::uint32_t hub : indexes(files.size(), group.size())) {
+    PICKYGIT_ASSERT(needs[hub].empty() || std::ranges::any_of(needs[hub], [&](std::uint32_t need) {
+                      return rank[need] == rank[hub];
+                    }));
   }
   for (const std::uint32_t at : indexes(files.size())) {
     rank[at] = rank[group[at]];
