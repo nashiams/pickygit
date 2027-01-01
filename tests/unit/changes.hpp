@@ -52,7 +52,7 @@ class Change {
                 FileDiff{
                     .old_path = path, .new_path = path, .old_mode = "100644", .new_mode = "100644"},
             .code = true,
-            .language = languages().language_of(path)} {}
+            .language = language_of(path)} {}
 
   Change& from(const std::string& path) {
     file_.diff.old_path = path;

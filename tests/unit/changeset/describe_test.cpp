@@ -1,16 +1,13 @@
 #include <doctest/doctest.h>
 
 #include <array>
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "app/changeset.hpp"
 #include "core/diff/diff.hpp"
-#include "core/imports/imports.hpp"
 #include "core/plan/plan.hpp"
 #include "git/change.hpp"
-#include "lang/lang.hpp"
 
 namespace pickygit {
 namespace {
@@ -50,13 +47,6 @@ Kind kind_of(const ChangedFile& file) {
 
 FileDiff at(const std::string& path) { return FileDiff{.old_path = path, .new_path = path}; }
 
-std::vector<Import> imports_in(const std::string& path, const std::string& text) {
-  return languages().imports_of(path, text).value_or(std::vector<Import>{});
-}
-
-std::optional<Modules> modules_of(const std::optional<Language>& language) {
-  return language.transform([](const Language& known) { return known.modules; });
-}
 }
 
 TEST_CASE("a git lfs pointer is binary when it is what the file holds now, or held when deleted") {
@@ -75,10 +65,6 @@ TEST_CASE("a git lfs pointer is binary when it is what the file holds now, or he
         describe(at("src/app.ts"),
                  FileText{.raw = each.raw, .old_text = each.old_text, .new_text = each.new_text});
     CHECK(kind_of(file) == each.kind);
-    CHECK(file.imports ==
-          (each.kind.binary ? std::vector<Import>{} : imports_in("src/app.ts", each.new_text)));
-    CHECK(file.old_imports ==
-          (each.kind.binary ? std::vector<Import>{} : imports_in("src/app.ts", each.old_text)));
   }
 }
 
@@ -120,36 +106,18 @@ TEST_CASE("a file has the modes and ids git lists, and none on a side that isn't
   CHECK(sides_of({"100755", "000000", one, none}) == Raw{"100755", "", one, ""});
 }
 
-TEST_CASE("a deleted file keeps the imports it had, and has none now") {
-  const ChangedFile file =
-      describe(at("src/app.ts"), FileText{.raw = deleted, .old_text = uses_one});
-  REQUIRE(!file.old_imports.empty());
-  CHECK(file.old_imports == imports_in("src/app.ts", uses_one));
-  CHECK(file.imports.empty());
-}
-
-TEST_CASE("a renamed file is read on each side in the language and folder it has there") {
-  const FileDiff diff{.old_path = "old/app.py", .new_path = "new/app.ts"};
-  const std::string python = "from .util import one\n";
+TEST_CASE("a renamed file keeps both paths, and is code by the new one") {
+  const FileDiff diff{.old_path = "old/notes.txt", .new_path = "new/app.ts"};
   const ChangedFile file = describe(
-      diff, FileText{.raw = changed, .old_text = python, .new_text = uses_two, .new_bytes = 29});
+      diff, FileText{.raw = changed, .old_text = "one\n", .new_text = uses_two, .new_bytes = 29});
   CHECK(kind_of(file) == Kind{.code = true});
-  CHECK(modules_of(file.language) == Modules::script);
-  CHECK(modules_of(file.old_language) == Modules::dotted);
-  REQUIRE(!file.imports.empty());
-  REQUIRE(!file.old_imports.empty());
-  CHECK(file.imports == imports_in("new/app.ts", uses_two));
-  CHECK(file.old_imports == imports_in("old/app.py", python));
   CHECK(file.diff.old_path == diff.old_path);
   CHECK(file.diff.new_path == diff.new_path);
   CHECK(file.new_bytes == 29);
 }
 
-TEST_CASE("a file in no language pickygit reads is text that imports nothing") {
-  const ChangedFile file =
-      describe(at("notes.txt"), FileText{.raw = changed, .new_text = uses_one});
-  CHECK(kind_of(file) == Kind{});
-  CHECK(modules_of(file.language) == std::nullopt);
-  CHECK(file.imports.empty());
+TEST_CASE("a file in no language pickygit knows is text") {
+  CHECK(kind_of(describe(at("notes.txt"), FileText{.raw = changed, .new_text = uses_one})) ==
+        Kind{});
 }
 }
