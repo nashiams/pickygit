@@ -24,6 +24,8 @@
 #include "git/git.hpp"
 namespace pickygit {
 namespace {
+constexpr reproc::milliseconds until_nobody_has_the_terminal = reproc::milliseconds::max();
+
 std::optional<std::size_t> leading_number(std::string_view text) {
   return to_number<std::size_t>(text.substr(0, text.find_first_not_of("0123456789")));
 }
@@ -62,7 +64,7 @@ std::error_code start(reproc::process& process, const Git& git,
   options.env.extra = command.env;
   options.redirect.in.type = typed;
   options.redirect.out.type = reproc::redirect::pipe;
-  options.redirect.err.type = index.log.empty() ? typed : reproc::redirect::path_;
+  options.redirect.err.type = index.log.empty() ? reproc::redirect::pipe : reproc::redirect::path_;
   options.redirect.err.path = index.log.empty() ? nullptr : index.log.c_str();
   options.working_directory = git.folder.c_str();
   options.nonblocking = true;
@@ -74,7 +76,8 @@ bool passes(const std::error_code& error) {
 }
 
 std::pair<int, std::error_code> talk(reproc::process& process, std::error_code failed,
-                                     std::string_view input, std::string& out, std::string& err) {
+                                     reproc::milliseconds longest, std::string_view input,
+                                     std::string& out, std::string& err) {
   const std::vector<std::uint8_t> bytes(input.begin(), input.end());
   std::span<const std::uint8_t> rest(bytes);
   std::array<std::uint8_t, 16384> buffer{};
@@ -86,7 +89,7 @@ std::pair<int, std::error_code> talk(reproc::process& process, std::error_code f
         process.poll(reproc::event::in | reproc::event::out | reproc::event::err);
     if (polled && !passes(polled)) {
       failed = polled == std::errc::broken_pipe ? failed : polled;
-      const auto [status, waited] = process.wait(reproc::infinite);
+      const auto [status, waited] = process.wait(longest);
       if (!passes(waited)) {
         return {status, failed ? failed : waited};
       }
@@ -201,7 +204,7 @@ Result<std::string> Git::run(const std::vector<std::string>& args, std::string_v
   std::string out{};
   std::string err{};
   const std::error_code started = start(process, *this, args, index, reproc::redirect::pipe);
-  const auto [status, error] = talk(process, started, input, out, err);
+  const auto [status, error] = talk(process, started, reproc::infinite, input, out, err);
   if (!index.log.empty()) {
     const std::filesystem::path file(std::u8string(index.log.begin(), index.log.end()));
     if (std::getline(std::ifstream(file, std::ios::binary), err, '\0')) {
@@ -223,12 +226,14 @@ Result<std::string> Git::run_lent(const std::vector<std::string>& args) const {
   std::string out{};
   std::string err{};
   const std::error_code started = start(process, *this, args, {}, reproc::redirect::parent);
-  const auto [status, error] = talk(process, started, {}, out, err);
+  const auto [status, error] = talk(process, started, until_nobody_has_the_terminal, {}, out, err);
   if (error) {
     return failure(args, error.message());
   }
   if (status != 0) {
-    return failure(args, "exit " + std::to_string(status));
+    err.insert(0, "exit " + std::to_string(status) + '\n');
+    err.erase(err.find_last_not_of("\r\n") + 1);
+    return failure(args, err.substr(err.rfind('\n') + 1));
   }
   return out;
 }
@@ -299,7 +304,7 @@ Result<void> Git::edit(const std::string& file, std::size_t line) const {
   reproc::process process{};
   const auto give_back = lend_terminal();
   const std::error_code started = process.start(command, options);
-  const auto [status, waited] = process.wait(reproc::infinite);
+  const auto [status, waited] = process.wait(until_nobody_has_the_terminal);
   give_back();
   const std::error_code error = started ? started : waited;
   if (error) {

@@ -45,11 +45,10 @@ TEST_CASE("a stdin held open and never written gives the same plan as no stdin")
   }
 }
 
-TEST_CASE("a git run with the terminal lent to it reads and writes the caller's own") {
-  const Ran ran = run_program(
-      {programs().unit, "--no-intro", "--no-skip", "--test-case=a lent run talks to its caller"},
-      ".", "typed\n");
+TEST_CASE("a git run with the terminal lent to it reads the caller's own") {
+  const Ran ran = run_program({programs().unit, "--no-intro", "--no-skip",
+                               "--test-case=a lent run reads its caller's input"},
+                              ".", "typed\n");
   CHECK_MESSAGE(ran.status == 0, ran.out);
-  CHECK(ran.err.starts_with("fatal: "));
 }
 }

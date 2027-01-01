@@ -1,0 +1,18 @@
+diff --git a/reproc/src/reproc.c b/reproc/src/reproc.c
+--- a/reproc/src/reproc.c
++++ b/reproc/src/reproc.c
+@@ -570,9 +570,11 @@ int reproc_wait(reproc_t *process, int timeout)
+   pipe_event_source source = { .pipe = process->pipe.exit,
+                                .interests = PIPE_EVENT_IN };
+ 
+-  r = pipe_poll(&source, 1, timeout);
+-  if (r <= 0) {
+-    return r == 0 ? REPROC_ETIMEDOUT : r;
++  if (timeout != REPROC_INFINITE) {
++    r = pipe_poll(&source, 1, timeout);
++    if (r <= 0) {
++      return r == 0 ? REPROC_ETIMEDOUT : r;
++    }
+   }
+ 
+   r = process_wait(process->handle);
