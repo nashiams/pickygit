@@ -55,7 +55,6 @@ class Change {
             .diff =
                 FileDiff{
                     .old_path = path, .new_path = path, .old_mode = "100644", .new_mode = "100644"},
-            .code = true,
             .test = names_test(path, {"test", "tests", "spec"})} {}
 
   Change& from(const std::string& path) {
@@ -70,11 +69,6 @@ class Change {
 
   Change& new_mode(const std::string& mode) {
     file_.diff.new_mode = mode;
-    return *this;
-  }
-
-  Change& code(bool on) {
-    file_.code = on;
     return *this;
   }
 
@@ -169,9 +163,9 @@ inline Change added(const std::string& path) { return Change(path).old_mode("");
 
 inline Change deleted(const std::string& path) { return Change(path).new_mode(""); }
 
-inline Change config(const std::string& path) { return Change(path).code(false); }
+inline Change config(const std::string& path) { return Change(path); }
 
-inline Change asset(const std::string& path) { return Change(path).code(false).binary(true); }
+inline Change asset(const std::string& path) { return Change(path).binary(true); }
 
 inline std::vector<ChangedFile> files_of(const std::vector<Change>& changes) {
   return {changes.begin(), changes.end()};

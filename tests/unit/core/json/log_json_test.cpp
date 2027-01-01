@@ -16,7 +16,7 @@ namespace pickygit {
 namespace {
 const std::vector<ChangedFile> files{
     Change("a.cpp").hunk(3, 3, {"-a", "+b", "+c"}).hunk(20, 21, {"+d"}),
-    Change("b.cpp").hunk(7, 7, {"+x"}), Change("c.png").code(false).binary(true)};
+    Change("b.cpp").hunk(7, 7, {"+x"}), Change("c.png").binary(true)};
 const std::vector<Slot> slots = slots_of(files);
 const SavedPlan saved{.base = std::string(40, 'a'),
                       .tree = std::string(40, 'b'),

@@ -36,7 +36,7 @@ std::vector<Change> random_change(std::mt19937& random) {
       change.new_mode("");
     }
     if (below(7) == 0) {
-      files.push_back(change.code(false).binary(true));
+      files.push_back(change.binary(true));
       continue;
     }
     for (std::uint32_t edge = below(4); edge > 0; --edge) {

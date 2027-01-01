@@ -45,7 +45,7 @@ Facts sized(const std::string& line, const std::string& size, bool flag = false)
 }
 
 Change binary(const std::string& path, std::uint64_t bytes) {
-  return Change(path).old_mode("").code(false).binary(true).bytes(bytes);
+  return Change(path).old_mode("").binary(true).bytes(bytes);
 }
 
 Change gone(const std::string& path) { return Change(path).new_mode("").hunk(1, 0, {"-a", "-b"}); }
@@ -64,7 +64,7 @@ TEST_CASE("deleted files are counted in the commit that ends them, not as change
   CHECK(one({gone("a.cpp"), gone("b.cpp")}) == alone("deletes 2 files", true));
   CHECK(one({gone("a.cpp"), Change("c.cpp").hunk(1, 1, {"-a", "+b"})}) ==
         closely("deletes 1 file \u00B7 changes 1 existing line", true));
-  CHECK(one({Change("x.txt").new_mode("").code(false)}) == alone("deletes 1 file", true));
+  CHECK(one({Change("x.txt").new_mode("")}) == alone("deletes 1 file", true));
   Plan made = placed({0});
   made.commits.resize(2);
   made.spots[0] = {in(0), in(1)};
@@ -78,7 +78,7 @@ TEST_CASE("deleted files are counted in the commit that ends them, not as change
 }
 
 TEST_CASE("with no line changed: renames, then mode changes, then empty files") {
-  CHECK(one({Change("b.txt").from("a.txt").code(false)}) == alone("renames 1 file"));
+  CHECK(one({Change("b.txt").from("a.txt")}) == alone("renames 1 file"));
   CHECK(one({Change("b.txt").from("a.txt"), Change("d.txt").from("c.txt")}) ==
         alone("renames 2 files"));
   CHECK(one({Change("b.sh").from("a.sh").new_mode("100755")}) == alone("renames 1 file"));
@@ -87,8 +87,8 @@ TEST_CASE("with no line changed: renames, then mode changes, then empty files") 
   CHECK(one({Change("run.sh").new_mode("100755")}) == alone("changes the mode of 1 file"));
   CHECK(one({Change("a.sh").new_mode("100755"), Change("b.sh").new_mode("100755")}) ==
         alone("changes the mode of 2 files"));
-  CHECK(one({Change("x.txt").old_mode("").code(false)}) == alone("adds 1 empty file"));
-  CHECK(one({Change("x.txt").old_mode("").code(false), Change("y.txt").old_mode("").code(false)}) ==
+  CHECK(one({Change("x.txt").old_mode("")}) == alone("adds 1 empty file"));
+  CHECK(one({Change("x.txt").old_mode(""), Change("y.txt").old_mode("")}) ==
         alone("adds 2 empty files"));
 }
 
@@ -107,17 +107,15 @@ TEST_CASE("binary files are counted with their size in KB, then in MB once it ro
         sized("2 binary files, ", "1.0 MB", true));
   CHECK(one({binary("a.png", 51), Change("b.cpp").hunk(1, 1, {"+a"})}) ==
         sized("only adds lines \u00B7 1 binary file, ", "0.0 KB"));
-  CHECK(one({Change("a.png").code(false).binary(true).bytes(1178)}) ==
-        sized("1 binary file, ", "1.2 KB"));
+  CHECK(one({Change("a.png").binary(true).bytes(1178)}) == sized("1 binary file, ", "1.2 KB"));
 }
 
 TEST_CASE("a migration is flagged, and a new one says so in the commit that creates it") {
-  const Change created =
-      Change("db/migrations/1.sql").old_mode("").code(false).hunk(0, 1, {"+a", "+b"});
+  const Change created = Change("db/migrations/1.sql").old_mode("").hunk(0, 1, {"+a", "+b"});
   CHECK(one({created}) == alone("new migration \u00B7 only adds lines", true));
-  CHECK(one({Change("db/migrations/1.sql").code(false).hunk(1, 1, {"-a", "+b"})}) ==
+  CHECK(one({Change("db/migrations/1.sql").hunk(1, 1, {"-a", "+b"})}) ==
         closely("changes 1 existing line", true));
-  CHECK(one({Change("db/migrations/1.sql").new_mode("").code(false).hunk(1, 0, {"-a"})}) ==
+  CHECK(one({Change("db/migrations/1.sql").new_mode("").hunk(1, 0, {"-a"})}) ==
         alone("deletes 1 file", true));
   CHECK(one({created, gone("a.cpp")}) == alone("new migration \u00B7 only adds lines", true));
   Plan made = placed({0});
@@ -131,7 +129,7 @@ TEST_CASE("a migration is flagged, and a new one says so in the commit that crea
   CHECK(noted({Change("a.cpp").hunk(1, 1, {"+a"}), created}, late) ==
         std::vector<Facts>{alone("new migration \u00B7 only adds lines", true),
                            alone("only adds lines", true)});
-  CHECK(one({Change("db/migrations/1.sql").code(false).hunk(1, 1, {"-a", "+b"}),
+  CHECK(one({Change("db/migrations/1.sql").hunk(1, 1, {"-a", "+b"}),
              Change("src/a.cpp").hunk(1, 1, {"+a"})}) == closely("changes 1 existing line", true));
 }
 

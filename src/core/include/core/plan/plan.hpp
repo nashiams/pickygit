@@ -24,7 +24,6 @@ struct Links;
 using NameCounts = std::vector<std::pair<std::string, std::int64_t>>;
 struct ChangedFile {
   FileDiff diff{};
-  bool code{};
   bool binary{};
   bool link{};
   bool whole{};

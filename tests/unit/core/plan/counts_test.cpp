@@ -64,7 +64,7 @@ TEST_CASE("a binary counts no lines and its new size, and a deleted binary no by
                                         .commits = {{.files = 1, .lines = 0}}});
 }
 
-TEST_CASE("binary decides lines and binary counts, whether a grammar parses the file or not") {
+TEST_CASE("a binary file counts its bytes and no lines, and any other file counts its lines") {
   CHECK(counted({config("a.json").hunk(1, 1, {"-a", "+b"})}) ==
         Counts{.total = {.files = 1, .lines = 2},
                .binary_files = 0,

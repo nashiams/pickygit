@@ -161,7 +161,7 @@ TEST_CASE("a new file whose name other files share goes by its folder's name too
 
 TEST_CASE("config, docs, images and links wait and are waited for like code") {
   Written image = created("img/logo.png", "");
-  image.file.code(false).binary(true);
+  image.file.binary(true);
   CHECK(waits_in({rewritten("package.json", "{}\n", "{ \"main\": \"lib/start.js\" }\n"),
                   created("lib/start.js", "run()\n"),
                   rewritten("notes.md", "", "![logo](img/logo.png)\n"), image}) ==
@@ -177,7 +177,7 @@ TEST_CASE("config, docs, images and links wait and are waited for like code") {
 
 TEST_CASE("what the bytes of an image happen to say names nothing") {
   Written image = created("img/logo.png", "");
-  image.file.code(false).binary(true);
+  image.file.binary(true);
   image.after = "app/main.js\n";
   CHECK(waits_in({rewritten("app/main.js", "", "show logo\n"), image}) ==
         Shown{"app/main.js > img/logo.png"});

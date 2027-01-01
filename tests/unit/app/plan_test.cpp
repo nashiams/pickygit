@@ -247,7 +247,6 @@ TEST_CASE("a binary file named like code is not code and names nothing") {
   const Session planned = opened(repo.path());
   REQUIRE(planned.changes().files.size() == 2);
   CHECK(planned.changes().files[0].diff.new_path == "app.py");
-  CHECK(!planned.changes().files[0].code);
   CHECK(shown(planned.changes().files, planned.saved().plan) ==
         Shown{"mechanical: app.py", "util.py"});
 }

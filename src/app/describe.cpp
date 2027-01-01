@@ -6,7 +6,6 @@
 #include "core/diff/diff.hpp"
 #include "core/plan/plan.hpp"
 #include "git/change.hpp"
-#include "lang/lang.hpp"
 namespace pickygit {
 namespace {
 constexpr std::string_view lfs_pointer = "version https://git-lfs.github.com/spec/v1\n";
@@ -26,12 +25,10 @@ ChangedFile describe(FileDiff diff, const FileText& text) {
   const std::string_view shown = gone ? text.old_text : text.new_text;
   const bool binary = text.binary || text.filter == "lfs" || shown.starts_with(lfs_pointer);
   const bool link = is_link(gone ? diff.old_mode : diff.new_mode);
-  ChangedFile file{.diff = std::move(diff),
-                   .binary = binary,
-                   .link = link,
-                   .whole = text.old_text.starts_with(lfs_pointer),
-                   .new_bytes = text.new_bytes};
-  file.code = !file.binary && is_code(file.diff.new_path);
-  return file;
+  return ChangedFile{.diff = std::move(diff),
+                     .binary = binary,
+                     .link = link,
+                     .whole = text.old_text.starts_with(lfs_pointer),
+                     .new_bytes = text.new_bytes};
 }
 }

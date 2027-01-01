@@ -103,10 +103,10 @@ TEST_CASE("no word is common in a sample where one in sixteen files is fewer tha
 
 TEST_CASE("binary files, git lfs pointers too, and links join nothing by their words") {
   const std::vector<ChangedFile> files{
-      Change("a/one.png").code(false).binary(true).hunk(1, 1, {"+pointer_words oid_value"}),
-      Change("b/two.lnk").code(false).link(true).hunk(1, 1, {"+pointer_words oid_value"}),
-      Change("c/three.txt").code(false).hunk(1, 1, {"+pointer_words oid_value"}),
-      Change("d/four.txt").code(false).hunk(1, 1, {"+pointer_words oid_value"})};
+      Change("a/one.png").binary(true).hunk(1, 1, {"+pointer_words oid_value"}),
+      Change("b/two.lnk").link(true).hunk(1, 1, {"+pointer_words oid_value"}),
+      Change("c/three.txt").hunk(1, 1, {"+pointer_words oid_value"}),
+      Change("d/four.txt").hunk(1, 1, {"+pointer_words oid_value"})};
   CHECK(shown(files) == Shown{"mechanical: a/one.png", "b/two.lnk", "c/three.txt d/four.txt"});
 }
 

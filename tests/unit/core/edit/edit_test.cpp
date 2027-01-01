@@ -18,7 +18,7 @@ using Laid = std::vector<std::string>;
 
 const std::vector<ChangedFile> files{
     Change("a.cpp").hunk(3, 3, {"-a", "+b", "+c"}).hunk(20, 21, {"+d"}),
-    Change("b.cpp").hunk(7, 7, {"+x"}), Change("c.png").code(false).binary(true)};
+    Change("b.cpp").hunk(7, 7, {"+x"}), Change("c.png").binary(true)};
 const std::vector<Slot> slots = slots_of(files);
 
 const Commit lower{.title = "feat: a",
@@ -235,8 +235,7 @@ TEST_CASE("carried over, whole files stay, lines past a deleted one move up, com
     return commit;
   };
   const auto with = [](const std::vector<std::string>& lines) {
-    return std::vector<ChangedFile>{Change("a.png").code(false).binary(true),
-                                    Change("b.png").code(false).binary(true),
+    return std::vector<ChangedFile>{Change("a.png").binary(true), Change("b.png").binary(true),
                                     Change("n.txt").hunk(10, 10, lines)};
   };
   const std::vector<ChangedFile> before = with({"+1", "+2", "+3", "+4", "+5", "+6"});

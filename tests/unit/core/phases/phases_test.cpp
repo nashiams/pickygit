@@ -41,7 +41,7 @@ std::vector<Change> random_change(Chance& chance) {
   std::vector<Change> files;
   for (const std::uint32_t at : indexes(count)) {
     Change file = Change(paths[at]);
-    file.code(paths[at].ends_with(".py")).binary(paths[at].ends_with(".png"));
+    file.binary(paths[at].ends_with(".png"));
     if (kinds[at] == 0) {
       file.new_mode("");
     } else if (kinds[at] == 1) {
