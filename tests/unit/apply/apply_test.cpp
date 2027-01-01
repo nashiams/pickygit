@@ -94,9 +94,9 @@ TEST_CASE("an apply writes each planned commit on the branch and leaves every fi
   CHECK(apply(session, prepared(session)) == "refs/pickygit/backup/1");
   CHECK((written_changes(repo.path(), from) == planned));
   CHECK(said(repo.path(), {"log", "--reverse", "--format=%s", from + "..HEAD"}) ==
-        "fix: one\nUpdate .golangci\nUpdate completions_test\nUpdate completions\nUpdate md_docs\n"
+        "fix: one\nUpdate .golangci\nUpdate completions\nUpdate md_docs\n"
         "Update yaml_docs");
-  CHECK(said(repo.path(), {"log", "-1", "--format=%B", "HEAD~5"}) == "fix: one\n\nwhy\nit matters");
+  CHECK(said(repo.path(), {"log", "-1", "--format=%B", "HEAD~4"}) == "fix: one\n\nwhy\nit matters");
   CHECK(said(repo.path(), {"symbolic-ref", "HEAD"}) == "refs/heads/topic");
   CHECK(said(repo.path(), {"rev-parse", "refs/pickygit/backup/1"}) == from);
   CHECK(said(repo.path(), {"rev-parse", "HEAD^{tree}"}) == tree);
@@ -261,7 +261,7 @@ TEST_CASE("a detached head moves, and no branch does") {
   Session session = opened(repo.path());
   applied(session);
   CHECK(run_git(repo.path(), {"symbolic-ref", "-q", "HEAD"}).status == 1);
-  CHECK(said(repo.path(), {"rev-parse", "HEAD~6", "other"}) == from + "\n" + from);
+  CHECK(said(repo.path(), {"rev-parse", "HEAD~5", "other"}) == from + "\n" + from);
   CHECK(status_of(repo.path()).empty());
 }
 

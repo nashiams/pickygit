@@ -56,12 +56,15 @@ void set_user_diff_settings(const std::string& folder) {
 }
 
 TEST_CASE("rules/mixed plans assets, config, code that shares words, a deletion and a migration") {
-  const Folder repo = fixture("rules/mixed");
-  CHECK(shown_in(repo.path()) ==
+  CHECK(shown_in(fixture("rules/mixed").path()) ==
         Shown{"mechanical: assets/icon.png assets/logo.png", "assets/notes.txt",
               "mechanical: fonts/b.woff", "settings.json",
-              "src/app.ts src/helper.test.ts src/old.ts src/tools.ts", "src/helper.ts",
+              "src/app.ts src/helper.test.ts src/helper.ts src/old.ts src/tools.ts",
               "src/latest.ts", "db/migrations/002_add_users.sql"});
+}
+
+TEST_CASE("a repository that calls its tests specs gets each one beside the file it tests") {
+  CHECK(shown_in(fixture("specs").path()) == Shown{"lib/cart.rb", "lib/user.rb spec/user_spec.rb"});
 }
 
 TEST_CASE("two runs give the same plan and leave git status as it was") {

@@ -53,7 +53,7 @@ bool migration(const ChangedFile& file) {
 
 Wants wants_of(std::span<const ChangedFile> files, const Documents& documents, const Links& links) {
   return Wants{.together = {path_groups(files), asset_groups(files),
-                            content_groups(files, documents), links.beside},
+                            content_groups(files, documents), links.beside, test_groups(files)},
                .waits = links.waits};
 }
 

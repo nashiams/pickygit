@@ -177,11 +177,16 @@ Each planning rule reads only the changed files and says what it wants: these fi
 or this file waits for that one. No rule sees another's answer. `src/core/plan` and `src/core/order`
 settle them in this order:
 
-1. Files that belong together, by path, asset folder or content, stay in one commit. So does a test
-   that only moved or changed its mode: it goes with the changed file its text names best.
+1. Files that belong together stay in one commit: by path, asset folder or content, and a test with
+   the one changed file that has its name. A test that only moved or changed its mode goes with the
+   changed file its text names best.
 2. A file waits for the files whose new names it uses, and a file that loses a name waits for the
    files that stop using it. If such waits close a loop, the loop becomes one commit.
    In a loop of more than 16 files, the waits that name a file least clearly are given up first.
+
+A file is a test when a word of its path is `test` or `tests`. If fewer than three files say so, the
+word is learned from the repository: `spec`, when `spec/` holds three names such as `cart_spec` and
+there is a file for each `cart`.
 
 Names come from the text, so the rule is the same in every language. A file waits for another when a
 word on its changed lines is new in the other file, and its text names that file. It also waits for

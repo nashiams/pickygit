@@ -116,6 +116,11 @@ class Change {
     return *this;
   }
 
+  Change& named() {
+    file_.name = name_without(file_.diff.new_path, {"test", "tests", "spec"});
+    return *this;
+  }
+
   Change& bytes(std::uint64_t count) {
     file_.new_bytes = count;
     return *this;

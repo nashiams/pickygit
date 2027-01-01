@@ -28,6 +28,7 @@ struct ChangedFile {
   bool whole{};
   std::uint64_t new_bytes{};
   bool test{};
+  std::vector<std::string> name{};
 };
 struct Piece {
   std::uint32_t slot{};

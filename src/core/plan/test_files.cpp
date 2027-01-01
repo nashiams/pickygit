@@ -13,6 +13,7 @@
 
 #include "core/group/group.hpp"
 #include "core/names/calls.hpp"
+#include "core/plan/phases.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/test_files.hpp"
 
@@ -22,25 +23,24 @@ using names_detail::stem_of;
 namespace {
 constexpr std::ptrdiff_t enough = 3;
 
-enum class Letter { sign, small, capital };
+bool capital(char letter) { return letter >= 'A' && letter <= 'Z'; }
 
-Letter letter_of(char letter) {
-  const bool small = (letter >= 'a' && letter <= 'z') || (letter >= '0' && letter <= '9') ||
-                     static_cast<unsigned char>(letter) >= 0x80;
-  return letter >= 'A' && letter <= 'Z' ? Letter::capital : small ? Letter::small : Letter::sign;
+bool sign(char letter) {
+  return letter == '_' || (!in_word(letter) && static_cast<unsigned char>(letter) < 0x80);
 }
 }
 
 std::vector<std::string> name_words(std::string_view name) {
   std::vector<std::string> words;
-  for (const auto run : name | std::views::chunk_by([](char one, char next) {
-                          const Letter before = letter_of(one);
-                          const Letter now = letter_of(next);
-                          return now == before ||
-                                 (before == Letter::capital && now == Letter::small);
-                        })) {
-    if (letter_of(run.front()) != Letter::sign) {
-      words.push_back(folded(std::string_view(run.begin(), run.end())));
+  const auto joined = [name](std::uint32_t one, std::uint32_t next) {
+    const std::string_view after = name.substr(next + 1, 1);
+    const bool last = after >= "a" && after <= "z";
+    const bool begins = capital(name[next]) && (last || !capital(name[one]));
+    return sign(name[one]) == sign(name[next]) && !begins;
+  };
+  for (const auto run : plan_detail::indexes(name.size()) | std::views::chunk_by(joined)) {
+    if (!sign(name[run[0]])) {
+      words.push_back(folded(name.substr(run[0], run.size())));
     }
   }
   return words;
@@ -49,6 +49,12 @@ std::vector<std::string> name_words(std::string_view name) {
 bool names_test(std::string_view path, const std::set<std::string>& marks) {
   return std::ranges::any_of(name_words(names_detail::without_ending(path)),
                              [&marks](const std::string& word) { return marks.contains(word); });
+}
+
+std::vector<std::string> name_without(std::string_view path, const std::set<std::string>& marks) {
+  std::vector<std::string> words = name_words(stem_of(path));
+  std::erase_if(words, [&marks](const std::string& word) { return marks.contains(word); });
+  return words;
 }
 
 std::set<std::string> test_marks(std::span<const std::string> paths) {
@@ -84,7 +90,27 @@ std::vector<ChangedFile> with_tests(std::vector<ChangedFile> files,
   const std::set<std::string> marks = test_marks(paths);
   for (ChangedFile& file : files) {
     file.test = names_test(file.diff.new_path, marks);
+    file.name = name_without(file.diff.new_path, marks);
   }
   return files;
+}
+
+namespace plan_detail {
+std::vector<std::uint32_t> test_groups(std::span<const ChangedFile> files) {
+  std::map<std::vector<std::string>, std::vector<std::uint32_t>> tested;
+  for (const std::uint32_t at : indexes(files.size())) {
+    if (!files[at].test && !files[at].name.empty()) {
+      tested[files[at].name].push_back(at);
+    }
+  }
+  std::vector<std::uint32_t> group = index_list(files.size());
+  for (const std::uint32_t at : indexes(files.size())) {
+    const std::vector<std::uint32_t>& same = tested[files[at].name];
+    if (same.size() == 1) {
+      group[at] = same.at(0);
+    }
+  }
+  return group;
+}
 }
 }

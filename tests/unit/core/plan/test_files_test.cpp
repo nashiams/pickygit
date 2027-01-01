@@ -69,11 +69,18 @@ TEST_CASE("a test that joins an asset commit takes its kind away") {
 
 TEST_CASE("a name is split at signs and where capitals begin, in lower case") {
   CHECK(name_words("HttpTest_file-2b") == Words{"http", "test", "file", "2b"});
-  CHECK(name_words("aB ABc AB A a9Z0") == Words{"a", "b", "abc", "ab", "a", "a9", "z0"});
+  CHECK(name_words("aB AB A a9Z0") == Words{"a", "b", "ab", "a", "a9", "z0"});
   CHECK(name_words("az`AZ{09@b[d/e:f") == Words{"az", "az", "09", "b", "d", "e", "f"});
   CHECK(name_words("caf\xC3\xA9"
                    "Bar\x7F\x80") == Words{"caf\xC3\xA9", "bar", "\x80"});
   CHECK(name_words("") == Words{});
+}
+
+TEST_CASE("the last of some capitals begins the next word where a small letter follows it") {
+  CHECK(name_words("JSONTest UInt128 uint128") == Words{"json", "test", "u", "int128", "uint128"});
+  CHECK(name_words("HTTPServerTest MD5 SHA256Test") ==
+        Words{"http", "server", "test", "md5", "sha256", "test"});
+  CHECK(name_words("ABa CDz EF9 GH`") == Words{"a", "ba", "c", "dz", "ef9", "gh"});
 }
 
 TEST_CASE("a path is a test's when a word of it is a mark, whatever its ending") {
@@ -89,6 +96,8 @@ TEST_CASE("a path is a test's when a word of it is a mark, whatever its ending")
     CAPTURE(path);
     CHECK_FALSE(names_test(path, marks));
   }
+  CHECK(name_without("tests/user_cart_test.zig", marks) == Words{"user", "cart"});
+  CHECK(name_without("tests/test.zig", marks) == Words{});
 }
 
 TEST_CASE("the mark of tests is learned where fewer than three files say test") {
@@ -117,6 +126,23 @@ TEST_CASE("a mark ends three names in one folder that holds it, and the rest of 
   CHECK(test_marks(both) == Marks{"test", "tests", "zeta"});
   both.push_back("checks/d_checks.cs");
   CHECK(test_marks(both) == Marks{"checks", "test", "tests"});
+}
+
+TEST_CASE("a test goes with the one changed file that has its name, in any language") {
+  const auto file = [](const std::string& path) { return Change(path).named(); };
+  CHECK(shown({file("lib/parser.zig"), file("test/parser_test.zig"), file("test/ParserTest.zig"),
+               file("lib/lexer.zig")}) ==
+        Shown{"lib/lexer.zig", "lib/parser.zig test/ParserTest.zig test/parser_test.zig"});
+  CHECK(shown({file("lib/parser.zig"), file("old/parser.zig"), file("test/parser_test.zig")}) ==
+        Shown{"lib/parser.zig", "old/parser.zig", "test/parser_test.zig"});
+  CHECK(shown({file("src/check/JSONTest.java"), file("src/main/JSON.java"),
+               file("src/main/Parser.java")}) ==
+        Shown{"src/check/JSONTest.java src/main/JSON.java", "src/main/Parser.java"});
+  CHECK(shown({file("lib/UInt128.java"), file("lib/uint128.go"), file("lib/uint128_test.go")}) ==
+        Shown{"lib/UInt128.java", "lib/uint128.go lib/uint128_test.go"});
+  CHECK(shown({file("lib/_.zig"), file("test/test.zig")}) == Shown{"lib/_.zig", "test/test.zig"});
+  CHECK(shown({file("test/parser_test.zig"), file("test/parser_tests.zig")}) ==
+        Shown{"test/parser_test.zig", "test/parser_tests.zig"});
 }
 
 TEST_CASE("a test that shares a path with a non-test file stays in that file's commit") {

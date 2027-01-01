@@ -94,12 +94,12 @@ TEST_CASE("without a terminal, apply says what it would write and leaves the rep
   CHECK(run_program({programs().pickygit}, repo).status == 0);
   const std::vector<std::string> before = kept_in(repo);
 
-  CHECK(apply_in(repo) == Ran{0, line_of({.writes = 6}), ""});
+  CHECK(apply_in(repo) == Ran{0, line_of({.writes = 5}), ""});
   CHECK(kept_in(repo) == before);
 
   const std::string passes = "test -f go.mod";
   set_check(repo, passes);
-  CHECK(apply_in(repo) == Ran{0, line_of({.writes = 6, .check = built(passes, 6, 0)}), ""});
+  CHECK(apply_in(repo) == Ran{0, line_of({.writes = 5, .check = built(passes, 5, 0)}), ""});
   CHECK(kept_in(repo) == before);
 
   const std::string fails =
@@ -110,10 +110,10 @@ TEST_CASE("without a terminal, apply says what it would write and leaves the rep
               "#!/bin/sh\ngrep -qx 'Update completions' \"$1\" || exit 0\n"
               "echo 'say what changed' >&2\nexit 1\n");
   const std::string problems =
-      R"([{"n":4,"kind":"hook","lines":["say what changed"]},)"
-      R"({"n":6,"kind":"build","lines":["yaml_docs.go:","does not build"]}])";
+      R"([{"n":3,"kind":"hook","lines":["say what changed"]},)"
+      R"({"n":5,"kind":"build","lines":["yaml_docs.go:","does not build"]}])";
   CHECK(without_logs(apply_in(repo), {"say what changed\n", "yaml_docs.go:\n\ndoes not build\n"}) ==
-        Ran{1, line_of({.writes = 6, .problems = problems, .check = built(fails, 5, 1)}), ""});
+        Ran{1, line_of({.writes = 5, .problems = problems, .check = built(fails, 4, 1)}), ""});
   CHECK(kept_in(repo) == before);
 }
 
@@ -149,7 +149,7 @@ TEST_CASE("apply runs nothing for a plan with problems or without commits, and l
   CHECK(
       apply_in(repo.path()) ==
       Ran{1,
-          line_of({.writes = 5,
+          line_of({.writes = 4,
                    .matches = "null",
                    .problems = R"([{"kind":"unplaced","hunk":".github/workflows/test.yml:47"}])"}),
           ""});
@@ -207,8 +207,8 @@ TEST_CASE("a build command, its output and a folder that aren't utf-8 are shown 
   CHECK(answer.err == "");
   const nlohmann::ordered_json json = nlohmann::ordered_json::parse(answer.out, nullptr, false);
   REQUIRE(json.is_object());
-  CHECK(json.at("check").dump() == built(R"(echo \\xFF; test ! -f doc/yaml_docs.go)", 0, 6));
-  CHECK(json.at("problems").size() == 6);
+  CHECK(json.at("check").dump() == built(R"(echo \\xFF; test ! -f doc/yaml_docs.go)", 0, 5));
+  CHECK(json.at("problems").size() == 5);
   for (const nlohmann::ordered_json& problem : json.at("problems")) {
     CHECK(problem.at("lines").dump() == R"(["\\xFF"])");
     CHECK(problem.at("log").get<std::string>().find("/caf\\xFF/.git/") != std::string::npos);
