@@ -1,22 +1,11 @@
 import json
 import os
-import shutil
 import signal
-import subprocess
 import sys
 from pathlib import Path
 
+from hono import BASE, CONFIG, ENV, PICKYGIT, PROBE, WORK, change, closed, corpus, opened, piped, run, saved
 from terminal import Terminal, same, waited
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-import corpus
-
-BASE, TIP = "602ee7762c7fe2e1152a64ab963fdd38f190c0a7", "92a154668f305fb7b1ad1e18b5e50339faa931b6"
-PICKYGIT, PROBE, CACHE, WORK = (Path(word).resolve() for word in sys.argv[1:5])
-CONFIG = WORK / "config"
-ENV = {key: value for key, value in os.environ.items() if key not in ("COLORTERM", "NO_COLOR", "TERM_PROGRAM")}
-ENV |= {"TERM": "xterm-256color", "XDG_CONFIG_HOME": str(CONFIG), "APPDATA": str(CONFIG), "GIT_CONFIG_NOSYSTEM": "1",
-        "MallocNanoZone": "0"}
 
 CTRL_BREAK = "\x1b[3;70;3;1;8;1_\x1b[3;70;3;0;8;1_"
 KEYS = {"SIGINT": "\x03"} | ({"SIGBREAK": CTRL_BREAK} if os.name == "nt" else {"SIGQUIT": "\x1c"})
@@ -31,37 +20,6 @@ COLOURS = {
     '-    "vite-plus": "1.0.0"': "r    rrrrrrrrrrrr rrrRrrr",
     '+    "vite-plus": "1.12.0"': "g    gggggggggggg gggGGggg",
 }
-
-
-def change(name, tip=TIP):
-    folder = WORK / name / "hono"
-    folder.parent.mkdir(parents=True, exist_ok=True)
-    corpus.checked_out(CACHE / "hono.git", folder, BASE, tip)
-    return folder
-
-
-def piped(folder):
-    ran = subprocess.run([PICKYGIT], cwd=folder, env=ENV, stdin=subprocess.DEVNULL, capture_output=True,
-                         encoding="utf-8")
-    same("stderr of a piped run", ran.stderr, "")
-    return ran.stdout
-
-
-def saved(folder):
-    return json.loads((folder / ".git/pickygit/plan.json").read_text(encoding="utf-8"))
-
-
-def opened(folder, **how):
-    terminal = Terminal([PICKYGIT], folder, ENV | how.pop("env", {}), **how)
-    terminal.shows("nothing written; apply is in 0.3.0", "All: ?")
-    same("the mouse is left to the terminal", terminal.mouse(), [])
-    return terminal
-
-
-def closed(terminal, keys="q", left="ready"):
-    terminal.send(keys)
-    same("exit code", terminal.ended(), 0)
-    same("the screen after it closed", terminal.screen.text().strip(), left)
 
 
 def session():
@@ -385,8 +343,4 @@ CASES = {
     "ends": [bug, resized, given_back, crashed, stopped],
     "plain": [plain],
 }
-shutil.rmtree(CONFIG, ignore_errors=True)
-WORK.mkdir(parents=True, exist_ok=True)
-for case in CASES[sys.argv[5]]:
-    print(case.__name__, flush=True)
-    case()
+run(CASES[sys.argv[5]])
