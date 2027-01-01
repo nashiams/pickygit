@@ -199,6 +199,15 @@ std::uint32_t set_node(std::vector<std::uint32_t> members, Sets& sets, Graph& ne
   return set->second;
 }
 
+void add(const Graph& more, std::size_t files, std::uint32_t by, Graph& all) {
+  all.resize(std::max(all.size(), more.size() + by));
+  for (const std::uint32_t from : indexes(more.size())) {
+    for (const std::uint32_t to : more[from]) {
+      all[from < files ? from : from + by].push_back(to < files ? to : to + by);
+    }
+  }
+}
+
 Graph resolved(const Side& side, Sets& sets, Graph& next) {
   const PathIndex index = index_paths(side.paths, side.in_packages);
   std::map<Span, std::uint32_t> spans;
@@ -223,30 +232,32 @@ Graph resolved(const Side& side, Sets& sets, Graph& next) {
   return uses;
 }
 
-Imports import_edges(std::span<const ChangedFile> files) {
-  Imports found{.added = Graph(files.size()), .kept = Graph(files.size())};
+Links import_edges(std::span<const ChangedFile> files) {
+  Links found{.firm = Graph(files.size()), .yields = Graph(files.size()), .imported = {}};
   Sets sets;
-  const Graph now = resolved(side_of(files, false), sets, found.added);
-  Graph old_only(found.added.size());
+  const Graph now = resolved(side_of(files, false), sets, found.firm);
+  Graph old_only(found.firm.size());
   Graph old = resolved(side_of(files, true), sets, old_only);
+  found.imported = found.firm;
   for (const std::uint32_t at : indexes(files.size())) {
     std::ranges::sort(old[at]);
     for (const std::uint32_t node : now[at]) {
-      (std::ranges::binary_search(old[at], node) ? found.kept : found.added)[at].push_back(node);
+      (std::ranges::binary_search(old[at], node) ? found.yields : found.firm)[at].push_back(node);
+      found.imported[at].push_back(node);
     }
   }
   return found;
 }
 
-void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
-  const std::size_t first = next.size();
+Links deletion_edges(std::span<const ChangedFile> files) {
+  Graph next(files.size());
   Sets sets;
   const Graph uses = resolved(side_of(files, true), sets, next);
   std::vector<bool> waits(next.size(), true);
   for (const std::uint32_t at : indexes(files.size())) {
     waits[at] = plan_detail::deleted(files[at].diff);
   }
-  for (const std::uint32_t relay : indexes(first, next.size())) {
+  for (const std::uint32_t relay : indexes(files.size(), next.size())) {
     for (const std::uint32_t member : std::exchange(next[relay], {})) {
       if (waits[member]) {
         next[member].push_back(relay);
@@ -260,7 +271,23 @@ void add_deletion_edges(std::span<const ChangedFile> files, Graph& next) {
       }
     }
   }
+  return Links{.firm = std::move(next), .yields = {}, .imported = {}};
 }
+}
+
+std::array<Links, 2> rules_of(std::span<const ChangedFile> files) {
+  return {import_edges(files), deletion_edges(files)};
+}
+
+Links joined(std::span<const Links> rules, std::size_t files) {
+  Links all{.firm = Graph(files), .yields = {}, .imported = {}};
+  for (const Links& rule : rules) {
+    const auto by = static_cast<std::uint32_t>(all.firm.size() - files);
+    add(rule.firm, files, by, all.firm);
+    add(rule.yields, files, by, all.yields);
+    add(rule.imported, files, by, all.imported);
+  }
+  return all;
 }
 
 std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph& next,
@@ -320,13 +347,6 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph
 
 namespace pickygit {
 Links links_of(std::span<const ChangedFile> files) {
-  Links links{.imports = order_detail::import_edges(files), .imported = {}, .next = {}};
-  links.imported = links.imports.added;
-  for (const std::uint32_t at : plan_detail::indexes(files.size())) {
-    std::ranges::copy(links.imports.kept[at], std::back_inserter(links.imported[at]));
-  }
-  links.next = links.imported;
-  order_detail::add_deletion_edges(files, links.next);
-  return links;
+  return order_detail::joined(order_detail::rules_of(files), files.size());
 }
 }

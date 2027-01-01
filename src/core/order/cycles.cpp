@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <ranges>
 #include <span>
 #include <vector>
@@ -98,15 +99,17 @@ std::vector<std::uint32_t> loops_of(const Graph& next, std::span<const std::uint
   return loop;
 }
 
-void drop_cycle_closers(const Imports& imports, Graph& next, std::span<const std::uint32_t> group) {
-  const std::vector<std::uint32_t> cycle = loops_of(next, group);
-  for (const std::uint32_t from : indexes(imports.kept.size())) {
-    std::vector<std::uint32_t>& out = next[from];
-    const auto kept = out.begin() + static_cast<std::ptrdiff_t>(imports.added[from].size());
-    const auto closers =
-        std::ranges::remove_if(kept, kept + static_cast<std::ptrdiff_t>(imports.kept[from].size()),
-                               [&](std::uint32_t to) { return cycle[to] == cycle[from]; });
-    out.erase(closers.begin(), closers.end());
+Graph settled(const Links& links, std::span<const std::uint32_t> group) {
+  Graph all = links.firm;
+  Graph held = links.firm;
+  for (const std::uint32_t from : indexes(links.yields.size())) {
+    std::ranges::copy(links.yields[from], std::back_inserter(all[from]));
   }
+  const std::vector<std::uint32_t> loop = loops_of(all, group);
+  for (const std::uint32_t from : indexes(links.yields.size())) {
+    std::ranges::copy_if(links.yields[from], std::back_inserter(held[from]),
+                         [&](std::uint32_t to) { return loop[to] != loop[from]; });
+  }
+  return held;
 }
 }

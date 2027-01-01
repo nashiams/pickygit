@@ -80,8 +80,7 @@ Problems problems(std::span<const ChangedFile> files, std::span<const Slot> slot
       gone[file] = static_cast<std::uint32_t>(found.left_out_ids.size());
     }
   }
-  Graph next = links.next;
-  order_detail::drop_cycle_closers(links.imports, next, commit_groups(numbers.last, next.size()));
+  Graph next = order_detail::settled(links, commit_groups(numbers.last, links.firm.size()));
   const std::vector<std::uint32_t> needed = highest(next, numbers.first);
   const std::vector<std::uint32_t> missed = highest(links.imported, gone);
   const std::vector<std::uint32_t> mate = mates(std::move(next), numbers, planned.commits.size());

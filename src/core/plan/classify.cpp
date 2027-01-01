@@ -106,12 +106,12 @@ Place place_of(const ChangedFile& file) {
 
 std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
                                           std::span<const std::string> sample) {
-  auto [imports, imported, next] = links_of(files);
-  std::vector<std::uint32_t> group = path_groups(files, next.size());
+  const Links links = links_of(files);
+  std::vector<std::uint32_t> group = path_groups(files, links.firm.size());
   join_asset_folders(files, group);
   join_content(files, sample, group);
-  order_detail::drop_cycle_closers(imports, next, group);
-  const Joins joins = joins_of(files, group, imported, next);
+  Graph next = order_detail::settled(links, group);
+  const Joins joins = joins_of(files, group, links.imported, next);
   reroute(joins, next, group);
   group = order_detail::loops_of(next, group);
   split_hubs(next, group, files.size());
