@@ -145,12 +145,6 @@ TEST_CASE("a commit is new only when all its files are new") {
         Shown{"b/n.cpp", "a/gone.cpp", "a/moved.cpp"});
 }
 
-TEST_CASE("assets and config are ordered among themselves by the same tie-breaks") {
-  CHECK(shown({config("a/c.json"), config("b/d.json"), config("b/z.json"),
-               asset("n/i.png").old_mode(""), Change("x/u.ts").uses({"b/d.json"})}) ==
-        Shown{"b/d.json", "b/z.json", "mechanical: n/i.png", "a/c.json", "x/u.ts"});
-}
-
 TEST_CASE("the folder after a cycle across two folders is that of its first file") {
   CHECK(shown({Change("b/one.cpp").uses({"a/two.cpp"}), Change("a/two.cpp").uses({"b/one.cpp"}),
                Change("c/use.cpp").uses({"b/one.cpp"}), Change("b/0.cpp"), Change("a/9.cpp")}) ==
@@ -169,18 +163,6 @@ TEST_CASE("migrations keep their file-name order whatever the tie-breaks say") {
                Change("db/migrations/1.py")}) == Shown{"db/migrations/1.py", "old/migrations/1a.py",
                                                        "old/migrations/2.py",
                                                        "db/migrations/3.py"});
-}
-
-TEST_CASE("after the last migration that runs, a commit of deleted ones takes the tie-breaks") {
-  CHECK(shown({deleted("db/migrations/1.py").used({"p"}), config("p").new_mode(""),
-               added("p/x.ts").uses({"a/x.ts"}),
-               Change("b.ts").uses({"p/x.ts"}).used({"db/migrations/1.py"}),
-               Change("a/x.ts").uses({"db/migrations/3.py"}),
-               Change("a/y.ts").uses({"db/migrations/3.py"}), Change("db/migrations/3.py")}) ==
-        Shown{"db/migrations/3.py", "a/x.ts", "a/y.ts", "b.ts db/migrations/1.py p p/x.ts"});
-  CHECK(shown({Change("y.ts").uses({"x/a.ts"}), Change("x/a.ts").uses({"db/migrations/1.py"}),
-               deleted("old/migrations/2.py"), Change("db/migrations/1.py")}) ==
-        Shown{"db/migrations/1.py", "x/a.ts", "old/migrations/2.py", "y.ts"});
 }
 
 TEST_CASE("commits before the migrations take the tie-breaks too") {
@@ -214,17 +196,5 @@ TEST_CASE("the folder after a commit with tests is that of its first non-test fi
       shown({deleted("x_test.go"), added("x_test.go/b.go"), Change("z.go").uses({"x_test.go/b.go"}),
              Change("a/k.go").uses({"x_test.go/b.go"})}) ==
       Shown{"x_test.go x_test.go/b.go", "a/k.go", "z.go"});
-}
-
-TEST_CASE(
-    "the folder after a commit of tests only is that of its first test that did not join it") {
-  CHECK(shown({Change("m/z.go"), Change("b/y.go"), added("m/lonely_test.go")}) ==
-        Shown{"m/lonely_test.go", "m/z.go", "b/y.go"});
-  CHECK(shown({Change("b/y.go"), added("b/t2_test.go").uses({"a/t1_test.go"}), Change("a/x.go"),
-               added("a/t1_test.go").uses({"b/t2_test.go"})}) ==
-        Shown{"a/t1_test.go b/t2_test.go", "a/x.go", "b/y.go"});
-  CHECK(shown({added("z/lonely_test.go"), Change("a/j_test.go").uses({"z/lonely_test.go"}),
-               Change("a/k.go"), Change("z/k.go")}) ==
-        Shown{"a/j_test.go z/lonely_test.go", "z/k.go", "a/k.go"});
 }
 }

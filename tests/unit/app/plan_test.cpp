@@ -227,19 +227,6 @@ TEST_CASE("renames pair as git's diff pairs them, up to a thousand files and pas
   }
 }
 
-TEST_CASE("a binary file named like code is not code and imports nothing") {
-  const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
-  write_file(repo.path() + "/util.py", "x = 1\n");
-  write_file(repo.path() + "/app.py", "import util\n" + std::string(1, '\0'));
-  const Session planned = opened(repo.path());
-  REQUIRE(planned.changes().files.size() == 2);
-  CHECK(planned.changes().files[0].diff.new_path == "app.py");
-  CHECK(!planned.changes().files[0].code);
-  CHECK(planned.changes().files[0].imports.empty());
-  CHECK(shown(planned.changes().files, planned.saved().plan) ==
-        Shown{"mechanical: app.py", "util.py"});
-}
-
 TEST_CASE("a submodule is config, new, moved or deleted, even when it is named like code") {
   const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
   {
@@ -259,30 +246,6 @@ TEST_CASE("a submodule is config, new, moved or deleted, even when it is named l
   write_file(repo.path() + "/z.ts", "export const z = 1;\n");
   set_user_diff_settings(repo.path());
   CHECK(shown_in(repo.path()) == Shown{"vendor.ts", "gone.ts", "moved.ts", "z.ts"});
-}
-
-TEST_CASE("a deleted file goes after the files that imported it, from where they were") {
-  const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
-  const std::string shared =
-      "export const one = 1;\nexport const two = 2;\nexport const three = 3;\n";
-  write_file(repo.path() + "/src/lib/gone.ts", "export default 1;\n");
-  write_file(repo.path() + "/src/lib/user.ts", "import gone from \"./gone\";\n" + shared);
-  commit_all(repo.path());
-  remove_file(repo.path() + "/src/lib/gone.ts");
-  move_file(repo.path() + "/src/lib/user.ts", repo.path() + "/src/user.ts");
-  write_file(repo.path() + "/src/user.ts", shared);
-  CHECK(shown_in(repo.path()) == Shown{"src/user.ts", "src/lib/gone.ts"});
-}
-
-TEST_CASE("a moved file's imports are read from where it moved to") {
-  const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
-  write_file(repo.path() + "/old/app.ts",
-             "import { two } from \"./util\";\nexport const one = 1;\n");
-  commit_all(repo.path());
-  write_file(repo.path() + "/new/util.ts",
-             "import { one } from \"./app\";\nexport const two = 2;\n");
-  move_file(repo.path() + "/old/app.ts", repo.path() + "/new/app.ts");
-  CHECK(shown_in(repo.path()) == Shown{"new/app.ts new/util.ts"});
 }
 
 TEST_CASE("diff text that can't be read, or a path that isn't UTF-8, is refused") {

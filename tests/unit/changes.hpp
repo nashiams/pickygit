@@ -196,10 +196,6 @@ inline Plan placed(const std::vector<std::uint32_t>& commit_of_slot) {
   return planned;
 }
 
-inline Problems problems_of(const std::vector<ChangedFile>& files, const Plan& planned) {
-  return problems(files, slots_of(files), planned, links_of(files));
-}
-
 inline std::vector<std::string> matched(std::vector<std::string> changed,
                                         const std::string& importer, const std::string& text) {
   changed.push_back(importer);

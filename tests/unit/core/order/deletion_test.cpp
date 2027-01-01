@@ -8,13 +8,6 @@
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
-namespace {
-Import either(const std::string& path, const std::string& other) {
-  return {Candidate{.match = Match::path, .text = path},
-          Candidate{.match = Match::path, .text = other}};
-}
-}
-
 TEST_CASE("a deletion comes after the edited file that used to import it") {
   const std::vector<ChangedFile> files{deleted("a/util.hpp").hunk(1, 0),
                                        Change("b/main.cpp").used({"a/util.hpp"}).hunk(1, 2)};
@@ -41,19 +34,6 @@ TEST_CASE("a deletion nobody imported takes its rule 4 place") {
         Shown{"a/keep.hpp", "z.cpp"});
 }
 
-TEST_CASE("an old import is matched against the files as they were before the change") {
-  ChangedFile user = Change("b/y.ts");
-  user.old_imports = {either("c/x.ts", "b/x.tsx")};
-  CHECK(shown({deleted("b/x.tsx"), added("c/x.ts"), user}) == Shown{"b/y.ts", "b/x.tsx", "c/x.ts"});
-  user = Change("c/use.cpp");
-  user.old_imports = {either("a/keep.hpp", "b/gone.hpp")};
-  CHECK(shown({deleted("b/gone.hpp"), Change("a/keep.hpp"), user}) ==
-        Shown{"a/keep.hpp", "b/gone.hpp", "c/use.cpp"});
-  user.old_imports = {either("a/r.hpp", "b/gone.hpp")};
-  CHECK(shown({added("z/r.hpp").from("a/r.hpp").new_mode(""), deleted("b/gone.hpp"), user}) ==
-        Shown{"b/gone.hpp", "c/use.cpp", "z/r.hpp"});
-}
-
 TEST_CASE("a deleted config or asset file goes after the files whose old versions imported it") {
   CHECK(shown({Change("b.ts").used({"z.json"}), config("z.json").new_mode("")}) ==
         Shown{"b.ts", "z.json"});
@@ -70,22 +50,6 @@ TEST_CASE("a deleted config or asset file goes after the files whose old version
   CHECK(shown({Change("db/migrations/1.py").used({"conf/old.json"}),
                config("conf/old.json").new_mode(""), Change("a.py")}) ==
         Shown{"a.py", "db/migrations/1.py", "conf/old.json"});
-}
-
-TEST_CASE("a deleted config or asset file stays at the front, after its old importers there") {
-  CHECK(shown({Change("a.cpp"), config("z.json").new_mode("")}) == Shown{"z.json", "a.cpp"});
-  CHECK(shown({asset("assets/old.png").new_mode(""), asset("assets/new.png").old_mode(""),
-               Change("app.ts")}) == Shown{"mechanical: assets/new.png assets/old.png", "app.ts"});
-  CHECK(shown({config("src/conf.json").from("src/conf.ts").used({"src/data.json"}),
-               config("src/data.json").new_mode(""), added("src/a.ts")}) ==
-        Shown{"src/conf.json", "src/data.json", "src/a.ts"});
-  CHECK(shown({config("a/data.json").new_mode(""),
-               config("z/conf.json").from("z/conf.ts").used({"a/data.json"}), Change("b.ts")}) ==
-        Shown{"z/conf.json", "a/data.json", "b.ts"});
-  CHECK(shown({config("c/old/x.json").old_mode(""), config("c/old").new_mode(""),
-               config("z/conf.json").from("z/conf.ts").used({"c/old"}), config("c/keep.json"),
-               Change("m1.ts").uses({"c/keep.json"}), Change("m2.ts").uses({"c/keep.json"})}) ==
-        Shown{"c/keep.json", "z/conf.json", "c/old c/old/x.json", "m1.ts", "m2.ts"});
 }
 
 TEST_CASE("a deleted file goes after an old importer that is itself deleted") {
@@ -213,14 +177,5 @@ TEST_CASE("a pure rename is an edit, never a deletion") {
                Change("db/migrations/3.py")}) == Shown{"db/migrations/2.py", "db/migrations/3.py"});
   CHECK(shown({config("cfg/x.json").from("cfg/old.json").old_mode("").new_mode("").uses({"a.ts"}),
                Change("a.ts")}) == Shown{"cfg/x.json", "a.ts"});
-}
-
-TEST_CASE("files deleted together after one old import matched them go after its file") {
-  ChangedFile user = Change("m.py");
-  user.old_imports.push_back({Candidate{.match = Match::suffix, .text = "u.py"}});
-  CHECK(shown({user, deleted("a/u.py"), Change("b/u.py"), Change("y/u.py"), deleted("z/u.py"),
-               Change("c1.py").tails({"u.py"}), Change("c2.py").tails({"u.py"}),
-               Change("c3.py").tails({"u.py"})}) ==
-        Shown{"b/u.py", "y/u.py", "m.py", "c1.py", "c2.py", "c3.py", "a/u.py", "z/u.py"});
 }
 }

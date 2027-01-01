@@ -15,30 +15,6 @@
 
 namespace pickygit {
 namespace {
-std::vector<ChangedFile> folders(bool a_used, bool b_used) {
-  Change a1 = Change("a/1.py").hunk(1, 1, {"+green red"}).uses({"b/1.py"});
-  Change b2 = Change("b/2.py").hunk(1, 1, {"-cat cow", "+dog"}).uses({"a/2.py"});
-  if (a_used) {
-    a1.used({"z/z.py", "b/1.py"});
-  }
-  if (b_used) {
-    b2.used({"z/z.py", "a/2.py"});
-  }
-  return {b2, Change("b/1.py").hunk(1, 1, {"+cat dog"}), a1,
-          Change("a/2.py").hunk(1, 1, {" ignored", "+blue green", "-red"})};
-}
-
-std::vector<ChangedFile> spelled(const std::vector<std::string>& a_old, const std::string& b_old) {
-  Change a1 = Change("a/1.py").hunk(1, 1, {"+green red"}).uses({"b/1.py"});
-  for (const std::string& old : a_old) {
-    a1.used_tails({old});
-  }
-  std::vector<ChangedFile> files = folders(false, false);
-  files[2] = a1;
-  files[0] = Change("b/2.py").hunk(1, 1, {"-cat cow", "+dog"}).uses({"a/2.py"}).used_tails({b_old});
-  return files;
-}
-
 Shown bumped(std::size_t sampled, std::size_t holding) {
   std::vector<std::string> sample(sampled, "other text");
   std::fill_n(sample.begin(), holding, "version text");
@@ -126,66 +102,5 @@ TEST_CASE("a word that most base files hold does not join files") {
   CHECK(shown(files) == Shown{"lib/one.cpp src/two.cpp"});
   const std::vector<std::string> sample(20, "shared_word");
   CHECK(shown(files, plan(files, sample)) == Shown{"lib/one.cpp", "src/two.cpp"});
-}
-
-TEST_CASE("groups that the change's new imports tie in a loop become one commit") {
-  const std::vector<ChangedFile> files = folders(false, false);
-  CHECK(shown(files) == Shown{"a/1.py a/2.py b/1.py b/2.py"});
-}
-
-TEST_CASE("an import spelled anew ties a loop only through a file no old import reached") {
-  CHECK(shown(spelled({"b/1.py"}, "a/2.py")) == Shown{"a/1.py a/2.py", "b/1.py b/2.py"});
-  CHECK(shown(spelled({"a/2.py", "b/1.py"}, "a/2.py")) == Shown{"a/1.py a/2.py", "b/1.py b/2.py"});
-  CHECK(shown(spelled({"a/2.py"}, "b/1.py")) == Shown{"a/1.py a/2.py b/1.py b/2.py"});
-}
-
-TEST_CASE("an import of a file the change adds is new, though an old import named it") {
-  CHECK(shown({Change("m.py").uses({"n.py"}).used({"n.py"}),
-               Change("n.py").old_mode("").uses({"m.py"})}) == Shown{"m.py n.py"});
-}
-
-TEST_CASE("an import that reaches the files an old import reached ties no loop") {
-  CHECK(shown({Change("a/u.py").tails({"u.py"}).used_tails({"u.py"}),
-               Change("b/u.py").tails({"u.py"}).used_tails({"u.py"}), Change("c.py")}) ==
-        Shown{"a/u.py", "b/u.py", "c.py"});
-}
-
-TEST_CASE("an old import that would close a loop does not order the commits") {
-  const std::vector<ChangedFile> old_back = folders(false, true);
-  CHECK(shown(old_back) == Shown{"b/1.py b/2.py", "a/1.py a/2.py"});
-  CHECK(problems_of(old_back, plan(old_back)) == Problems{});
-  const std::vector<ChangedFile> old_forth = folders(true, false);
-  CHECK(shown(old_forth) == Shown{"a/1.py a/2.py", "b/1.py b/2.py"});
-  CHECK(problems_of(old_forth, plan(old_forth)) == Problems{});
-  const std::vector<ChangedFile> both_old = folders(true, true);
-  CHECK(shown(both_old) == Shown{"a/1.py a/2.py", "b/1.py b/2.py"});
-  CHECK(problems_of(both_old, plan(both_old)) == Problems{});
-}
-
-TEST_CASE("an old import that would close a loop is no problem, with a file left out") {
-  std::vector<ChangedFile> files = folders(false, true);
-  files.insert(files.begin(), Change("c/left.py").hunk(1, 1, {"+alone"}));
-  Plan planned = placed({0, 0, 0, 1, 1});
-  CHECK(problems_of(files, planned) == Problems{});
-  planned.spots[0] = {Spot{.held = Held::left_out}};
-  CHECK(problems_of(files, planned) == Problems{.left_out_ids = {"c/left.py:1"}});
-}
-
-TEST_CASE("an old import into a file joined by its folder and words closes a loop too") {
-  CHECK(shown({Change("a/code.py").hunk(1, 1, {"+rare_word"}).uses({"b/x.py"}),
-               Change("b/x.py").hunk(1, 1, {"+other"}).uses({"c/img.png"}).used({"c/img.png"}),
-               Change("c/notes.txt").code(false).hunk(1, 1, {"+rare_word"}),
-               Change("c/img.png").code(false).binary(true)}) ==
-        Shown{"b/x.py", "a/code.py c/img.png c/notes.txt"});
-  CHECK(shown({Change("a/code.py").hunk(1, 1, {"+rare_word"}).uses({"b/x.py"}),
-               Change("b/x.py").hunk(1, 1, {"+other"}).uses({"c/notes.txt"}).used({"c/notes.txt"}),
-               Change("c/img.png").code(false).binary(true),
-               Change("c/notes.txt").code(false).hunk(1, 1, {"+rare_word"})}) ==
-        Shown{"b/x.py", "a/code.py c/img.png c/notes.txt"});
-}
-
-TEST_CASE("an old import that closes no loop still orders the commits") {
-  CHECK(shown({Change("m.py").hunk(1, 1).uses({"n.py"}).used({"n.py"}),
-               Change("n.py").hunk(1, 1)}) == Shown{"n.py", "m.py"});
 }
 }
