@@ -156,7 +156,9 @@ def refused():
     terminal.send("m")
     terminal.shows("Nothing can be written.", "✗ #1 the commit-msg hook refuses the title", "say why",
                    f"✗ #{len(titles)} the build fails", "no such name", "│   all of it: ")
-    terminal.lacks("building each commit")
+    problems = 1 + len(titles)
+    rows = 3 * problems + 4
+    terminal.shows(f"─{rows} of {rows}─╯")
     terminal.send("\r")
     terminal.shows("nothing was written")
     same("the repo", state(folder), before)

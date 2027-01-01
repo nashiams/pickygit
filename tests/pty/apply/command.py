@@ -18,7 +18,8 @@ def asked():
     planned = len(json.loads(piped(folder))["commits"])
     before = corpus.git(folder, "rev-parse", "HEAD")
     terminal = command(folder)
-    terminal.shows("─Apply plan─", f"Writes {planned} commits on a detached HEAD")
+    terminal.shows("─Apply plan─", f"Writes {planned} commits on a detached HEAD",
+                   f" Apply {planned} commits  ")
     terminal.send("\x1b")
     terminal.shows("nothing was written", "All: ?")
     terminal.lacks("─Apply plan─")
