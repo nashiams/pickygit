@@ -112,6 +112,16 @@ TEST_CASE(
   }
 }
 
+TEST_CASE("two functions changed for different reasons open as two commits, the second time too") {
+  const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
+  const std::string file = repo.path() + "/tools.py";
+  write_file(file, "def load(path):\n    opened = path\n\ndef total(items):\n    amount = 1\n");
+  commit_all(repo.path());
+  write_file(file, "def load(path):\n    opened = 5\n\ndef total(items):\n    amount = 2\n");
+  CHECK(shown_in(repo.path()) == Shown{"tools.py", "tools.py"});
+  CHECK(shown_in(repo.path()) == Shown{"tools.py", "tools.py"});
+}
+
 TEST_CASE("nothing uncommitted gives a plan with no commits") {
   const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
   const Session planned = opened(repo.path());

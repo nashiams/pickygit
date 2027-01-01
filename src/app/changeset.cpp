@@ -37,12 +37,12 @@ Result<std::vector<FileDiff>> parsed(std::string_view diff) {
 }
 }
 
-Result<Changeset> changes_in(const Repo& repo, const Uncommitted& change, const Sample& sample) {
+Result<Reading> changes_in(const Repo& repo, const Uncommitted& change, Sample sample) {
   Result<std::vector<FileDiff>> diffs = parsed(change.diff);
   if (!diffs) {
     return std::unexpected(diffs.error());
   }
-  const Result<std::vector<FileText>> read = read_files(repo, change, *diffs);
+  Result<std::vector<FileText>> read = read_files(repo, change, *diffs);
   if (!read) {
     return std::unexpected(read.error());
   }
@@ -50,23 +50,22 @@ Result<Changeset> changes_in(const Repo& repo, const Uncommitted& change, const 
       .base = change.base, .tree = change.tree, .branch = change.branch, .unborn = change.unborn};
   std::vector<Texts> texts;
   for (std::size_t at = 0; at < diffs->size(); ++at) {
-    const FileText& text = (*read)[at];
+    FileText& text = (*read)[at];
     changes.files.push_back(describe(std::move((*diffs)[at]), text));
-    texts.push_back(Texts{.before = text.old_text, .after = text.new_text});
+    texts.push_back({.before = std::move(text.old_text), .after = std::move(text.new_text)});
   }
   changes.links = name_links(changes.files, texts, sample);
-  return changes;
+  return Reading{std::move(changes), std::move(texts), std::move(sample)};
 }
 
-Result<Changeset> read_changeset(const Repo& repo) {
+Result<Reading> read_changeset(const Repo& repo) {
   return read_change(repo).and_then([&](const Uncommitted& change) {
     Result<Sample> read = change.diff.empty() ? Result<Sample>{} : read_sample(repo, change);
     return read.and_then([&](Sample& sample) {
-      return changes_in(repo, change, sample).and_then([&](Changeset changes) {
+      return changes_in(repo, change, std::move(sample)).and_then([&](Reading reading) {
         return read_history(repo, change).transform([&](const History& commits) {
-          changes.style = style_of(commits);
-          changes.sample = std::move(sample);
-          return std::move(changes);
+          reading.changes.style = style_of(commits);
+          return std::move(reading);
         });
       });
     });

@@ -6,9 +6,10 @@ C++23 and runs the git you already have.
 
 Run `pickygit` with no arguments in a git repository and it plans your uncommitted change. It
 orders the changed files into commits by fixed rules: a file that uses a new name comes after the
-file that brings it, in any language. Files that change for one reason are grouped by their content.
-Each commit has a draft title in the style of the repository's own commits, and a note that says how
-much it changes and which commits it needs. Your branches get no commit until you apply the plan.
+file that brings it, in any language. Files that change for one reason are grouped by their content,
+and a file that clearly changes for two reasons is cut into two commits. Each commit has a draft
+title in the style of the repository's own commits, and a note that says how much it changes and
+which commits it needs. Your branches get no commit until you apply the plan.
 
 ## Review
 
@@ -193,6 +194,22 @@ in sixteen sampled files of the old tree hold, and a name that more than 32 chan
 A migration that stays waits for nothing. Among the commits that could come next, migrations go last,
 by file name. Then the folder of the commit before, the number of files that depend on it, new files
 before edits, and the path decide.
+
+Last, a file can be cut. A part of its change gets a commit of its own, right after the file's
+commit, when nothing ties that part to the rest. The rule reads only words and indentation, so it is
+the same in every language. A section is a line with the deeper-indented lines under it. Two changed
+places stay together when one section holds both, when they carry the same edit, when their changed
+lines share a word, or when a changed word of one stands in the other's section. A part that shares
+a word or an edit with another file of its commit stays in that commit; if no part does, the first
+one stays. A word that more than half of the sampled files hold, or that stands on more than a tenth
+of the old file's lines and on more than three, ties nothing.
+
+The file stays whole when it isn't clear: when a part changes nothing inside a section, only a
+section's first line, or only space, case or punctuation. It also stays whole when more than six
+parts would leave it, or when it changed in more than 64 places. A wait that a plan can't keep holds
+files together too: from the commit of the file that waits up to the commit of the file it waits
+for, no file is cut. So a cut never adds a problem to a plan. After this step only you or your agent
+move lines between commits.
 
 ### Calls of git that can run a hook
 

@@ -130,7 +130,6 @@ TEST_CASE("the part of a file that is left out stays in it, unstaged, and is the
   CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == " M .golangci.yml\n");
   REQUIRE(session.changes().files.size() == 1);
   CHECK(session.changes().files[0].diff.hunks.size() == 1);
-  CHECK(session.saved().plan.commits.size() == 1);
   CHECK(opened(repo.path()).saved() == session.saved());
   applied(session);
   CHECK(status_of(repo.path()).empty());
