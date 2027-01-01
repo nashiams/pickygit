@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.3.0
+
+Apply: `m` on the review screen now writes the planned commits to your branch.
+
+- A popup shows the work before anything is written. Your `commit-msg` hook checks every title. If
+  you set a build command with `git config pickygit.check "<command>"`, it runs on every planned
+  commit, in a folder outside the repository. The popup lists what the hook turns down and what
+  doesn't build, with the last lines each printed, and nothing can be written until that is fixed.
+- The commits together must give exactly your files, or none of them is written. pickygit never
+  changes your files, and what you left out of the plan stays as it was.
+- All commits reach your branch in one step. The commit you were on before is kept as
+  `refs/pickygit/backup/<n>`, and the screen names it. The README says how to go back to it.
+- If pickygit is stopped in the middle, your branch is either as it was or has all the commits. In
+  the second case the next `pickygit` finishes the rest and says so. If you staged something in
+  between, it can't: run `git reset` then, which leaves your files as they are.
+- Commits are signed when `commit.gpgSign` is on, and git can ask for your passphrase.
+- `pickygit apply` opens the review screen with the popup already open. Without a terminal it is a
+  dry run for scripts and agents, which never applies. It prints one line of JSON, and exits with 0
+  if an apply would succeed, with 1 when there are problems, and with 3 when your files, your branch
+  or the plan changed meanwhile.
+- pickygit now refuses a repository in the middle of a `git am` or a `git bisect`, with exit code 2.
+
+Fixed:
+
+- Asking for more context with `}` on a file that was only renamed or only got a new mode closed
+  pickygit with a "bug" line and exit code 4.
+- A test file that was only renamed or only got a new mode could land in the first commit, beside
+  something unrelated, when it and its file import each other. It now goes with a file it imports or
+  with one that imports it.
+- On Windows, a program without a terminal, such as a git filter, could draw over the screen.
+
 ## 0.2.0
 
 The review: in a terminal, `pickygit` now opens a screen where you read and change the plan.
