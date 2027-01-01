@@ -69,7 +69,8 @@ TEST_CASE("the plan's two-minute walk on a real change") {
   KeySession session =
       session_of(planned.changes().files, planned.saved().plan, planned.changes().style);
   session.state = screen_of(planned.saved().plan, View::normal);
-  CHECK(bar(session) == "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?");
+  CHECK(bar(session) ==
+        "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?");
   const std::string first = number(session);
   press(session, {"x"});
   CHECK(session.state.message == "✓ " + first + " reviewed · next that changes existing code: " +

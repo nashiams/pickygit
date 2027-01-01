@@ -38,7 +38,7 @@ def saved(folder):
 
 def opened(folder, **how):
     terminal = Terminal([PICKYGIT], folder, ENV | how.pop("env", {}), **how)
-    terminal.shows("nothing written; apply is in 0.3.0", "All: ?")
+    terminal.shows("─[1]-Status─", "All: ?")
     same("the mouse is left to the terminal", terminal.mouse(), [])
     return terminal
 

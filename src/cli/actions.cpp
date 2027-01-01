@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -86,6 +87,14 @@ Result<void> perform(Session& session, State& state, const ReadText& wanted) {
     state.text = std::move(text);
   });
 }
+
+Result<void> perform(Session&, State&, const PrepareApply&) {
+  return std::unexpected(Error{Exit::usage, "this build cannot write commits yet"});
+}
+
+Result<void> perform(Session&, State&, const CancelApply&) { return {}; }
+
+Result<void> perform(Session&, State&, const WriteCommits&) { return {}; }
 }
 
 Result<void> show_repo(const Session& session, State& state) {
@@ -101,6 +110,7 @@ State carry_out(Session& session, State state, const Action& action) {
       [&session, &state](const auto& asked) { return perform(session, state, asked); }, action);
   if (!done) {
     state.message = done.error().message;
+    state.popup = std::monostate{};
   }
   return state;
 }

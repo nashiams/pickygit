@@ -23,7 +23,7 @@
     "│-    \"vite-plus\": \"1.0.0\",                                                    │",
     "╰──────────────────────────────────────────────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm       mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -49,6 +49,6 @@
     "mrrrrrrrrrrrrrrrrrrrrrRrrrr                                                    m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

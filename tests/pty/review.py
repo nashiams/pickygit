@@ -261,7 +261,7 @@ def editor():
 
 def bug():
     terminal = Terminal([PROBE], WORK, ENV, width=400)
-    terminal.shows("nothing written; apply is in 0.3.0")
+    terminal.shows("nothing written yet · apply: m")
     terminal.send("q")
     same("exit code", terminal.ended(), 4)
     rows = terminal.screen.text().split("\n")
@@ -286,7 +286,7 @@ def given_back():
 
 def crashed():
     terminal = Terminal([PROBE], WORK, ENV)
-    terminal.shows("nothing written; apply is in 0.3.0")
+    terminal.shows("nothing written yet · apply: m")
     terminal.send("z")
     same("exit code", terminal.ended(), 3 if os.name == "nt" else -signal.SIGABRT)
     same("the screen after it closed", terminal.screen.text().strip(), "ready")

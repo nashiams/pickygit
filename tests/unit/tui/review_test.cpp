@@ -18,7 +18,7 @@ TEST_CASE("status counts the plan, the reviewed, the problems and what is left t
   CHECK(one[1] == boxed("hono → detached HEAD"));
   CHECK(one[2] == boxed("1 problem · 1 planned · 0 reviewed"));
   CHECK(one[3] == boxed("start with the 1 that changes existing code"));
-  CHECK(one[4] == boxed("nothing written; apply is in 0.3.0"));
+  CHECK(one[4] == boxed("nothing written yet · apply: m"));
   CHECK(one[17] == boxed("1 commit to create · nothing written yet"));
   state.branch = "main";
   state.plan.resize(3);

@@ -129,9 +129,9 @@ void scrolled(Canvas& canvas, const Menu& menu, const auto& lines_of) {
   box(canvas, menu.title, position(menu.at, count), lines, cursor);
 }
 
-void shown(Canvas&, const std::monostate&) {}
+void shown(Canvas&, const State&, const std::monostate&) {}
 
-void shown(Canvas& canvas, const Menu& menu) {
+void shown(Canvas& canvas, const State&, const Menu& menu) {
   const std::size_t keyed = std::ranges::max(
       menu.choices | std::views::transform([](const Choice& each) { return each.key.size(); }));
   scrolled(canvas, menu, [keyed](const Choice& choice, std::size_t width) {
@@ -141,7 +141,14 @@ void shown(Canvas& canvas, const Menu& menu) {
   });
 }
 
-void shown(Canvas& canvas, const Prompt& prompt) {
+void shown(Canvas& canvas, const State& state, const ApplyPopup& popup) {
+  scrolled(canvas, apply_list(state, popup), [](const Choice& row, std::size_t width) {
+    const std::string mark = " " + row.key + (row.key.empty() ? "" : " ");
+    return wrapped({{row.label, Look::plain}}, width, none, clipped({{mark, Look::plain}}, width));
+  });
+}
+
+void shown(Canvas& canvas, const State&, const Prompt& prompt) {
   Line end = wrapped({{prompt.text, Look::plain}}, box_width(canvas) - 3, none).back();
   end.push_back({"▏", Look::good});
   box(canvas, prompt.title, {}, {end}, {});
@@ -192,7 +199,7 @@ Canvas drawn(const State& state, Size size) {
   patch(canvas, {left, noted, size.width - left, body - noted}, state, wide != state.flipped);
   put(canvas, 0, body, clipped({{state.message, Look::plain}}, size.width));
   put(canvas, 0, body + 1, clipped(bar(state), size.width));
-  std::visit([&](const auto& open) { shown(canvas, open); }, state.popup);
+  std::visit([&](const auto& open) { shown(canvas, state, open); }, state.popup);
   return canvas;
 }
 }

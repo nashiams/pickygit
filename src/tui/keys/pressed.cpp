@@ -17,13 +17,12 @@
 #include "tui/tui.hpp"
 namespace pickygit {
 namespace tui_detail {
-namespace {
-constexpr std::size_t panels = 4;
-constexpr std::size_t views = 3;
-
 std::size_t moved(std::size_t at, std::size_t count, bool on) {
   return on ? at + (at + 1 < count ? 1 : 0) : at - (at > 0 ? 1 : 0);
 }
+namespace {
+constexpr std::size_t panels = 4;
+constexpr std::size_t views = 3;
 
 std::size_t rows_in(const State& state) {
   const std::array counts{std::size_t{}, state.tree.size(), state.listed.size(), state.log.size()};
@@ -276,6 +275,10 @@ Turn pressed(State state, std::string_view key) {
     return turn;
   }
   std::string name(key == "up" ? "k" : key == "down" ? "j" : key);
+  if (std::holds_alternative<ApplyPopup>(turn.state.popup)) {
+    tui_detail::decide(turn, std::get<ApplyPopup>(turn.state.popup), name);
+    return turn;
+  }
   if (std::holds_alternative<Menu>(turn.state.popup)) {
     name = tui_detail::choose(turn, std::get<Menu>(turn.state.popup), name);
   }

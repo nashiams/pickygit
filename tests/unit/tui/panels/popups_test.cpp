@@ -38,16 +38,19 @@ std::vector<std::string> listed(Panel focus) {
 TEST_CASE("? lists every key that works in the panel, and nothing else") {
   using Rows = std::vector<std::string>;
   CHECK(listed(Panel::status) == Rows{"tab  go to the next panel", "+    bigger screen",
-                                      "_    smaller screen", "z    undo", "Z    redo",
-                                      "q    quit and keep your place"});
+                                      "_    smaller screen",
+                                      "m    apply: write the planned commits", "z    undo",
+                                      "Z    redo", "q    quit and keep your place"});
   CHECK(listed(Panel::commits) == Rows{"tab  go to the next panel", "/    search",
-                                       "+    bigger screen", "_    smaller screen", "z    undo",
+                                       "+    bigger screen", "_    smaller screen",
+                                       "m    apply: write the planned commits", "z    undo",
                                        "Z    redo", "q    quit and keep your place"});
   CHECK(listed(Panel::files) ==
         Rows{"tab     go to the next panel", "enter   go in", "space   select a hunk or line",
              "ctrl+p  patch options", "d       leave out",
              "e       open the file at this line in your editor", "/       search",
-             "+       bigger screen", "_       smaller screen", "z       undo", "Z       redo",
+             "+       bigger screen", "_       smaller screen",
+             "m       apply: write the planned commits", "z       undo", "Z       redo",
              "q       quit and keep your place"});
   CHECK(listed(Panel::patch) == Rows{"tab     go to the next panel",
                                      "esc     back",
@@ -68,6 +71,7 @@ TEST_CASE("? lists every key that works in the panel, and nothing else") {
                                      "ctrl+w  hide whitespace changes",
                                      "+       bigger screen",
                                      "_       smaller screen",
+                                     "m       apply: write the planned commits",
                                      "z       undo",
                                      "Z       redo",
                                      "q       quit and keep your place"});
@@ -91,7 +95,7 @@ TEST_CASE("a list longer than the window scrolls and leaves the screen's edge in
                                  "│ │{       less context                                  │ │",
                                  "│ │}       more context                                  │ │",
                                  "│ │ctrl+w  hide whitespace changes                       │ │",
-                                 "╰─╰─────────────────────────────────────────────13 of 22─╯─╯", "",
+                                 "╰─╰─────────────────────────────────────────────13 of 23─╯─╯", "",
                                  "Execute: enter | Close: esc"});
 }
 

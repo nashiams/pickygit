@@ -4,7 +4,7 @@
     "│hono → main                                                   ││  title     chore: update package · draft                                                     │",
     "│23 planned · 0 reviewed · no problems                         ││  pickygit  changes 3 existing lines · nothing later depends on it                            │",
     "│start with the 13 that change existing code                   ││  you       not reviewed yet · x marks it reviewed                                            │",
-    "│nothing written; apply is in 0.3.0                            │╰──────────────────────────────────────────────────────────────────────────────────────────────╯",
+    "│nothing written yet · apply: m                                │╰──────────────────────────────────────────────────────────────────────────────────────────────╯",
     "╰──────────────────────────────────────────────────────────────╯╭─Patch────────────────────────────────────────────────────────────────────────────────────────╮",
     "╭─[2]-Files────────────────────────────────────────────────────╮│ package.json                                                                                 │",
     "│▼ adapters/aws-lambda/src                                     ││ @@ -351,7 +351,7 @@                                                                          │",
@@ -44,14 +44,14 @@
     "│10314ab3 5.0.5                                                ││                                                                                              │",
     "╰──────────────────────────────────────────────────────1 of 12─╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm       mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "m                                                              mm  mmmmm                                                                                       m",
     "m                          mmmmmmmmmmm                         mm  mmmmmmmm                                                                                    m",
     "m                                                              mm  mmm                                                                                         m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                            mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "mm         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm ssssssssssss                                                                                 m",
     "m                                                              mm hhhhhhhhhhhhhhhhhhh                                                                          m",
@@ -91,6 +91,6 @@
     "mwwwwwwww                                                      mm                                                                                              m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

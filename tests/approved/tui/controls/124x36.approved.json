@@ -35,7 +35,7 @@
     "│                                                            ││                                                            │",
     "╰────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm   mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -73,6 +73,6 @@
     "m                                                            mm                                                            m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

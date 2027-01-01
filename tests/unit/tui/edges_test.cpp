@@ -104,12 +104,14 @@ TEST_CASE("the message and the bar take the last two rows") {
   REQUIRE(rows.size() == 16);
   CHECK(rows[13] == "╰" + repeated("─", 78) + "╯");
   CHECK(rows[14] == "✓ #3 reviewed · undo: z");
-  CHECK(rows[15] == "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?");
+  CHECK(rows[15] ==
+        "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?");
   const std::vector<std::string> marks = rows_of(looks(state, {80, 16}));
   REQUIRE(marks.size() == 16);
   CHECK(marks[14].empty());
   CHECK(marks[15] == std::string(13, ' ') + "hmmm" + std::string(25, ' ') + "hhhhhmmm" +
-                         std::string(9, ' ') + "hmmm" + std::string(5, ' ') + "h");
+                         std::string(9, ' ') + "hmmm" + std::string(7, ' ') + "hmmm" +
+                         std::string(5, ' ') + "h");
   CHECK(rows_of(render(state, {60, 16}))[15] ==
         "Looks right: x | Hunk in the wrong place: enter | Comment: …");
 }

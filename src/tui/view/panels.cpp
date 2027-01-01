@@ -99,10 +99,12 @@ void status(Canvas& canvas, const Area& area, const State& state) {
   const std::string branch = state.branch.empty() ? "detached HEAD" : state.branch;
   const std::string counts = std::to_string(state.plan.size()) + " planned · " +
                              std::to_string(state.reviewed) + " reviewed";
+  const std::string next =
+      state.plan.empty() ? "nothing to apply" : "nothing written yet · apply: m";
   std::vector<Row> rows{{{{state.repo + " → " + branch, Look::plain}}, {}},
                         {{{counts + " · ", Look::plain}, {"no problems", Look::muted}}, {}},
                         {{{left_to_read(state), Look::plain}}, {}},
-                        {{{"nothing written; apply is in 0.3.0", Look::muted}}, {}}};
+                        {{{next, Look::muted}}, {}}};
   if (state.problems > 0) {
     rows[1].left = {{many(state.problems, "problem") + " · ", Look::bad}, {counts, Look::plain}};
   }
@@ -118,7 +120,8 @@ void plan_list(Canvas& canvas, const Area& area, const State& state) {
   }
   const Area inner = panel(canvas, area, state, Panel::plan, "[3]-Plan", rows.size());
   const std::size_t count = state.listed.size();
-  const std::string head = state.filter == 0
+  const std::string head = rows.empty() ? "no commits to create"
+                           : state.filter == 0
                                ? many(rows.size(), "commit") + " to create · nothing written yet"
                                : std::to_string(count) + " of " + many(rows.size(), "commit") +
                                      " · " + std::string(filters[state.filter]);

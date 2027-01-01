@@ -16,6 +16,7 @@ class Screen:
         self.main = []
         self.x = self.y = 0
         self.saved = (0, 0)
+        self.said = ""
         self.resize(width, height)
 
     def resize(self, width, height):
@@ -41,6 +42,7 @@ class Screen:
 
     def feed(self, text):
         asked = []
+        self.said += text
         text = self.rest + text
         at = 0
         while found := TOKEN.match(text, at):

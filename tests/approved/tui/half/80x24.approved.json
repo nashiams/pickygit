@@ -4,14 +4,14 @@
     "│ → detached HEAD                      ││ doc/md_docs.go                       │",
     "│0 planned · 0 reviewed · no problems  ││ @@ -69,12 +69,12 @@                  │",
     "│nothing left that changes existing co…││     }                                │",
-    "│nothing written; apply is in 0.3.0    ││                                      │",
+    "│nothing to apply                      ││                                      │",
     "╰──────────────────────────────────────╯│     if cmd.Runnable() {              │",
     "╭─[2]-Files────────────────────────────╮│-        buf.WriteString(fmt.Sprintf(\"│",
     "│no uncommitted changes                ││ ```\\n%s\\n```\\n\\n\", cmd.UseLine()))   │",
     "│                                      ││+        fmt.Fprintf(buf, \"```\\n%s\\n``│",
     "╰──────────────────────────────────────╯│ `\\n\\n\", cmd.UseLine())               │",
     "╭─[3]-Plan─────────────────────────────╮│     }                                │",
-    "│0 commits to create · nothing written…││                                      │",
+    "│no commits to create                  ││                                      │",
     "│                                      ││     if len(cmd.Example) > 0 {        │",
     "│                                      ││         buf.WriteString(\"### Examples│",
     "│                                      ││ \\n\\n\")                               │",
@@ -23,21 +23,21 @@
     "│                                      ││                                      │",
     "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "m                                      mm ssssssssssssss                       m",
     "m                         mmmmmmmmmmm  mm hhhhhhhhhhhhhhhhhhh                  m",
     "m                                      mm                                      m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm    mm                                      m",
+    "mmmmmmmmmmmmmmmmm                      mm                                      m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                      m",
     "mm         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrrrrrrrrrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRm",
     "mmmmmmmmmmmmmmmmmmmmmmm                mm RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrr   m",
     "m                                      mmaaaaaaaaaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAm",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm AAAAAAAAAAAAAAAAAAAAaa               m",
     "gg        ggggggggggggggggggggggggggggggm                                      m",
-    "gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgm                                      m",
+    "gmmmmmmmmmmmmmmmmmmmm                  gm                                      m",
     "g                                      gm                                      m",
     "g                                      gm                                      m",
     "g                                      gm                                      m",
@@ -49,6 +49,6 @@
     "m                                      mm                                      m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

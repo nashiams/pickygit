@@ -4,7 +4,7 @@
     "│hono → main                           ││  title     chore: update package · dr│",
     "│23 planned · 0 reviewed · no problems ││            aft                       │",
     "│start with the 13 that change existin…││  pickygit  changes 3 existing lines ·│",
-    "│nothing written; apply is in 0.3.0    ││             nothing later depends on │",
+    "│nothing written yet · apply: m        ││             nothing later depends on │",
     "╰──────────────────────────────────────╯│            it                        │",
     "╭─[2]-Files────────────────────────────╮│  you       not reviewed yet · x marks│",
     "│▼ adapters/aws-lambda/src             ││             it reviewed              │",
@@ -23,14 +23,14 @@
     "│602ee776 chore(adapters): release @ho…││     \"esbuild\": \"^0.27.1\",            │",
     "╰──────────────────────────────1 of 12─╯╰──────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm       mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "m                                      mm  mmmmm                               m",
     "m                          mmmmmmmmmmm mm                                      m",
     "m                                      mm  mmmmmmmm                            m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm    mm                                      m",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm        mm                                      m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                      m",
     "mm         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm  mmm                                 m",
     "m                                      mm                                      m",
@@ -49,6 +49,6 @@
     "mwwwwwwww                              mm                                      m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

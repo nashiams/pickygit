@@ -4,7 +4,7 @@
     "│hono → main                                    ││  title     perf(jsx/dom): update render · draft                         │",
     "│1 problem · 23 planned · 2 reviewed            ││! pickygit  needs #23 first · move it up: ctrl+k                         │",
     "│11 left that change existing code              ││!           changes 2 existing lines · 3 later commits depend on it      │",
-    "│nothing written; apply is in 0.3.0             ││  you       the router change is what this is for                        │",
+    "│nothing written yet · apply: m                 ││  you       the router change is what this is for                        │",
     "╰───────────────────────────────────────────────╯│            comment: check the trailing slash case                       │",
     "╭─[2]-Files─────────────────────────────────────╮│            comment: keep the old name as an alias                       │",
     "│▼ adapters/aws-lambda/src                      ││            not reviewed yet · x marks it reviewed                       │",
@@ -35,14 +35,14 @@
     "│315b8f3d chore(adapters): release @hono/ant@1.…││                                                                         │",
     "╰───────────────────────────────────────1 of 12─╯╰─────────────────────────────────────────────────────────────────────────╯",
     "✓ #2 reviewed · next that changes existing code: #3 · undo: z",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm       mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "m                                               mm  mmmmm                                                                  m",
     "mbbbbbbbbbbbb                                   mmbbmmmmmmmm  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb                         m",
     "m                                               mmbb                                                                       m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm             mm  mmm                                                                    m",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                 mm  mmm                                                                    m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                                                         m",
     "mm         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                                                         m",
     "m                                               mm                                                                         m",
@@ -73,6 +73,6 @@
     "mwwwwwwww                                       mm                                                                         m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

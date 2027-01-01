@@ -4,7 +4,7 @@
     "│hono → main                                    ││  title     chore: update package · draft                                │",
     "│23 planned · 0 reviewed · no problems          ││  pickygit  changes 3 existing lines · nothing later depends on it       │",
     "│start with the 13 that change existing code    ││  you       not reviewed yet · x marks it reviewed                       │",
-    "│nothing written; apply is in 0.3.0             │╰─────────────────────────────────────────────────────────────────────────╯",
+    "│nothing written yet · apply: m                 │╰─────────────────────────────────────────────────────────────────────────╯",
     "╰───────────────────────────────────────────────╯╭─Patch───────────────────────────────────────────────────────────────────╮",
     "╭─[2]-Files─────────────────────────────────────╮│ package.json                                                            │",
     "│▼ adapters/aws-lambda/src                      ││ @@ -351,7 +351,7 @@                                                     │",
@@ -35,14 +35,14 @@
     "│315b8f3d chore(adapters): release @hono/ant@1.…││                                                                         │",
     "╰───────────────────────────────────────1 of 12─╯╰─────────────────────────────────────────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm       mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "m                                               mm  mmmmm                                                                  m",
     "m                          mmmmmmmmmmm          mm  mmmmmmmm                                                               m",
     "m                                               mm  mmm                                                                    m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm             mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "mm         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm ssssssssssss                                                            m",
     "m                                               mm hhhhhhhhhhhhhhhhhhh                                                     m",
@@ -73,6 +73,6 @@
     "mwwwwwwww                                       mm                                                                         m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

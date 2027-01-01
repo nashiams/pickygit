@@ -4,7 +4,7 @@
     "│ → detached HEAD                                                              ││ doc/md_docs.go                                                               │",
     "│0 planned · 0 reviewed · no problems                                          ││ @@ -69,12 +69,12 @@                                                          │",
     "│nothing left that changes existing code                                       ││     }                                                                        │",
-    "│nothing written; apply is in 0.3.0                                            ││                                                                              │",
+    "│nothing to apply                                                              ││                                                                              │",
     "╰──────────────────────────────────────────────────────────────────────────────╯│     if cmd.Runnable() {                                                      │",
     "╭─[2]-Files────────────────────────────────────────────────────────────────────╮│-        buf.WriteString(fmt.Sprintf(\"```\\n%s\\n```\\n\\n\", cmd.UseLine()))      │",
     "│no uncommitted changes                                                        ││+        fmt.Fprintf(buf, \"```\\n%s\\n```\\n\\n\", cmd.UseLine())                  │",
@@ -17,7 +17,7 @@
     "│                                                                              ││     }                                                                        │",
     "╰──────────────────────────────────────────────────────────────────────────────╯│                                                                              │",
     "╭─[3]-Plan─────────────────────────────────────────────────────────────────────╮│     if err := printOptions(buf, cmd, name); err != nil {                     │",
-    "│0 commits to create · nothing written yet                                     ││ @@ -87,7 +87,7 @@                                                            │",
+    "│no commits to create                                                          ││ @@ -87,7 +87,7 @@                                                            │",
     "│                                                                              ││             pname := parent.CommandPath()                                    │",
     "│                                                                              ││             link := pname + markdownExtension                                │",
     "│                                                                              ││             link = strings.ReplaceAll(link, \" \", \"_\")                        │",
@@ -44,14 +44,14 @@
     "│                                                                              ││                                                                              │",
     "╰──────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "m                                                                              mm ssssssssssssss                                                               m",
     "m                         mmmmmmmmmmm                                          mm hhhhhhhhhhhhhhhhhhh                                                          m",
     "m                                                                              mm                                                                              m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                            mm                                                                              m",
+    "mmmmmmmmmmmmmmmmm                                                              mm                                                                              m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                                                              m",
     "mm         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrrrrrrrrrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrr      m",
     "mmmmmmmmmmmmmmmmmmmmmmm                                                        mmaaaaaaaaaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAaa                  m",
@@ -64,7 +64,7 @@
     "m                                                                              mm                                                                              m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                                                              m",
     "gg        ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggm                                                                              m",
-    "gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                     gm hhhhhhhhhhhhhhhhh                                                            m",
+    "gmmmmmmmmmmmmmmmmmmmm                                                          gm hhhhhhhhhhhhhhhhh                                                            m",
     "g                                                                              gm                                                                              m",
     "g                                                                              gm                                                                              m",
     "g                                                                              gm                                                                              m",
@@ -91,6 +91,6 @@
     "m                                                                              mm                                                                              m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

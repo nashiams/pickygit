@@ -166,7 +166,7 @@ TEST_CASE("/ goes to the next match in the panel and round again") {
 TEST_CASE("/ then esc, or enter with nothing searched yet, only closes the box") {
   for (const std::string key : {"esc", "enter"}) {
     KeySession session = four();
-    press(session, {"m", "/", key});
+    press(session, {"d", "/", key});
     CHECK(session.state.message.empty());
     CHECK(session.state.at[plan_panel] == 1);
     CHECK(std::holds_alternative<std::monostate>(session.state.popup));
@@ -213,11 +213,11 @@ TEST_CASE("ctrl+s lists only the commits that fit, and the cursor stays among th
 TEST_CASE("the bar offers what fits the moment") {
   KeySession session = four();
   CHECK(bars(session) ==
-        Lines{"Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?",
+        Lines{"Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?",
               "Next change: l | This one's misplaced: space | Back: esc",
               "Move it: ctrl+p | Leave it out: d | Cancel: esc", "Execute: enter | Close: esc",
-              "See its hunks: enter | This one's misplaced: space | All: ?",
-              "Go to the plan: 3 | All: ?", "Go to the plan: 3 | All: ?"});
+              "See its hunks: enter | This one's misplaced: space | Apply: m | All: ?",
+              "Go to the plan: 3 | Apply: m | All: ?", "Go to the plan: 3 | Apply: m | All: ?"});
   press(session, {"2", "space", "3"});
   CHECK(bar(session).starts_with("Looks right: x"));
 }
@@ -231,14 +231,15 @@ TEST_CASE("an action used twice gets its short label") {
   press(session, {"x"});
   CHECK(session.state.uses.at("x") == 2);
   KeySession practised = four();
-  for (const std::string key : {"3", "x", "enter", "c", "l", "space", "ctrl+p", "d", "esc", "?"}) {
+  for (const std::string key :
+       {"3", "x", "enter", "c", "l", "space", "ctrl+p", "d", "esc", "?", "m"}) {
     practised.state.uses[key] = 2;
   }
   CHECK(bars(practised) ==
-        Lines{"Reviewed: x | Open: enter | Comment: c | All: ?",
+        Lines{"Reviewed: x | Open: enter | Comment: c | Apply: m | All: ?",
               "Next: l | Select: space | Back: esc", "Move: ctrl+p | Leave out: d | Cancel: esc",
-              "Execute: enter | Close: esc", "Open: enter | Select: space | All: ?",
-              "Plan: 3 | All: ?", "Plan: 3 | All: ?"});
+              "Execute: enter | Close: esc", "Open: enter | Select: space | Apply: m | All: ?",
+              "Plan: 3 | Apply: m | All: ?", "Plan: 3 | Apply: m | All: ?"});
 }
 
 TEST_CASE("reopening on a changed tree keeps the file and drops what no longer fits") {

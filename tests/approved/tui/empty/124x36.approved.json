@@ -4,7 +4,7 @@
     "│ → detached HEAD                               ││                                                                         │",
     "│0 planned · 0 reviewed · no problems           ││                                                                         │",
     "│nothing left that changes existing code        ││                                                                         │",
-    "│nothing written; apply is in 0.3.0             ││                                                                         │",
+    "│nothing to apply                               ││                                                                         │",
     "╰───────────────────────────────────────────────╯│                                                                         │",
     "╭─[2]-Files─────────────────────────────────────╮│                                                                         │",
     "│no uncommitted changes                         ││                                                                         │",
@@ -14,7 +14,7 @@
     "│                                               ││                                                                         │",
     "╰───────────────────────────────────────────────╯│                                                                         │",
     "╭─[3]-Plan──────────────────────────────────────╮│                                                                         │",
-    "│0 commits to create · nothing written yet      ││                                                                         │",
+    "│no commits to create                           ││                                                                         │",
     "│                                               ││                                                                         │",
     "│                                               ││                                                                         │",
     "│                                               ││                                                                         │",
@@ -35,14 +35,14 @@
     "│                                               ││                                                                         │",
     "╰───────────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "m                                               mm                                                                         m",
     "m                         mmmmmmmmmmm           mm                                                                         m",
     "m                                               mm                                                                         m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm             mm                                                                         m",
+    "mmmmmmmmmmmmmmmmm                               mm                                                                         m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                                                         m",
     "mm         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                                                         m",
     "mmmmmmmmmmmmmmmmmmmmmmm                         mm                                                                         m",
@@ -52,7 +52,7 @@
     "m                                               mm                                                                         m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                                                         m",
     "gg        gggggggggggggggggggggggggggggggggggggggm                                                                         m",
-    "gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm      gm                                                                         m",
+    "gmmmmmmmmmmmmmmmmmmmm                           gm                                                                         m",
     "g                                               gm                                                                         m",
     "g                                               gm                                                                         m",
     "g                                               gm                                                                         m",
@@ -73,6 +73,6 @@
     "m                                               mm                                                                         m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

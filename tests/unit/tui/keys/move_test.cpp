@@ -171,18 +171,11 @@ TEST_CASE("every key the list offers does something, in every panel") {
   }
 }
 
-TEST_CASE("m says apply comes later, and no list offers it") {
-  KeySession session = four();
-  press(session, {"m"});
-  CHECK(session.state.message == "apply comes in 0.3.0; nothing is written yet");
-  CHECK(std::holds_alternative<std::monostate>(session.action));
-}
-
 TEST_CASE("an empty change answers every key without a plan") {
   for (const std::string panel : {"1", "2", "3", "4"}) {
     for (const std::string key :
-         {"j", "k", "enter", "esc", "space", "ctrl+p", "d", "x", "s", "ctrl+j", "ctrl+k", "r", "R",
-          "c", "e", "z", "tab", "ctrl+s", "}"}) {
+         {"j",      "k", "enter", "esc", "space", "ctrl+p", "d", "x",   "s",      "ctrl+j",
+          "ctrl+k", "r", "R",     "c",   "e",     "m",      "z", "tab", "ctrl+s", "}"}) {
       KeySession session = session_of({}, Plan{});
       press(session, {panel, key});
       CHECK(session.state.focus != Panel::patch);
@@ -190,8 +183,11 @@ TEST_CASE("an empty change answers every key without a plan") {
     }
   }
   KeySession session = session_of({}, Plan{});
-  press(session, {"x"});
-  CHECK(session.state.message == "no uncommitted changes");
+  for (const std::string key : {"x", "m"}) {
+    session.state.message.clear();
+    press(session, {key});
+    CHECK(session.state.message == "no uncommitted changes");
+  }
 }
 
 TEST_CASE("choosing from the key list runs that key") {

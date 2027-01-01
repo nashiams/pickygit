@@ -4,14 +4,14 @@
     "│ → detached HEAD              ││                                              │",
     "│0 planned · 0 reviewed · no p…││                                              │",
     "│nothing left that changes exi…││                                              │",
-    "│nothing written; apply is in …││                                              │",
+    "│nothing to apply              ││                                              │",
     "╰──────────────────────────────╯│                                              │",
     "╭─[2]-Files────────────────────╮│                                              │",
     "│no uncommitted changes        ││                                              │",
     "│                              ││                                              │",
     "╰──────────────────────────────╯│                                              │",
     "╭─[3]-Plan─────────────────────╮│                                              │",
-    "│0 commits to create · nothing…││                                              │",
+    "│no commits to create          ││                                              │",
     "│                              ││                                              │",
     "│                              ││                                              │",
     "│                              ││                                              │",
@@ -23,21 +23,21 @@
     "│                              ││                                              │",
     "╰──────────────────────────────╯╰──────────────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "m                              mm                                              m",
     "m                         mmmmmmm                                              m",
     "m                              mm                                              m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                              m",
+    "mmmmmmmmmmmmmmmmm              mm                                              m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                              m",
     "mm         mmmmmmmmmmmmmmmmmmmmmm                                              m",
     "mmmmmmmmmmmmmmmmmmmmmmm        mm                                              m",
     "m                              mm                                              m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                              m",
     "gg        ggggggggggggggggggggggm                                              m",
-    "gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgm                                              m",
+    "gmmmmmmmmmmmmmmmmmmmm          gm                                              m",
     "g                              gm                                              m",
     "g                              gm                                              m",
     "g                              gm                                              m",
@@ -49,6 +49,6 @@
     "m                              mm                                              m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

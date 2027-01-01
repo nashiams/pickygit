@@ -4,7 +4,7 @@
     "│hono → main                   ││  title     perf(jsx/dom): update render · dr…│",
     "│1 problem · 23 planned · 2 re…││! pickygit  needs #23 first · move it up: ctrl│",
     "│11 left that change existing …││            +k                                │",
-    "│nothing written; apply is in …││!           changes 2 existing lines · 3 late…│",
+    "│nothing written yet · apply: m││!           changes 2 existing lines · 3 late…│",
     "╰──────────────────────────────╯│  you       the router change is what this is…│",
     "╭─[2]-Files────────────────────╮│            comment: check the trailing slash…│",
     "│▼ adapters/aws-lambda/src     ││            comment: keep the old name as an …│",
@@ -23,7 +23,7 @@
     "│602ee776 chore(adapters): rel…││           for (let p = prevNode; p && !isNode│",
     "╰──────────────────────1 of 12─╯╰──────────────────────────────────────────────╯",
     "✓ #2 reviewed · next that changes existing code: #3 · undo: z",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmm       mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -49,6 +49,6 @@
     "mwwwwwwww                      mm                                              m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }

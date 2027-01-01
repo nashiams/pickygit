@@ -303,8 +303,8 @@ void change(Turn& turn, std::string_view key) {
   } else if (key == "z" || key == "Z") {
     turn.action = key == "z" ? Step{Undo{}} : Step{Redo{}};
     state.message = key == "z" ? undone : redone;
-  } else if (key == "m") {
-    state.message = "apply comes in 0.3.0; nothing is written yet";
+  } else if (key == "m" && !state.plan.empty()) {
+    state.popup = apply_popup(state);
   } else if (!here) {
     state.message = state.slots.empty() ? "no uncommitted changes"
                                         : "this hunk is in no commit yet · place it: ctrl+p";

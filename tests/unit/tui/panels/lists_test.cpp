@@ -92,7 +92,7 @@ TEST_CASE("the smallest window still shows every panel") {
   CHECK(status(22, 1) == boxed("2 planned · 1 reviewe…", "", 22));
   CHECK(status(23, 1) == boxed("hono → main", "", 22));
   CHECK(status(23, 2) == boxed("2 planned · 1 reviewe…", "", 22));
-  CHECK(status(23, 4) == boxed("nothing written; appl…", "", 22));
+  CHECK(status(23, 4) == boxed("nothing written yet ·…", "", 22));
   state.problems = 2;
   CHECK(status(16, 1) == boxed("2 problems · 2 planne…", "", 22));
   CHECK(status(23, 2) == boxed("2 problems · 2 planne…", "", 22));

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -66,7 +67,18 @@ struct Prompt {
   std::string text{};
   std::string key{};
 };
-using Popup = std::variant<std::monostate, Menu, Prompt>;
+enum class ApplyStage { titles, trees, builds, ready };
+struct ApplyPopup {
+  ApplyStage stage{};
+  std::size_t done{};
+  std::size_t all{};
+  std::string command{};
+  bool signs{};
+  std::vector<std::string> warnings{};
+  std::optional<std::size_t> row{};
+  bool operator==(const ApplyPopup&) const = default;
+};
+using Popup = std::variant<std::monostate, Menu, Prompt, ApplyPopup>;
 struct Mark {
   std::uint32_t slot{};
   std::uint32_t line{};
@@ -119,13 +131,21 @@ struct EditMessage {
 struct ReadText {
   std::size_t file{};
 };
-using Action = std::variant<std::monostate, Quit, Step, OpenFile, EditMessage, ReadText>;
+struct PrepareApply {};
+struct CancelApply {};
+struct WriteCommits {
+  bool signs{};
+};
+using Action = std::variant<std::monostate, Quit, Step, OpenFile, EditMessage, ReadText,
+                            PrepareApply, CancelApply, WriteCommits>;
 struct Turn {
   State state{};
   Action action{};
 };
 State opened(std::span<const ChangedFile> files, const Plan& planned, const Style& style);
 Turn pressed(State state, std::string_view key);
+bool at_work(const State& state);
+std::string written_words(std::size_t commits, std::string_view backup);
 State reopened(State shown, std::span<const ChangedFile> files, std::span<const Slot> slots,
                const Plan& planned, const Style& style);
 using Respond = std::function<State(State, const Action&)>;

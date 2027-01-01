@@ -4,7 +4,7 @@
     "│ → detached HEAD                               ││ doc/md_docs.go                                                          │",
     "│0 planned · 0 reviewed · no problems           ││ @@ -69,12 +69,12 @@                                                     │",
     "│nothing left that changes existing code        ││     }                                                                   │",
-    "│nothing written; apply is in 0.3.0             ││                                                                         │",
+    "│nothing to apply                               ││                                                                         │",
     "╰───────────────────────────────────────────────╯│     if cmd.Runnable() {                                                 │",
     "╭─[2]-Files─────────────────────────────────────╮│-        buf.WriteString(fmt.Sprintf(\"```\\n%s\\n```\\n\\n\", cmd.UseLine())) │",
     "│no uncommitted changes                         ││+        fmt.Fprintf(buf, \"```\\n%s\\n```\\n\\n\", cmd.UseLine())             │",
@@ -14,7 +14,7 @@
     "│                                               ││         buf.WriteString(\"### Examples\\n\\n\")                             │",
     "╰───────────────────────────────────────────────╯│-        buf.WriteString(fmt.Sprintf(\"```\\n%s\\n```\\n\\n\", cmd.Example))   │",
     "╭─[3]-Plan──────────────────────────────────────╮│+        fmt.Fprintf(buf, \"```\\n%s\\n```\\n\\n\", cmd.Example)               │",
-    "│0 commits to create · nothing written yet      ││     }                                                                   │",
+    "│no commits to create                           ││     }                                                                   │",
     "│                                               ││                                                                         │",
     "│                                               ││     if err := printOptions(buf, cmd, name); err != nil {                │",
     "│                                               ││ @@ -87,7 +87,7 @@                                                       │",
@@ -35,14 +35,14 @@
     "│                                               ││-            buf.WriteString(fmt.Sprintf(\"* [%s](%s)\\t - %s\\n\", cname, li│",
     "╰───────────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯",
     "",
-    "Looks right: x | Hunk in the wrong place: enter | Comment: c | All: ?"
+    "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?"
   ],
   "looks": [
     "mm          mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm     mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "m                                               mm ssssssssssssss                                                          m",
     "m                         mmmmmmmmmmm           mm hhhhhhhhhhhhhhhhhhh                                                     m",
     "m                                               mm                                                                         m",
-    "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm             mm                                                                         m",
+    "mmmmmmmmmmmmmmmmm                               mm                                                                         m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm                                                                         m",
     "mm         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrrrrrrrrrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrr m",
     "mmmmmmmmmmmmmmmmmmmmmmm                         mmaaaaaaaaaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAaa             m",
@@ -52,7 +52,7 @@
     "m                                               mm                                                                         m",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrrrrrrrrrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRr   m",
     "gg        gggggggggggggggggggggggggggggggggggggggmaaaaaaaaaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAa               m",
-    "gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm      gm                                                                         m",
+    "gmmmmmmmmmmmmmmmmmmmm                           gm                                                                         m",
     "g                                               gm                                                                         m",
     "g                                               gm                                                                         m",
     "g                                               gm hhhhhhhhhhhhhhhhh                                                       m",
@@ -73,6 +73,6 @@
     "m                                               mmrrrrrrrrrrrrrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRm",
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "",
-    "             hmmm                         hhhhhmmm         hmmm     h"
+    "             hmmm                         hhhhhmmm         hmmm       hmmm     h"
   ]
 }
