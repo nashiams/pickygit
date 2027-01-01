@@ -30,6 +30,7 @@ struct Said {
   std::set<std::string> edits{};
 };
 using Weights = std::map<std::string, std::uint64_t, std::less<>>;
+bool in_word(char letter);
 std::string folded(std::string_view text);
 std::string lines_of(const FileDiff& diff, char sign);
 template <typename Letters, typename Visit>
@@ -42,7 +43,7 @@ void each_run(std::string_view text, Letters inside, Visit visit) {
 }
 using WordSet = std::unordered_set<std::string_view>;
 WordSet written_in(std::string_view text);
-std::vector<std::string> words_in(std::string_view text);
+std::set<std::string> words_in(std::string_view text, std::size_t shortest = 2);
 std::vector<std::size_t> sample_picks(std::size_t blobs);
 std::vector<std::size_t> sample_within(std::span<const std::uint64_t> sizes);
 Documents documents_of(std::span<const std::string_view> texts, std::span<const std::string> asked,
@@ -60,6 +61,7 @@ struct Interned {
 Interned interned(std::span<const Weights> files);
 std::uint64_t dot_of(const Entries& one, const Entries& other);
 std::vector<std::uint32_t> groups_of(std::span<const Weights> files);
+std::string only_in(const std::set<std::string>& words, const std::set<std::string>& others);
 bool content_file(const ChangedFile& file);
 Documents changed_words(std::span<const ChangedFile> files, std::span<const std::string> sample);
 std::vector<std::uint32_t> content_groups(std::span<const ChangedFile> files,

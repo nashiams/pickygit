@@ -94,8 +94,6 @@ std::vector<std::uint32_t> merged(std::vector<Group>& groups, std::span<std::uin
   for (const Pair& pair : pairs) {
     paired[pair.first] = true;
     paired[pair.second] = true;
-  }
-  for (const Pair& pair : pairs) {
     if (!busy[pair.first] && !busy[pair.second]) {
       busy[pair.first] = true;
       busy[pair.second] = true;
@@ -112,26 +110,17 @@ std::vector<std::uint32_t> merged(std::vector<Group>& groups, std::span<std::uin
   return left;
 }
 
-std::string only_in(const std::vector<std::string>& words, const std::vector<std::string>& others) {
-  std::string only = "~";
-  for (const std::string& word : words) {
-    only += std::ranges::binary_search(others, word) ? "" : " " + word;
-  }
-  return only;
-}
-
-Said said_in(const ChangedFile& file) {
+Said said_in(const ChangedFile& file, std::size_t shortest = 3) {
   Said said;
+  const auto beside = [](auto& one, auto& two) { return (one[0] == ' ') == (two[0] == ' '); };
   for (const Hunk& hunk : file.diff.hunks) {
-    for (const auto run : hunk.lines | std::views::chunk_by([](const auto& one, const auto& next) {
-                            return one.starts_with(' ') == next.starts_with(' ');
-                          })) {
+    for (const auto run : hunk.lines | std::views::chunk_by(beside)) {
       std::map<std::string, std::string> sides;
       for (const std::string& line : run) {
         sides[line.substr(0, 1)] += line;
       }
-      const std::vector<std::string> gone = words_in(file.whole ? "" : sides["-"]);
-      const std::vector<std::string> come = words_in(sides["+"]);
+      const std::set<std::string> gone = words_in(file.whole ? "" : sides["-"], shortest);
+      const std::set<std::string> come = words_in(sides["+"], shortest);
       said.words.insert(gone.begin(), gone.end());
       said.words.insert(come.begin(), come.end());
       said.edits.insert(only_in(gone, come) + only_in(come, gone));
@@ -144,10 +133,8 @@ Said said_in(const ChangedFile& file) {
 
 Interned interned(std::span<const Weights> files) {
   std::vector<std::string_view> keys;
-  for (const Weights& file : files) {
-    for (const auto& entry : file) {
-      keys.emplace_back(entry.first);
-    }
+  for (const auto& entry : files | std::views::join) {
+    keys.emplace_back(entry.first);
   }
   sort_once(keys);
   Interned found{.files = {}, .keys = keys.size()};
@@ -188,6 +175,14 @@ std::vector<std::uint32_t> groups_of(std::span<const Weights> files) {
   return leader;
 }
 
+std::string only_in(const std::set<std::string>& words, const std::set<std::string>& others) {
+  std::string only = "~";
+  for (const std::string& word : words) {
+    only += others.contains(word) ? "" : " " + word;
+  }
+  return only;
+}
+
 bool content_file(const ChangedFile& file) {
   return !file.binary && !file.link && !file.diff.hunks.empty();
 }
@@ -195,8 +190,8 @@ bool content_file(const ChangedFile& file) {
 Documents changed_words(std::span<const ChangedFile> files, std::span<const std::string> sample) {
   Documents changed;
   for (const ChangedFile& file : files | std::views::filter(content_file)) {
-    const Said said = said_in(file);
-    changed.count += said.words.empty() ? 0U : 1U;
+    const Said said = said_in(file, 2);
+    changed.count += std::ranges::any_of(said.words, [](auto& word) { return word.size() >= 3; });
     for (const std::string& word : said.words) {
       ++changed.holding[word];
     }

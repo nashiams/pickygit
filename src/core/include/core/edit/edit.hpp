@@ -60,6 +60,8 @@ struct Log {
   EditHistory history{};
   std::size_t good{};
 };
+void tidy(Plan& plan);
+void move_pieces(std::span<const Slot> slots, Plan& plan, std::span<const Piece> pieces, Spot to);
 std::optional<Plan> edited(std::span<const Slot> slots, const Plan& plan, const Edit& edit);
 bool take_step(std::span<const Slot> slots, EditHistory& history, const Step& step);
 bool record(EditHistory& history, const Step& step);

@@ -13,16 +13,15 @@
 
 namespace pickygit {
 namespace {
-constexpr std::size_t shortest_word = 3;
 constexpr std::size_t sample_size = 256;
 constexpr std::size_t binary_prefix = 8000;
 constexpr std::uint64_t largest_sampled_blob = std::uint64_t{1} << 20;
 constexpr std::uint64_t sampled_bytes_at_most = std::uint64_t{16} << 20;
+}
 
-constexpr auto in_word = [](char letter) {
+bool in_word(char letter) {
   return letter == '_' || (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
          (letter >= '0' && letter <= '9');
-};
 }
 
 std::string folded(std::string_view text) {
@@ -57,15 +56,14 @@ WordSet written_in(std::string_view text) {
   return words;
 }
 
-std::vector<std::string> words_in(std::string_view text) {
+std::set<std::string> words_in(std::string_view text, std::size_t shortest) {
   const std::string lower = folded(text);
-  std::vector<std::string> words;
+  std::set<std::string> words;
   for (const std::string_view word : written_in(lower)) {
-    if (word.size() >= shortest_word) {
-      words.emplace_back(word);
+    if (word.size() >= shortest) {
+      words.emplace(word);
     }
   }
-  std::ranges::sort(words);
   return words;
 }
 
