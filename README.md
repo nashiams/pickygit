@@ -1,13 +1,14 @@
 # pickygit
 
-pickygit is a terminal tool that splits a huge diff into small, ordered commits you can review one
-at a time. It is written in C++23 and runs the git you already have.
+pickygit is a terminal tool that splits a huge diff into small, ordered commits. You review them one
+at a time, change what you don't like, and pickygit writes them to your branch. It is written in
+C++23 and runs the git you already have.
 
 Run `pickygit` with no arguments in a git repository and it plans your uncommitted change. It
 orders the changed files into commits by fixed rules, using the imports in TypeScript, C++, Rust,
 Python and Go files, and groups files that change for one reason by their content. Each commit has
 a draft title in the style of the repository's own commits, and a note with facts pickygit can
-prove. No commit is written until you apply the plan.
+prove. Your branches get no commit until you apply the plan.
 
 ## Review
 
@@ -61,7 +62,8 @@ A dry run gives every title to the repository's `commit-msg` hook, builds the tr
 and checks that the last one is the same as your files. If you set a build command with
 `git config pickygit.check "<command>"`, it also runs that on every commit, in a folder outside the
 repository, where submodules are empty. Your files, branches, staged changes and plan stay as they
-are. The answer is one line of JSON, shown here over several lines:
+are. git stores temporary commits for this, which belong to no branch and go away with git's own
+cleanup. The answer is one line of JSON, shown here over several lines:
 
 ```json
 {
@@ -102,18 +104,18 @@ apply or dry run.
 | --- | --- |
 | 0 | an apply would succeed |
 | 1 | there are problems, and the JSON lists them |
-| 2 | wrong use, a repository pickygit can't work in, or another pickygit is preparing an apply |
-| 3 | the repository changed during the dry run; run it again |
+| 2 | wrong use, a repository pickygit can't work in, another pickygit is preparing an apply, or git refuses to commit, for example without a user name and email |
+| 3 | the repository or the plan changed during the dry run; run it again |
 | 4 | the planned commits don't add up to your files, which is a bug in pickygit |
 
 With 2, 3 and 4 there is no JSON, and stderr says why. A run that is ended by ctrl+c or a signal
 ends by that signal and prints nothing.
 
-The folder for the builds stays in your cache folder (`~/.cache/pickygit`, or
-`%LOCALAPPDATA%\pickygit` on Windows) for the next run, and `git worktree list` shows it as another
-entry. A commit whose files have already passed the same command isn't built again, even if
-something outside the repository has changed. To build every commit again, delete
-`<git dir>/pickygit/checks`.
+The folder for the builds stays in your cache folder for the next run, and `git worktree list` shows
+it as another entry. The cache folder is `$XDG_CACHE_HOME/pickygit`, or `~/.cache/pickygit` if that
+isn't set, and `%LOCALAPPDATA%\pickygit` on Windows. A commit whose files have already passed the
+same command isn't built again, even if something outside the repository has changed. To build every
+commit again, delete `<git dir>/pickygit/checks`.
 
 Hooks and builds can't ask you anything, and pickygit sets no time limit. On Windows a program that
 opens the console itself (`CON`) waits for an answer nobody can give, and the dry run waits with
@@ -122,7 +124,8 @@ it. End `pickygit` then: the hook or build ends with it.
 ### Undo an apply
 
 An apply keeps the commit you were on before as `refs/pickygit/backup/<n>`, with a new number each
-time. List them, the newest first:
+time. The screen names it: `23 commits written · before: refs/pickygit/backup/1`. Later you can list
+them, the newest first:
 
 ```sh
 git for-each-ref --sort=-version:refname refs/pickygit/backup
