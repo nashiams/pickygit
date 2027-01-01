@@ -1,13 +1,13 @@
 # pickygit
 
-pickygit is a terminal tool that splits a huge diff or a messy branch history into small, ordered
-commits you can review one at a time. It is written in C++23 and runs the git you already have.
+pickygit is a terminal tool that splits a huge diff into small, ordered commits you can review one
+at a time. It is written in C++23 and runs the git you already have.
 
 Run `pickygit` with no arguments in a git repository and it plans your uncommitted change. It
 orders the changed files into commits by fixed rules, using the imports in TypeScript, C++, Rust,
 Python and Go files, and groups files that change for one reason by their content. Each commit has
 a draft title in the style of the repository's own commits, and a note with facts pickygit can
-prove. Nothing is written to git: applying the plan comes in 0.3.0.
+prove. No commit is written until you apply the plan.
 
 ## Review
 
@@ -43,12 +43,100 @@ The main keys; `?` lists the others:
 | `ctrl+s` | filter the plan: unreviewed, flagged, changes existing code |
 | `ctrl+w` | hide whitespace changes |
 | `z` `Z` | undo, redo |
+| `m` | apply: write the planned commits |
 | `?` | list and run what works here |
 | `q`, `ctrl+c` | quit |
 
 When stdin or stdout is not a terminal, or `TERM` is `dumb`, `pickygit` prints the plan as one line of JSON, schema 2,
 with the titles, notes and problems. It exits with 1 when there are problems, such as a commit
 that imports something a later commit brings, and with 0 otherwise.
+
+## Apply
+
+`m` on the review screen opens the apply popup, and `enter` there writes the planned commits. In a
+terminal, `pickygit apply` opens the review screen with that popup already open. Anywhere else it is
+a dry run, for scripts and agents: it says what an apply would do and never applies.
+
+A dry run gives every title to the repository's `commit-msg` hook, builds the tree of every commit
+and checks that the last one is the same as your files. If you set a build command with
+`git config pickygit.check "<command>"`, it also runs that on every commit, in a folder outside the
+repository, where submodules are empty. Your files, branches, staged changes and plan stay as they
+are. The answer is one line of JSON, shown here over several lines:
+
+```json
+{
+  "schema": 2,
+  "dry_run": true,
+  "writes": 3,
+  "tree_matches": true,
+  "problems": [
+    {"n": 1, "kind": "hook", "lines": ["the title needs a scope"], "log": "/work/app/.git/pickygit/apply/logs/title-1.log"},
+    {"n": 2, "kind": "build", "lines": ["src/cart.ts:12: error"], "log": "/work/app/.git/pickygit/apply/logs/build-2.log"}
+  ],
+  "check": {"cmd": "npm run build", "passed": 2, "failed": 1},
+  "next": "a person applies it from the terminal UI"
+}
+```
+
+- `writes` is the number of planned commits.
+- `check` counts the commits that build and the ones that don't. It is `null` without a command.
+- `tree_matches` is `true` once the last commit has proved to be the same as your files. When the
+  plan itself has problems (`order`, `left_out`, `unplaced` or `no_commits`), nothing is run:
+  `tree_matches` and `check` are `null`.
+- `problems` is empty when an apply would succeed. `n` is the number of the commit:
+
+| `kind` | Means | Also has |
+| --- | --- | --- |
+| `order` | the commit imports something a later commit brings | `needs`, that commit's number |
+| `left_out` | the commit needs a change that is left out | `hunk` |
+| `unplaced` | a change is in no commit; there is no `n` | `hunk` |
+| `no_commits` | there is nothing to write; there is no `n` | |
+| `hook` | the hook turned the title down, or left the message empty | `lines`, `log` |
+| `build` | the build command failed | `lines`, `log` |
+
+`lines` are the last lines the program printed, at most five. If it printed nothing, they say how it
+ended, such as `exit 3`. `log` is the file with everything it printed, which stays until the next
+apply or dry run.
+
+| Exit code | Means |
+| --- | --- |
+| 0 | an apply would succeed |
+| 1 | there are problems, and the JSON lists them |
+| 2 | wrong use, a repository pickygit can't work in, or another pickygit is preparing an apply |
+| 3 | the repository changed during the dry run; run it again |
+| 4 | the planned commits don't add up to your files, which is a bug in pickygit |
+
+With 2, 3 and 4 there is no JSON, and stderr says why. A run that is ended by ctrl+c or a signal
+ends by that signal and prints nothing.
+
+The folder for the builds stays in your cache folder (`~/.cache/pickygit`, or
+`%LOCALAPPDATA%\pickygit` on Windows) for the next run, and `git worktree list` shows it as another
+entry. A commit whose files have already passed the same command isn't built again, even if
+something outside the repository has changed. To build every commit again, delete
+`<git dir>/pickygit/checks`.
+
+Hooks and builds can't ask you anything, and pickygit sets no time limit. On Windows a program that
+opens the console itself (`CON`) waits for an answer nobody can give, and the dry run waits with
+it. End `pickygit` then: the hook or build ends with it.
+
+### Undo an apply
+
+An apply keeps the commit you were on before as `refs/pickygit/backup/<n>`, with a new number each
+time. List them, the newest first:
+
+```sh
+git for-each-ref --sort=-version:refname refs/pickygit/backup
+```
+
+Then, on the branch you applied on, go back to the one you want, usually the first in the list:
+
+```sh
+git reset refs/pickygit/backup/<n>
+```
+
+Your files stay as they are. Their changes are uncommitted again and nothing is staged. This works
+on a branch and on a detached HEAD. Commits you made after the apply are taken back too. The first
+commits of a repository have no backup, because there was no commit before them.
 
 ## Build and check
 
