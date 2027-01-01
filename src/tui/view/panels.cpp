@@ -15,6 +15,25 @@ namespace pickygit::tui_detail {
 namespace {
 constexpr std::array reading_looks{Look::muted, Look::plain, Look::warn};
 
+struct Row {
+  std::vector<Span> left{};
+  std::vector<Span> right{};
+};
+
+void listed(Canvas& canvas, const Area& inner, std::size_t count, std::size_t at, bool focused,
+            const auto& row_of) {
+  const std::size_t first = first_shown(at, count, inner.height);
+  for (std::size_t top = 0; top < inner.height && first + top < count; ++top) {
+    const Row shown = row_of(first + top);
+    const Line end = clipped(shown.right, inner.width / 2);
+    Line line = clipped(shown.left, inner.width - end.size() - (end.empty() ? 0 : 1));
+    line.resize(inner.width - end.size());
+    line.insert(line.end(), end.begin(), end.end());
+    const bool chosen = focused && first + top == at;
+    put(canvas, inner.left, inner.top + top, chosen ? lit(line, inner.width) : line);
+  }
+}
+
 Area panel(Canvas& canvas, const Area& area, const State& state, Panel shown,
            std::string_view title, std::size_t count) {
   return framed(canvas, area, title, position(state.at[nth(shown)], count), state.focus == shown);
@@ -73,14 +92,6 @@ std::string position(std::size_t at, std::size_t count) {
 
 std::size_t first_shown(std::size_t at, std::size_t count, std::size_t height) {
   return std::min(at - std::min(at, height / 2), count - std::min(count, height));
-}
-
-void draw_row(Canvas& canvas, const Area& inner, std::size_t top, const Row& shown, bool chosen) {
-  const Line end = clipped(shown.right, inner.width / 2);
-  Line line = clipped(shown.left, inner.width - end.size() - (end.empty() ? 0 : 1));
-  line.resize(inner.width - end.size());
-  line.insert(line.end(), end.begin(), end.end());
-  put(canvas, inner.left, top, chosen ? lit(line, inner.width) : line);
 }
 
 void status(Canvas& canvas, const Area& area, const State& state) {

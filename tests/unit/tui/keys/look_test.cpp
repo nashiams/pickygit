@@ -185,6 +185,7 @@ TEST_CASE("ctrl+s lists only the commits that fit, and the cursor stays among th
   KeySession session = four();
   press(session, {"j", "ctrl+s"});
   CHECK(std::get<Menu>(session.state.popup).title == "Show");
+  CHECK(render(session.state, {124, 36}).contains("│  every commit"));
   choose(session, "changes existing code");
   CHECK(session.state.message == "showing: changes existing code");
   CHECK(session.state.at[plan_panel] == 1);

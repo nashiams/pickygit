@@ -4,6 +4,7 @@
 #include <iterator>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -97,38 +98,53 @@ std::size_t note(Canvas& canvas, const Area& area, const State& state) {
   return rows.size() + 2;
 }
 
-Area centred(Canvas& canvas, std::size_t rows) {
-  const std::size_t width = std::min(canvas.size.width - 4, widest);
-  const std::size_t height = std::min(rows + 2, canvas.size.height - 4);
-  const Area area{(canvas.size.width - width) / 2, (canvas.size.height - height) / 2, width,
-                  height};
-  for (std::size_t top = area.top; top < area.top + area.height; ++top) {
-    put(canvas, area.left, top, Line(area.width, Cell{}));
+std::size_t box_width(const Canvas& canvas) { return std::min(canvas.size.width - 4, widest); }
+
+void box(Canvas& canvas, std::string_view title, std::string_view footer,
+         const std::vector<Line>& lines, std::size_t cursor) {
+  const std::size_t width = box_width(canvas);
+  const std::size_t height = std::min(lines.size() + 2, canvas.size.height - 4);
+  const Area inner = framed(
+      canvas, {(canvas.size.width - width) / 2, (canvas.size.height - height) / 2, width, height},
+      title, footer, true);
+  const std::size_t first = first_shown(cursor, lines.size(), inner.height);
+  for (std::size_t row = 0; row < inner.height; ++row) {
+    Line line = lines[first + row];
+    line.resize(inner.width);
+    put(canvas, inner.left, inner.top + row, line);
   }
-  return area;
+}
+
+void scrolled(Canvas& canvas, const Menu& menu, const auto& lines_of) {
+  const std::size_t width = box_width(canvas) - 2;
+  const std::size_t count = menu.choices.size();
+  std::vector<Line> lines{};
+  std::size_t cursor{};
+  for (std::size_t at = 0; at < count; ++at) {
+    cursor = at == menu.at ? lines.size() : cursor;
+    for (const Line& line : lines_of(menu.choices[at], width)) {
+      lines.push_back(at == menu.at ? lit(line, width) : line);
+    }
+  }
+  box(canvas, menu.title, position(menu.at, count), lines, cursor);
 }
 
 void shown(Canvas&, const std::monostate&) {}
 
 void shown(Canvas& canvas, const Menu& menu) {
-  const Area inner = framed(canvas, centred(canvas, menu.choices.size()), menu.title,
-                            position(menu.at, menu.choices.size()), true);
   const std::size_t keyed = std::ranges::max(
       menu.choices | std::views::transform([](const Choice& each) { return each.key.size(); }));
-  listed(canvas, inner, menu.choices.size(), menu.at, true, [&](std::size_t line) {
-    const Choice& choice = menu.choices[line];
-    return Row{{{choice.key, Look::hunk},
-                {std::string(keyed + 2 - choice.key.size(), ' '), Look::plain},
-                {choice.label, Look::plain}},
-               {}};
+  scrolled(canvas, menu, [keyed](const Choice& choice, std::size_t width) {
+    const std::string gap(keyed + 2 - choice.key.size(), ' ');
+    return std::vector<Line>{
+        clipped({{choice.key, Look::hunk}, {gap + choice.label, Look::plain}}, width)};
   });
 }
 
 void shown(Canvas& canvas, const Prompt& prompt) {
-  const Area inner = framed(canvas, centred(canvas, 1), prompt.title, {}, true);
-  const std::vector<Line> lines = wrapped({{prompt.text, Look::plain}}, inner.width - 1, none);
-  put(canvas, inner.left, inner.top, lines.back());
-  put(canvas, inner.left + lines.back().size(), inner.top, {{"▏", Look::good}});
+  Line end = wrapped({{prompt.text, Look::plain}}, box_width(canvas) - 3, none).back();
+  end.push_back({"▏", Look::good});
+  box(canvas, prompt.title, {}, {end}, {});
 }
 
 std::vector<Span> bar(const State& state) {
