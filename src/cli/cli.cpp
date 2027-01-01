@@ -53,6 +53,9 @@ int run_cli(const std::vector<std::string>& args) {
     const Result<int> ended = open_screen(std::move(*session));
     return ended ? *ended : refused(ended.error());
   }
+  if (!session->notice().empty()) {
+    std::cerr << "pickygit: " << session->notice() << '\n';
+  }
   const std::vector<ChangedFile>& files = session->changes().files;
   const Links links = links_of(files);
   const Problems found = problems(files, slots_of(files), session->saved().plan, links);

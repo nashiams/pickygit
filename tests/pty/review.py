@@ -274,6 +274,23 @@ def messages():
     same("the title", json.loads(piped(folder))["commits"][1]["title"], title)
 
 
+def finished():
+    folder = change("finished")
+    piped(folder)
+    me = ("-c", "user.name=Pickygit", "-c", "user.email=pickygit@example.com")
+    staged = corpus.git(folder, "write-tree").strip()
+    tip = corpus.git(folder, *me, "commit-tree", "-p", "HEAD", "-m", "all", saved(folder)["tree"]).strip()
+    with open(folder / ".git/pickygit/ops.jsonl", "a", newline="\n") as log:
+        log.write(json.dumps({"who": "user", "edit": "apply", "tip": tip, "index": staged}) + "\n")
+    corpus.git(folder, "update-ref", "--no-deref", "HEAD", tip)
+    terminal = opened(folder)
+    terminal.shows("finished an apply that was broken off; your files are untouched")
+    closed(terminal)
+    terminal = opened(folder)
+    terminal.lacks("finished an apply")
+    closed(terminal)
+
+
 def editor():
     folder = change("editor")
     edits(folder, "reword", "R", "fix: a new title")
@@ -363,7 +380,7 @@ CASES = {
     "session": [session, keys],
     "saves": [disk, overtaken],
     "lock": [killed, interrupted],
-    "messages": [messages],
+    "messages": [messages, finished],
     "editor": [editor],
     "ends": [bug, resized, given_back, crashed, stopped],
     "plain": [plain],

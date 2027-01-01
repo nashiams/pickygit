@@ -6,7 +6,9 @@
 #include <string>
 #include <string_view>
 
+#include "core/apply/record.hpp"
 #include "fixture.hpp"
+#include "git/git.hpp"
 #include "programs.hpp"
 #include "runs.hpp"
 
@@ -137,6 +139,22 @@ TEST_CASE("stale plan") {
     CHECK(run_program({programs().pickygit}, repo.path()) == first);
     CHECK(nlohmann::ordered_json::parse(file_text(plan_path(repo)), nullptr, false) == fresh);
   }
+}
+
+TEST_CASE("a start that finishes a broken-off apply says so on stderr and prints the new plan") {
+  const Folder repo = cobra_change();
+  const Ran planned = run_program({programs().pickygit}, repo.path());
+  const std::string index = one_line(run_git(repo.path(), {"write-tree"}).out);
+  const std::string tree = saved_after(planned, repo, change_ids()).at("tree").get<std::string>();
+  const std::string tip =
+      one_line(run_git(repo.path(), {"commit-tree", "-p", "HEAD", "-m", "all", tree}).out);
+  const std::string log = repo.path() + "/.git/pickygit/ops.jsonl";
+  write_file(log, file_text(log) + applied_line({.tip = tip, .index = index}));
+  CHECK(run_git(repo.path(), {"update-ref", "--no-deref", "HEAD", tip}).status == 0);
+  const Ran ran = run_program({programs().pickygit}, repo.path());
+  CHECK(ran.status == 0);
+  CHECK(ran.err == "pickygit: finished an apply that was broken off; your files are untouched\n");
+  CHECK(run_program({programs().pickygit}, repo.path()) == Ran{0, ran.out, ""});
 }
 
 TEST_CASE("plan with problems") {

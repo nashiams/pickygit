@@ -10,6 +10,7 @@ namespace pickygit {
 Result<int> open_screen(Session session) {
   State state = opened(session.changes().files, session.saved().plan, session.changes().style);
   state.uses = read_hint_counts();
+  state.message = session.notice();
   return show_repo(session, state).transform([&session, &state] {
     return review(std::move(state), [&session](State now, const Action& action) {
       return carry_out(session, std::move(now), action);
