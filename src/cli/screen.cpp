@@ -12,8 +12,9 @@ Result<int> open_screen(Session session) {
   state.uses = read_hint_counts();
   state.message = session.notice();
   return show_repo(session, state).transform([&session, &state] {
-    return review(std::move(state), [&session](State now, const Action& action) {
-      return carry_out(session, std::move(now), action);
+    Prepared prepared{};
+    return review(std::move(state), [&session, &prepared](State now, const Action& action) {
+      return carry_out(session, prepared, std::move(now), action);
     });
   });
 }

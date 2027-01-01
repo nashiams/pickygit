@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -14,6 +13,7 @@
 #include "app/editor.hpp"
 #include "app/hints.hpp"
 #include "app/session.hpp"
+#include "apply/preparation.hpp"
 #include "core/base.hpp"
 #include "core/edit/edit.hpp"
 #include "core/plan/pieces.hpp"
@@ -33,6 +33,15 @@ std::vector<LogRow> log_rows(std::string_view log) {
   return rows;
 }
 
+ApplyProblem told(const Refusal& problem) {
+  ApplyProblem out{
+      .what = "#" + std::to_string(problem.commit + 1) +
+              (problem.build ? " the build fails" : " the commit-msg hook refuses the title"),
+      .lines = problem.lines};
+  out.lines.push_back("all of it: " + problem.log);
+  return out;
+}
+
 void show_plan(const Session& session, State& state) {
   const Changeset& changes = session.changes();
   state = reopened(std::move(state), changes.files, slots_of(changes.files), session.saved().plan,
@@ -44,18 +53,18 @@ Result<void> shown(const Session& session, State& state, const Result<void>& tak
   return taken ? taken : show_repo(session, state).and_then([&taken] { return taken; });
 }
 
-Result<void> perform(Session&, State&, const std::monostate&) { return {}; }
+Result<void> perform(Session&, Prepared&, State&, const std::monostate&) { return {}; }
 
-Result<void> perform(Session&, State& state, const Quit&) {
+Result<void> perform(Session&, Prepared&, State& state, const Quit&) {
   write_hint_counts(state.uses);
   return {};
 }
 
-Result<void> perform(Session& session, State& state, const Step& step) {
+Result<void> perform(Session& session, Prepared&, State& state, const Step& step) {
   return shown(session, state, session.take(step));
 }
 
-Result<void> perform(Session& session, State& state, const OpenFile& file) {
+Result<void> perform(Session& session, Prepared&, State& state, const OpenFile& file) {
   const Result<void> edited = edit_file(session.repo(), file.path, file.line);
   const Result<void> read = session.read_again();
   show_plan(session, state);
@@ -63,7 +72,7 @@ Result<void> perform(Session& session, State& state, const OpenFile& file) {
   return edited ? read_repo : edited;
 }
 
-Result<void> perform(Session& session, State& state, const EditMessage& message) {
+Result<void> perform(Session& session, Prepared&, State& state, const EditMessage& message) {
   const std::uint64_t version = session.saved().version;
   const std::string& body = session.saved().plan.commits[message.commit].body;
   const Result<void> reworded =
@@ -82,19 +91,41 @@ Result<void> perform(Session& session, State& state, const EditMessage& message)
   return shown(session, state, reworded);
 }
 
-Result<void> perform(Session& session, State& state, const ReadText& wanted) {
+Result<void> perform(Session& session, Prepared&, State& state, const ReadText& wanted) {
   return file_text(session.repo(), state.files[wanted.file]).transform([&state](std::string text) {
     state.text = std::move(text);
   });
 }
 
-Result<void> perform(Session&, State&, const PrepareApply&) {
-  return std::unexpected(Error{Exit::usage, "this build cannot write commits yet"});
+Result<void> perform(Session& session, Prepared& prepared, State& state, const PrepareApply&) {
+  Preparation& preparing = prepared ? *prepared : prepared.emplace(session);
+  return preparing.work().transform([&preparing, &state] {
+    const Progress& now = preparing.progress();
+    ApplyPopup& popup = std::get<ApplyPopup>(state.popup);
+    popup.stage = now.stage == Stage::ready    ? ApplyStage::ready
+                  : now.stage == Stage::builds ? ApplyStage::builds
+                  : now.stage == Stage::trees  ? ApplyStage::trees
+                                               : ApplyStage::titles;
+    popup.done = now.done;
+    popup.command = now.command;
+    popup.signs = now.signs;
+    popup.warnings = now.warnings;
+    for (std::size_t at = popup.problems.size(); at < now.problems.size(); ++at) {
+      popup.problems.push_back(told(now.problems[at]));
+    }
+  });
 }
 
-Result<void> perform(Session&, State&, const CancelApply&) { return {}; }
+Result<void> perform(Session&, Prepared&, State&, const CancelApply&) { return {}; }
 
-Result<void> perform(Session&, State&, const WriteCommits&) { return {}; }
+Result<void> perform(Session& session, Prepared& prepared, State& state, const WriteCommits&) {
+  const Result<std::string> written = apply(session, prepared.value());
+  state.message = written_words(state.plan.size(), written.value_or(""));
+  show_plan(session, state);
+  return show_repo(session, state).and_then([&written] {
+    return written.transform([](const std::string&) {});
+  });
+}
 }
 
 Result<void> show_repo(const Session& session, State& state) {
@@ -105,12 +136,15 @@ Result<void> show_repo(const Session& session, State& state) {
   });
 }
 
-State carry_out(Session& session, State state, const Action& action) {
+State carry_out(Session& session, Prepared& prepared, State state, const Action& action) {
   const Result<void> done = std::visit(
-      [&session, &state](const auto& asked) { return perform(session, state, asked); }, action);
+      [&](const auto& asked) { return perform(session, prepared, state, asked); }, action);
   if (!done) {
     state.message = done.error().message;
     state.popup = std::monostate{};
+  }
+  if (!std::holds_alternative<ApplyPopup>(state.popup)) {
+    prepared.reset();
   }
   return state;
 }

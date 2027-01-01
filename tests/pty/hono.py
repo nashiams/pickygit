@@ -15,7 +15,7 @@ PICKYGIT, PROBE, CACHE, WORK = (Path(word).resolve() for word in sys.argv[1:5])
 CONFIG = WORK / "config"
 ENV = {key: value for key, value in os.environ.items() if key not in ("COLORTERM", "NO_COLOR", "TERM_PROGRAM")}
 ENV |= {"TERM": "xterm-256color", "XDG_CONFIG_HOME": str(CONFIG), "APPDATA": str(CONFIG), "GIT_CONFIG_NOSYSTEM": "1",
-        "MallocNanoZone": "0"}
+        "MallocNanoZone": "0", "XDG_CACHE_HOME": str(WORK / "cache"), "LOCALAPPDATA": str(WORK / "cache")}
 
 
 def change(name, tip=TIP):

@@ -16,6 +16,7 @@ class Screen:
         self.main = []
         self.x = self.y = 0
         self.saved = (0, 0)
+        self.left = 0
         self.said = ""
         self.resize(width, height)
 
@@ -131,5 +132,6 @@ class Screen:
             self.saved = (self.x, self.y)
             self.cells = self.blank()
         elif mode == 1049 and not on:
+            self.left += 1
             self.cells = self.main
             self.x, self.y = self.saved
