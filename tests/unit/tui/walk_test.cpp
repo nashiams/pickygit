@@ -65,10 +65,8 @@ std::chrono::nanoseconds best_press(const KeySession& session, const std::string
 }
 
 TEST_CASE("the plan's two-minute walk on a real change") {
-  const Session& planned = hono().session;
-  KeySession session =
-      session_of(planned.changes().files, planned.saved().plan, planned.changes().style);
-  session.state = screen_of(planned.saved().plan, View::normal);
+  KeySession session = session_of(hono().files, hono().plan);
+  session.state = saved_screen(View::normal);
   CHECK(bar(session) ==
         "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?");
   const std::string first = number(session);
@@ -83,19 +81,21 @@ TEST_CASE("the plan's two-minute walk on a real change") {
   press(session, {"l", "space"});
   CHECK(session.state.message == "1 hunk selected · a switches to single lines");
   CHECK(bar(session) == "Move it: ctrl+p | Leave it out: d | Cancel: esc");
-  CHECK(approved("inside", session.state));
+  CHECK(approved("inside", as_drafts(session.state)));
   press(session, {"ctrl+p"});
   CHECK(bar(session) == "Execute: enter | Close: esc");
-  CHECK(approved("places", session.state));
+  CHECK(approved("places", as_drafts(session.state)));
   choose(session, "Move to " + first + " ");
   CHECK(session.state.message ==
         "Moved 1 hunk to " + first + " · its ✓ cleared because it changed · undo: z");
   CHECK(session.state.focus == Panel::plan);
   CHECK(number(session) == first);
   CHECK(session.state.reviewed == 0);
-  CHECK(approved("moved", session.state));
+  State moved = as_drafts(session.state);
+  moved.plan.front().title = "chore: update pnpm-lock";
+  CHECK(approved("moved", moved));
   press(session, {"z", "z"});
-  CHECK(session.history.now.plan == planned.saved().plan);
+  CHECK(session.history.now.plan == hono().plan);
 }
 
 TEST_CASE("a key answers far under 100 ms on 20,000 files" * doctest::test_suite("heavy")) {

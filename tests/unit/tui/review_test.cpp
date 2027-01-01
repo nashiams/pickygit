@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "hono.hpp"
@@ -39,8 +40,24 @@ TEST_CASE("status counts the plan, the reviewed, the problems and what is left t
 }
 
 TEST_CASE("the review screen draws a real plan in each view") {
-  CHECK(approved("review", screen_of(hono().session.saved().plan, View::normal)));
-  CHECK(approved("review-half", screen_of(hono().session.saved().plan, View::half)));
-  CHECK(approved("review-full", screen_of(hono().session.saved().plan, View::full)));
+  CHECK(approved("review", saved_screen(View::normal)));
+  CHECK(approved("review-half", saved_screen(View::half)));
+  CHECK(approved("review-full", saved_screen(View::full)));
+}
+
+TEST_CASE("the key list opens over the screen") {
+  State state = saved_screen(View::normal);
+  state.popup = key_list(Panel::plan);
+  std::get<Menu>(state.popup).at = 2;
+  CHECK(approved("keys", state));
+}
+
+TEST_CASE("a prompt shows the end of what is typed and the cursor") {
+  State state = saved_screen(View::normal);
+  state.popup = Prompt{.title = "Comment on #1",
+                       .text =
+                           "the cookie helper moves here, so the middleware that reads it "
+                           "has to land after this commit"};
+  CHECK(approved("prompt", state));
 }
 }

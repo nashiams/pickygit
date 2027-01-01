@@ -7,7 +7,6 @@
 
 #include "core/edit/edit.hpp"
 #include "core/note/facts.hpp"
-#include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "hono.hpp"
@@ -20,10 +19,8 @@ constexpr std::size_t plan_panel = 2;
 constexpr std::size_t files_panel = 1;
 
 Plan marked() {
-  const std::vector<ChangedFile>& files = hono().session.changes().files;
-  const Plan& planned = hono().session.saved().plan;
-  const std::vector<Facts> noted =
-      facts(files, holdings(files, slots_of(files), planned), links_of(files));
+  const Plan& planned = hono().plan;
+  const std::vector<Facts>& noted = hono().facts;
   const auto importer =
       std::ranges::find_if(noted, [](const Facts& one) { return !one.imports.empty(); });
   REQUIRE(importer != noted.end());
@@ -37,12 +34,12 @@ Plan marked() {
        ++lower) {
     edits.emplace_back(Swap{.lower = lower});
   }
-  return replayed(slots_of(files), planned, edits);
+  return replayed(slots_of(hono().files), planned, edits);
 }
 }
 
 TEST_CASE("the files panel draws the tree with each file's commits") {
-  State state = screen_of(hono().session.saved().plan, View::normal);
+  State state = saved_screen(View::normal);
   state.focus = Panel::files;
   state.at[files_panel] = 4;
   CHECK(approved("files", state));

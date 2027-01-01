@@ -13,7 +13,7 @@ namespace {
 const std::string command = "npm run build && npm test";
 
 State with(ApplyPopup popup) {
-  State state = screen_of(hono().session.saved().plan, View::normal);
+  State state = saved_screen(View::normal);
   popup.all = state.plan.size();
   state.popup = std::move(popup);
   return state;
