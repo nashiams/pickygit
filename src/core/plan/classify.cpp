@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/group/group.hpp"
@@ -110,18 +111,18 @@ std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
   std::vector<std::uint32_t> group = path_groups(files, links.firm.size());
   join_asset_folders(files, group);
   join_content(files, sample, group);
-  Graph next = order_detail::settled(links, group);
-  const Joins joins = joins_of(files, group, links.imported, next);
-  reroute(joins, next, group);
-  group = order_detail::loops_of(next, group);
+  Graph waits = order_detail::settled(links, group);
+  auto [next, unit, into] =
+      routes_of(files, links.imported, Units{.of = std::move(group), .waits = std::move(waits)});
+  group = order_detail::loops_of(next, unit);
   split_hubs(next, group, files.size());
   std::vector<std::uint32_t> placed = ordered(keys_of(files));
-  std::erase_if(placed, [&joins](std::uint32_t at) { return joins.into[at] != at; });
+  std::erase_if(placed, [&into](std::uint32_t at) { return into[at] != at; });
   std::vector<std::uint32_t> rank =
       order_detail::ranks(files, next, group, group_places(files, group), placed,
                           order_detail::ties_of(files, group, next));
-  for (const std::uint32_t at : indexes(joins.into.size())) {
-    rank[at] = rank[joins.into[at]];
+  for (const std::uint32_t at : indexes(files.size())) {
+    rank[at] = rank[into[at]];
   }
   return rank;
 }

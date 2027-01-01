@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <span>
 #include <string>
 #include <utility>
@@ -23,15 +24,11 @@ std::vector<bool> tests_only(std::span<const ChangedFile> files,
   return only;
 }
 
-Graph tests_between(const std::vector<bool>& only, const Graph& next,
-                    std::span<const std::uint32_t> group) {
-  Graph between(next.size());
-  for (const std::uint32_t from : indexes(next.size())) {
-    for (const std::uint32_t to : next[from]) {
-      if (only[group[to]]) {
-        between[from].push_back(to);
-      }
-    }
+Graph tests_between(const std::vector<bool>& only, const Units& units) {
+  Graph between(units.waits.size());
+  for (const std::uint32_t from : indexes(between.size())) {
+    std::ranges::copy_if(units.waits[from], std::back_inserter(between[from]),
+                         [&](std::uint32_t to) { return only[units.of[to]]; });
   }
   return between;
 }
@@ -66,40 +63,32 @@ bool is_test(const ChangedFile& file) {
          (named || within.contains("/tests/") || within.contains("/test/"));
 }
 
-Joins joins_of(std::span<const ChangedFile> files, std::vector<std::uint32_t>& group,
-               const Graph& imports, const Graph& next) {
-  const std::vector<bool> only = tests_only(files, group);
-  group = order_detail::loops_of(tests_between(only, next, group), group);
-  const std::vector<bool> joining = joining_of(only, imports, group);
-  const auto hubs = static_cast<std::uint32_t>(next.size());
-  Joins joins{.into = {}, .hubs = Graph(next.size())};
-  for (const std::uint32_t from : indexes(next.size())) {
-    if (only[group[from]]) {
-      for (const std::uint32_t to : next[from]) {
-        if (!joining[group[to]]) {
-          joins.hubs[group[from]].push_back(to);
-        }
-        joins.hubs[group[from]].push_back(hubs + group[to]);
+Routes routes_of(std::span<const ChangedFile> files, const Graph& imported, const Units& units) {
+  const std::vector<bool> only = tests_only(files, units.of);
+  Routes routes{.next = Graph(units.of.size() + units.of.size()),
+                .unit = order_detail::loops_of(tests_between(only, units), units.of),
+                .into = {}};
+  const std::vector<bool> joining = joining_of(only, imported, routes.unit);
+  const auto hubs = static_cast<std::uint32_t>(units.of.size());
+  for (const std::uint32_t at : indexes(hubs)) {
+    routes.into.push_back(joining[routes.unit[at]] ? hubs + routes.unit[at] : at);
+  }
+  for (const std::uint32_t from : indexes(hubs)) {
+    for (const std::uint32_t to : units.waits[from]) {
+      if (routes.into[from] == from) {
+        routes.next[from].push_back(routes.into[to]);
+      }
+      if (only[routes.unit[from]]) {
+        routes.next[hubs + routes.unit[from]].push_back(routes.into[to]);
+        routes.next[hubs + routes.unit[from]].push_back(hubs + routes.unit[to]);
       }
     }
-    joins.into.push_back(joining[group[from]] ? hubs + group[from] : from);
   }
-  return joins;
-}
-
-void reroute(const Joins& joins, Graph& next, std::vector<std::uint32_t>& group) {
-  for (const std::uint32_t from : indexes(next.size())) {
-    if (joins.into[from] != from) {
-      next[from].clear();
-    }
-    for (std::uint32_t& to : next[from]) {
-      to = joins.into[to];
-    }
+  for (const std::uint32_t hub : indexes(hubs, routes.next.size())) {
+    routes.unit.push_back(hub);
+    routes.into.push_back(hub);
   }
-  for (const std::vector<std::uint32_t>& edges : joins.hubs) {
-    group.push_back(static_cast<std::uint32_t>(next.size()));
-    next.push_back(edges);
-  }
+  return routes;
 }
 
 void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t files) {
