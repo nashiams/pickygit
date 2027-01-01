@@ -219,4 +219,8 @@ inline Plan placed(const std::vector<std::uint32_t>& commit_of_slot) {
   return planned;
 }
 
+inline Problems problems_of(const std::vector<Change>& changes, const Plan& planned) {
+  const std::vector<ChangedFile> files = files_of(changes);
+  return problems(files, slots_of(files), planned, links_of(changes));
+}
 }

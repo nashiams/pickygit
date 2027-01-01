@@ -76,4 +76,26 @@ TEST_CASE("binary decides lines and binary counts, whether a grammar parses the 
                .binary_bytes = 10,
                .commits = {{.files = 1, .lines = 0}}});
 }
+
+TEST_CASE("a commit counts the lines of every file in it") {
+  CHECK(counted({Change("src/a_word.cpp").hunk(1, 1, {"+shared_name", "+other_word", "-gone_word"}),
+                 Change("src/b_word.cpp").hunk(1, 1, {"-shared_name", "+other_word"})}) ==
+        Counts{.total = {.files = 2, .lines = 5},
+               .binary_files = 0,
+               .binary_bytes = 0,
+               .commits = {{.files = 2, .lines = 5}}});
+}
+
+TEST_CASE("each commit counts its own files and lines, and the totals add them up") {
+  const std::vector<ChangedFile> files{edit,      renamed,       gone,      created,
+                                       new_image, changed_image, gone_image};
+  CHECK(counted(files) == Counts{.total = {.files = 7, .lines = 12},
+                                 .binary_files = 3,
+                                 .binary_bytes = 3048,
+                                 .commits = {{.files = 1, .lines = 3},
+                                             {.files = 1, .lines = 5},
+                                             {.files = 1, .lines = 2},
+                                             {.files = 3, .lines = 0},
+                                             {.files = 1, .lines = 2}}});
+}
 }
