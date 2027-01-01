@@ -284,4 +284,35 @@ TEST_CASE("a test of a random change with no changed lines goes with the last fi
   }
   CHECK(joined > 0);
 }
+
+TEST_CASE("a test of a random change with no changed lines is in no commit of strangers") {
+  std::uint32_t looped{};
+  for (const std::uint32_t seed : indexes(random_changes)) {
+    CAPTURE(seed);
+    Chance chance{std::mt19937{seed}};
+    const std::vector<ChangedFile> files = random_change(chance);
+    const std::vector<std::uint32_t> commits = commits_of(files);
+    std::map<std::uint32_t, std::set<std::uint32_t>> near;
+    std::set<std::uint32_t> kept;
+    std::set<std::uint32_t> chained;
+    for (const Ask& ask : asked(files)) {
+      near[ask.from].insert(commits[ask.to]);
+      near[ask.to].insert(commits[ask.from]);
+      if (ask.kept) {
+        kept.insert(ask.from);
+      }
+      if (plan_detail::is_test(files[ask.from]) && plan_detail::is_test(files[ask.to])) {
+        chained.insert({ask.from, ask.to});
+      }
+    }
+    for (const std::uint32_t test : kept) {
+      if (plan_detail::is_test(files[test]) && files[test].diff.hunks.empty() &&
+          !chained.contains(test)) {
+        ++looped;
+        CHECK(near[test].contains(commits[test]));
+      }
+    }
+  }
+  CHECK(looped > 0);
+}
 }

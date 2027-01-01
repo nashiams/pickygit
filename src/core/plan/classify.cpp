@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <span>
 #include <string>
@@ -81,6 +82,47 @@ std::vector<Place> group_places(std::span<const ChangedFile> files, const Groups
   }
   return place;
 }
+
+std::vector<std::uint32_t> nearest_from_end(const Graph& next, std::uint32_t files) {
+  std::vector<std::uint32_t> found(next.size());
+  std::uint32_t commit{};
+  for (const std::uint32_t node : order_detail::finish_order(next) | std::views::reverse) {
+    commit = node < files ? files - 1 - node : commit;
+    found[node] = commit;
+  }
+  return found;
+}
+
+std::vector<std::uint32_t> beside_imports(const Links& links, std::span<const std::uint32_t> group,
+                                          std::span<const std::uint32_t> rank,
+                                          std::uint32_t files) {
+  Graph needs(group.size());
+  Graph users(group.size());
+  for (const std::span<const std::vector<std::uint32_t>> waits :
+       {std::span(links.firm), std::span(links.yields)}) {
+    for (const std::uint32_t from : indexes(waits.size())) {
+      for (const std::uint32_t to : waits[from]) {
+        const std::uint32_t user = group[from];
+        const std::uint32_t used = group[to];
+        if (used >= files) {
+          needs[user < files ? rank[user] : user].push_back(used);
+        }
+        if (user >= files) {
+          users[used < files ? files - 1 - rank[used] : used].push_back(user);
+        }
+      }
+    }
+  }
+  const std::vector<std::uint32_t> after_first = nearest_from_end(needs, files);
+  const std::vector<std::uint32_t> last = nearest_from_end(users, files);
+  std::vector<std::uint32_t> numbers;
+  for (const std::uint32_t node : group.first(files)) {
+    numbers.push_back(
+        node < files ? rank[node]
+                     : std::max(rank[node], std::min(files - 1 - after_first[node], last[node])));
+  }
+  return numbers;
+}
 }
 
 std::string folder_of(std::string_view path) {
@@ -120,8 +162,10 @@ Wants wants_of(std::span<const ChangedFile> files, std::span<const std::string> 
 
 std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files, const Wants& wants) {
   const Groups groups = groups_of(files, wants);
-  return order_detail::ranks(files, groups, turns_of(files, groups), group_places(files, groups),
-                             order_detail::ties_of(files, groups));
+  const std::vector<std::uint32_t> rank =
+      order_detail::ranks(files, groups, turns_of(files, groups), group_places(files, groups),
+                          order_detail::ties_of(files, groups));
+  return beside_imports(wants.links, groups.of, rank, static_cast<std::uint32_t>(files.size()));
 }
 }
 

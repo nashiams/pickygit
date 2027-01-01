@@ -348,9 +348,6 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Group
                       return rank[need] == rank[hub];
                     }));
   }
-  for (const std::uint32_t at : indexes(files.size())) {
-    rank[at] = rank[group[at]];
-  }
   return rank;
 }
 }

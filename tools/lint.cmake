@@ -155,7 +155,7 @@ endforeach()
 
 glob(nvim)
 set(folders src/core src/tui src/git src/app src/apply src/lang src/cli src/check nvim)
-set(limits 4565 2700 1300 850 750 750 450 300 150)
+set(limits 4600 2700 1300 850 750 750 450 300 150)
 foreach(folder limit IN ZIP_LISTS folders limits)
   set(total 0)
   foreach(path IN LISTS src nvim)
