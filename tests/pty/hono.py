@@ -45,6 +45,16 @@ def saved(folder):
     return json.loads((folder / ".git/pickygit/plan.json").read_text(encoding="utf-8"))
 
 
+def state(folder):
+    return [corpus.git(folder, *words) for words in
+            (("for-each-ref",), ("symbolic-ref", "HEAD"), ("write-tree",), ("status", "--porcelain"), ("diff",))]
+
+
+def edits_with(folder, act):
+    words = [Path(sys.executable), Path(__file__).with_name("editor.py"), folder.with_name("editor.json")]
+    return {"GIT_EDITOR": " ".join(f'"{word.as_posix()}"' for word in words) + f" {act}"}
+
+
 def opened(folder, **how):
     terminal = Terminal([PICKYGIT], folder, ENV | how.pop("env", {}), **how)
     terminal.shows("─[1]-Status─", "All: ?")

@@ -4,7 +4,8 @@ import signal
 import sys
 from pathlib import Path
 
-from hono import BASE, CONFIG, ENV, PICKYGIT, PROBE, WORK, change, closed, corpus, opened, pair, piped, run, saved
+from hono import (BASE, CONFIG, ENV, PICKYGIT, PROBE, WORK, change, closed, corpus, edits_with, opened, pair, piped, run,
+                  saved)
 from terminal import Terminal, same, waited
 
 CTRL_BREAK = "\x1b[3;70;3;1;8;1_\x1b[3;70;3;0;8;1_"
@@ -149,8 +150,7 @@ def overtaken():
 
 
 def editing(folder, act, keys):
-    words = [Path(sys.executable), Path(__file__).with_name("editor.py"), folder.with_name("editor.json")]
-    terminal = opened(folder, env={"GIT_EDITOR": " ".join(f'"{word.as_posix()}"' for word in words) + f" {act}"})
+    terminal = opened(folder, env=edits_with(folder, act))
     if keys == "e":
         terminal.send("\r")
         terminal.shows("hunk 1 of")

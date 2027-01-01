@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from hono import BASE, ENV, PROBE, TIP, WORK, change, corpus, opened, piped, run
+from hono import BASE, ENV, PROBE, TIP, WORK, change, corpus, opened, piped, run, state
 from terminal import Terminal, same, waited
 
 
@@ -39,11 +39,6 @@ def script(path, *lines):
 
 def hooked(folder, *lines):
     script(folder / ".git/hooks/commit-msg", *lines)
-
-
-def state(folder):
-    return [corpus.git(folder, *words) for words in
-            (("for-each-ref",), ("symbolic-ref", "HEAD"), ("write-tree",), ("status", "--porcelain"))]
 
 
 def asked(terminal, titles):
