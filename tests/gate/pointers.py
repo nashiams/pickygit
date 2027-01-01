@@ -12,6 +12,7 @@ NULLED = "compares with nullptr, which only a pointer needs"
 CALLED = "dereferences a call's result, where a pointer can hide"
 SHIFTED = "arithmetic on .data() or .c_str(), which is pointer arithmetic"
 APPLE = "missing from Apple clang's libc++ on macos-15, so the macOS CI build fails (CI run 48951705967)"
+PLAIN = "core returns plain values, so rule 7 keeps Result and std::expected out of src/core"
 WORDS = ["int", "char", "core::Plan", "const char", "std::uint8_t", "Hunk"]
 TEMPLATES = ["std::vector<int>", "std::optional<Plan>", "std::array<int, 2>"]
 NAMES = ["value", "plan", "hunks", "text", "out", "at"]
@@ -103,6 +104,13 @@ HELD_FORMS = [
     ("  view = std::string_view(1 + name.c_str());", "  view = std::string_view(name).substr(1);", SHIFTED),
     ("  const char last = buffer->data()[size - 1];", "  const char last = buffer->back();", SHIFTED),
     ("  view = std::string_view(at +\n      items[0]->data());", "  view = std::string_view(at +\n      items[0]->size());", SHIFTED)]
+RESULT_FORMS = [
+    ("std::expected<Plan, std::string> plan_of(int count);", "Plan plan_of(int count);"),
+    ("  return std::unexpected(diff.new_path);", "  return TreeSteps{.cannot_split = diff.new_path};"),
+    ("Result<Plan> plan_of(int count);", "std::optional<Plan> plan_of(int count);"),
+    ("std::vector<Result <int>> counts;", "std::vector<int> counts;"),
+    ("  const std :: expected<int, Error> count = 1;", "  const int expected = 1;")]
+RESULT_HOME = "using Result = std::expected<T, Error>;"
 WIDE = ["int wmain(int argc, wchar_t* argv[]) {", "  const std::span<wchar_t*> args(argv, count);"]
 
 
@@ -145,7 +153,9 @@ def pointer_forms(rng):
 
 def rule_forms(rng, rel):
     name, src = rng.choice(NAMES), rel.startswith("src/")
+    wrong, right = rng.choice(RESULT_FORMS)
     return [
+        (wrong, right, [f"{PLAIN}: {wrong.strip()}"] if rel.startswith("src/core/") else []),
         (f"  throw {name};", f"  return {name};", [f"throw: throw {name};"] if src else []),
         ("  } catch (...) {", "  } catch (const Error& e) {", ["catch (...): } catch (...) {"] if src else []),
     ]
@@ -191,6 +201,13 @@ def fixed():
     found += [("src/core/plan/plan.cpp", bad, [f"{POINTER}: {masked}"], bad.replace("int*", "int&")) for bad, masked in LEXED]
     found += [(rel, line, [f"{POINTER}: {line.strip()}"], None) for line in WIDE
               for rel in ("src/core/plan/plan.cpp", "src/streams_windows.cpp", "tests/unit/git/repo_test.cpp", "tests/bin/windows.cpp")]
+    found += [(rel, bad, [f"{PLAIN}: {bad.strip()}"], good) for bad, good in RESULT_FORMS
+              for rel in ("src/core/apply/steps.cpp", "src/core/include/core/base.hpp")]
+    found += [(rel, bad, [], None) for bad, _ in RESULT_FORMS
+              for rel in ("src/git/repo.cpp", "tests/unit/core/apply/steps_test.cpp")]
+    twice = f"{RESULT_HOME} Result<int> count();"
+    found += [("src/core/include/core/base.hpp", twice, [f"{PLAIN}: {twice}"], RESULT_HOME),
+              ("src/core/include/core/plan/plan.hpp", RESULT_HOME, [f"{PLAIN}: {RESULT_HOME}"], None)]
     return found + [("tests/bin/missing_handle_windows.cpp", line, [], None) for line in WIDE]
 
 

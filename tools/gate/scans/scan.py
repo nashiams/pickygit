@@ -53,6 +53,8 @@ RULES = [
     (r"\(\s*void\s*\)\s*[\w:(]", "(void) discards a value"),
 ]
 SRC_RULES = [(r"\bthrow\b", "throw"), (r"catch\s*\(\s*\.\.\.\s*\)", "catch (...)")]
+CORE_RESULT = re.compile(r"\bstd\s*::\s*(?:un)?expected\b|\bResult\s*<")
+RESULT_HOME = ("src/core/include/core/base.hpp", "using Result = std::expected<T, Error>;")
 
 
 def scan_cpp(rel, text):
@@ -79,6 +81,8 @@ def scan_cpp(rel, text):
         if no in hidden:
             found.append("pointer held without a written *, which rule 9 forbids")
         found += [what for _, what in HELD_POINTERS if (no, what) in held]
+        if rel.startswith("src/core/") and CORE_RESULT.search(line) and (rel, s) != RESULT_HOME:
+            found.append("core returns plain values, so rule 7 keeps Result and std::expected out of src/core")
         if APPLE_MISSING.search(line):
             found.append("missing from Apple clang's libc++ on macos-15, so the macOS CI build fails "
                          "(CI run 48951705967)")
