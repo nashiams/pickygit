@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -13,11 +14,13 @@
 
 #include "core/diff/diff.hpp"
 #include "core/group/group.hpp"
+#include "core/names/names.hpp"
 #include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/problems.hpp"
 #include "core/plan/test_files.hpp"
+#include "core/title/opening.hpp"
 
 namespace pickygit {
 inline std::string times(const std::string& unit, int count) {
@@ -85,6 +88,11 @@ class Change {
     return *this;
   }
 
+  Change& whole(bool on) {
+    file_.whole = on;
+    return *this;
+  }
+
   Change& hunk(std::uint32_t old_start, std::uint32_t new_start,
                const std::vector<std::string>& lines = {}) {
     const auto count = [&lines](char sign) {
@@ -118,6 +126,13 @@ class Change {
 
   Change& named() {
     file_.name = name_without(file_.diff.new_path, {"test", "tests", "spec"});
+    return *this;
+  }
+
+  Change& over(std::string_view old_text, const std::vector<std::string>& sampled = {}) {
+    const Sample sample{.paths = {}, .picked = {}, .texts = sampled};
+    const std::array texts{Texts{.before = std::string(old_text), .after = {}}};
+    file_.names = with_names({file_}, texts, sample).front().names;
     return *this;
   }
 

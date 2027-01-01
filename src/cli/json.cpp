@@ -39,10 +39,10 @@ nlohmann::ordered_json problems_json(const Problems& found) {
 nlohmann::ordered_json commits_json(const Changeset& changes, const Plan& planned,
                                     const Counts& counts, const Problems& found) {
   const std::vector<bool> assets = mechanical(changes.files, planned);
-  const std::vector<std::vector<Holding>> held =
-      holdings(changes.files, slots_of(changes.files), planned);
-  const std::vector<std::string> titles = drafts(changes.files, held, changes.style);
-  const std::vector<Facts> noted = facts(changes.files, held, changes.links, found.warnings);
+  const std::vector<Slot> slots = slots_of(changes.files);
+  const std::vector<std::string> titles = drafts(changes.files, slots, planned, changes.style);
+  const std::vector<Facts> noted =
+      facts(changes.files, holdings(changes.files, slots, planned), changes.links, found.warnings);
   nlohmann::ordered_json commits = nlohmann::ordered_json::array();
   for (std::size_t at = 0; at < counts.commits.size(); ++at) {
     const std::string& title = planned.commits[at].title;

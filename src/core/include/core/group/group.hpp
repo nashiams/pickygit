@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -30,11 +31,20 @@ struct Said {
   std::set<std::string> edits{};
 };
 using Weights = std::map<std::string, std::uint64_t, std::less<>>;
-bool in_word(char letter);
+constexpr auto in_word = [](char letter) {
+  return letter == '_' || (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
+         (letter >= '0' && letter <= '9');
+};
 std::string folded(std::string_view text);
 std::string lines_of(const FileDiff& diff, char sign);
 template <typename Letters, typename Visit>
-void each_run(std::string_view text, Letters inside, Visit visit) {
+void each_run(std::string_view text, Letters, Visit visit) {
+  static constexpr auto table = [] {
+    std::array<bool, 256> kept{};
+    std::ranges::generate(kept, [at = 0]() mutable { return Letters{}(static_cast<char>(at++)); });
+    return kept;
+  }();
+  constexpr auto inside = [](unsigned char letter) { return table.at(letter); };
   for (auto from = std::ranges::find_if(text, inside); from != text.end();) {
     const auto to = std::find_if_not(from, text.end(), inside);
     visit(std::string_view(from, to));

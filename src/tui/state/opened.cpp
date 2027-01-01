@@ -155,7 +155,7 @@ void fill(State& state, std::span<const ChangedFile> files, const Style& style) 
   const std::vector<std::vector<Holding>> held = holdings(files, state.slots, state.planned);
   const Problems found = problems(files, state.slots, state.planned, state.links);
   const std::vector<Facts> noted = facts(files, held, state.links, found.warnings);
-  state.drafts = drafts(files, held, style);
+  state.drafts = drafts(files, state.slots, state.planned, style);
   state.plan.assign(held.size(), {});
   for (std::size_t at = 0; at < held.size(); ++at) {
     PlanRow& row = state.plan[at];

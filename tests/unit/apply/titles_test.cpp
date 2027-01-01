@@ -62,9 +62,10 @@ TEST_CASE("a hook that refuses every title is heard for each commit, and nothing
                                 std::to_string(refusal.commit + 1) + ".log"));
     heard.push_back(refusal.lines[0]);
   }
-  CHECK(heard == std::vector<std::string>{"no: Update test", "no: Update .golangci",
-                                          "no: Update completions", "no: Update md_docs",
-                                          "no: Update yaml_docs"});
+  CHECK(heard ==
+        std::vector<std::string>{"no: Update golangci in test", "no: Update unused in .golangci",
+                                 "no: Update flagErr in completions", "no: Add Fprintf to md_docs",
+                                 "no: Update ShorthandDeprecated in yaml_docs"});
   const Result<std::string> result = apply(session, preparation);
   REQUIRE(!result);
   CHECK(result.error().exit == Exit::problems);
@@ -74,7 +75,7 @@ TEST_CASE("a hook that refuses every title is heard for each commit, and nothing
 TEST_CASE("a hook that refuses one title stops the apply but not the other checks") {
   const Folder repo = own_change();
   hooked(repo.path(), "commit-msg",
-         "echo x >> .git/ran\nif grep -q '^Update completions$' \"$1\"; then exit 1; fi\n");
+         "echo x >> .git/ran\nif grep -q ' in completions$' \"$1\"; then exit 1; fi\n");
   const Preparation preparation = prepared(opened(repo.path()));
   REQUIRE(preparation.progress().problems.size() == 1);
   CHECK(preparation.progress().problems[0].commit == 2);

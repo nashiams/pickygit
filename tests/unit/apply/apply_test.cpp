@@ -94,8 +94,9 @@ TEST_CASE("an apply writes each planned commit on the branch and leaves every fi
   CHECK(apply(session, prepared(session)) == "refs/pickygit/backup/1");
   CHECK((written_changes(repo.path(), from) == planned));
   CHECK(said(repo.path(), {"log", "--reverse", "--format=%s", from + "..HEAD"}) ==
-        "fix: one\nUpdate .golangci\nUpdate completions\nUpdate md_docs\n"
-        "Update yaml_docs");
+        "fix: one\nUpdate unused in .golangci\n"
+        "Update flagErr in completions\nAdd Fprintf to md_docs\n"
+        "Update ShorthandDeprecated in yaml_docs");
   CHECK(said(repo.path(), {"log", "-1", "--format=%B", "HEAD~4"}) == "fix: one\n\nwhy\nit matters");
   CHECK(said(repo.path(), {"symbolic-ref", "HEAD"}) == "refs/heads/topic");
   CHECK(said(repo.path(), {"rev-parse", "refs/pickygit/backup/1"}) == from);

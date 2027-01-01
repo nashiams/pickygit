@@ -50,8 +50,7 @@ bool can_apply(const Session& planned) {
 std::vector<std::string> messages_of(const Session& planned) {
   const Changeset& changes = planned.changes();
   const Plan& plan = planned.saved().plan;
-  std::vector<std::string> messages =
-      drafts(changes.files, holdings(changes.files, slots_in(planned), plan), changes.style);
+  std::vector<std::string> messages = drafts(changes.files, slots_in(planned), plan, changes.style);
   for (std::size_t at = 0; at < messages.size(); ++at) {
     const Commit& commit = plan.commits[at];
     messages[at] = (commit.title.empty() ? messages[at] : commit.title) +

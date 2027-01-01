@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/diff/diff.hpp"
@@ -20,6 +21,7 @@ void sort_once(std::vector<Item>& items) {
   items.erase(repeated.begin(), repeated.end());
 }
 struct Links;
+using NameCounts = std::vector<std::pair<std::string, std::int64_t>>;
 struct ChangedFile {
   FileDiff diff{};
   bool code{};
@@ -29,6 +31,7 @@ struct ChangedFile {
   std::uint64_t new_bytes{};
   bool test{};
   std::vector<std::string> name{};
+  NameCounts names{};
 };
 struct Piece {
   std::uint32_t slot{};

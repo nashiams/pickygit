@@ -107,7 +107,7 @@ TEST_CASE("without a terminal, apply says what it would write and leaves the rep
       "{ echo yaml_docs.go:; echo; echo does not build; exit 3; }";
   set_check(repo, fails);
   make_script(repo + "/.git/hooks/commit-msg",
-              "#!/bin/sh\ngrep -qx 'Update completions' \"$1\" || exit 0\n"
+              "#!/bin/sh\ngrep -q ' in completions$' \"$1\" || exit 0\n"
               "echo 'say what changed' >&2\nexit 1\n");
   const std::string problems =
       R"([{"n":3,"kind":"hook","lines":["say what changed"]},)"

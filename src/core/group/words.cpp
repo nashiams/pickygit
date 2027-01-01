@@ -19,11 +19,6 @@ constexpr std::uint64_t largest_sampled_blob = std::uint64_t{1} << 20;
 constexpr std::uint64_t sampled_bytes_at_most = std::uint64_t{16} << 20;
 }
 
-bool in_word(char letter) {
-  return letter == '_' || (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
-         (letter >= '0' && letter <= '9');
-}
-
 std::string folded(std::string_view text) {
   std::string lower(text);
   std::ranges::transform(lower, lower.begin(), [](char letter) {

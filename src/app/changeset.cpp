@@ -14,6 +14,7 @@
 #include "core/names/names.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/test_files.hpp"
+#include "core/title/opening.hpp"
 #include "core/title/title.hpp"
 #include "git/change.hpp"
 #include "git/history.hpp"
@@ -55,7 +56,7 @@ Result<Reading> changes_in(const Repo& repo, const Uncommitted& change, Sample s
     changes.files.push_back(describe(std::move((*diffs)[at]), text));
     texts.push_back({.before = std::move(text.old_text), .after = std::move(text.new_text)});
   }
-  changes.files = with_tests(std::move(changes.files), sample.paths);
+  changes.files = with_names(with_tests(std::move(changes.files), sample.paths), texts, sample);
   changes.links = name_links(changes.files, texts, sample);
   return Reading{std::move(changes), std::move(texts), std::move(sample)};
 }
