@@ -47,8 +47,7 @@ Row file_row(const FileRow& shown, std::size_t width) {
   }
   for (const std::uint32_t commit :
        shown.commits | std::views::take(static_cast<std::ptrdiff_t>(width))) {
-    out.right.push_back(
-        {(out.right.empty() ? "#" : " #") + std::to_string(commit + 1), Look::hunk});
+    out.right.push_back({(out.right.empty() ? "" : " ") + numbered(commit), Look::hunk});
   }
   if (shown.left_out) {
     out.right.push_back({out.right.empty() ? "left out" : " left out", Look::muted});
@@ -60,7 +59,7 @@ void commit_files(Canvas& canvas, const Area& area, const State& state, std::siz
   const std::vector<std::uint32_t>& files = state.plan[commit].files;
   const auto at = static_cast<std::size_t>(std::ranges::find(files, state.open) - files.begin());
   const Area inner =
-      framed(canvas, area, "[3]-Plan › #" + std::to_string(commit + 1), position(at, files.size()));
+      framed(canvas, area, "[3]-Plan › " + numbered(commit), position(at, files.size()));
   listed(canvas, inner, files.size(), at, true, [&](std::size_t line) {
     const FileDiff& file = state.files[files[line]];
     return file_row({.name = file.new_path, .change = change_of(file)}, inner.width);

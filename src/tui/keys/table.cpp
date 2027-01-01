@@ -94,16 +94,16 @@ bool works(std::string_view key, Panel focus) {
       keys, [&](const Key& row) { return row.key == key && fits(row.where, nth(focus)); });
 }
 
-std::vector<Offer> offers(const State& state) {
+std::vector<Choice> offers(const State& state) {
   const bool chosen = !state.selected.empty() && works("space", state.focus);
   const bool open = !std::holds_alternative<std::monostate>(state.popup);
   const std::size_t now = open ? asked : chosen ? picked : nth(state.focus);
-  std::vector<Offer> shown{};
+  std::vector<Choice> shown{};
   for (const Word& word : bar_words) {
     if (fits(word.when, now)) {
       const auto used = state.uses.find(std::string(word.key));
       const bool known = used != state.uses.end() && used->second >= learned;
-      shown.push_back({known ? word.brief : word.words, word.key});
+      shown.push_back({std::string(word.key), std::string(known ? word.brief : word.words)});
     }
   }
   return shown;

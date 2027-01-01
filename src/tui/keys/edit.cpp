@@ -168,9 +168,11 @@ void open_places(State& state) {
     state.message = nothing_here;
     return;
   }
-  std::vector<std::string> labels{};
-  std::ranges::transform(places(state, marks.front()), std::back_inserter(labels), &Place::label);
-  state.popup = menu_of("Patch options", labels, "ctrl+p");
+  Menu menu{.title = "Patch options", .key = "ctrl+p"};
+  for (const Place& place : places(state, marks.front())) {
+    menu.choices.push_back({"", place.label});
+  }
+  state.popup = std::move(menu);
 }
 
 void leave_out(Turn& turn) {

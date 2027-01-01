@@ -30,6 +30,7 @@ struct Wrap {
   std::vector<Line> lines{Line{}};
   std::size_t width{};
   std::size_t rows{};
+  std::size_t indent{};
   std::size_t column{};
 };
 
@@ -49,10 +50,10 @@ std::string hex(std::uint32_t code) { return std::format("<{:04X}>", code); }
 
 bool push(Wrap& wrap, std::string text, Look look, std::size_t cells) {
   if (wrap.lines.back().size() + cells > wrap.width) {
-    if (wrap.lines.size() >= wrap.rows || cells > wrap.width) {
+    if (wrap.lines.size() >= wrap.rows || wrap.indent + cells > wrap.width) {
       return false;
     }
-    wrap.lines.emplace_back();
+    wrap.lines.emplace_back(wrap.indent);
   }
   wrap.lines.back().push_back({std::move(text), look});
   wrap.lines.back().resize(wrap.lines.back().size() + cells - 1, Cell{"", look});
@@ -86,7 +87,7 @@ bool place(Wrap& wrap, std::string_view letter, Look look) {
     return push(wrap, std::string(letter), look, cells);
   }
   Line& line = wrap.lines.back();
-  if (line.empty()) {
+  if (line.size() == wrap.indent) {
     return spelled(wrap, hex(code), look);
   }
   Cell& last = line.back().text.empty() ? line[line.size() - 2] : line.back();
@@ -95,11 +96,12 @@ bool place(Wrap& wrap, std::string_view letter, Look look) {
 }
 }
 
-std::vector<Line> wrapped(const std::vector<Span>& spans, std::size_t width, std::size_t rows) {
+std::vector<Line> wrapped(const std::vector<Span>& spans, std::size_t width, std::size_t rows,
+                          const Line& start) {
   if (rows == 0) {
     return {};
   }
-  Wrap wrap{.lines = {Line{}}, .width = width, .rows = rows, .column = 0};
+  Wrap wrap{.lines = {start}, .width = width, .rows = rows, .indent = start.size()};
   for (const Span& span : spans) {
     const std::string text = escape_non_utf8(span.text);
     for (std::size_t at = 0; at < text.size(); at += size_of(text[at])) {

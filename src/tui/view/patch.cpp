@@ -46,16 +46,6 @@ std::size_t tall(const Sheet& sheet) {
   return std::ranges::max(sheet | std::views::transform(std::ranges::size));
 }
 
-std::vector<Line> signed_lines(std::string_view sign, Look look, const std::vector<Span>& spans,
-                               const Area& area) {
-  std::vector<Line> lines = wrapped(spans, area.width - 1, area.height);
-  for (Line& line : lines) {
-    line.insert(line.begin(), Cell{});
-  }
-  lines.front().front() = {std::string(sign), look};
-  return lines;
-}
-
 std::string header(const State& state, const PatchRow& row) {
   const Hunk& hunk = state.files[state.open].hunks[row.hunk];
   std::string text = std::format("@@ -{},{} +{},{} @@", hunk.old_start, hunk.old_count,
@@ -65,7 +55,7 @@ std::string header(const State& state, const PatchRow& row) {
   }
   const std::vector<Spot>& spots = state.planned.spots[row.mark.slot];
   for (const Spot& spot : std::set<Spot>(spots.begin(), spots.end())) {
-    text += spot.held == Held::commit     ? " #" + std::to_string(spot.commit + 1)
+    text += spot.held == Held::commit     ? " " + numbered(spot.commit)
             : spot.held == Held::unplaced ? " ?"
                                           : " left out";
   }
@@ -76,7 +66,7 @@ std::vector<Line> lines_of(const State& state, const PatchRow& row, const Area& 
   if (row.one == none) {
     const std::string text = row.head ? header(state, row) : std::string(row.extra);
     const Look look = row.head ? Look::hunk : Look::plain;
-    return signed_lines(" ", Look::plain, {{text, look}}, area);
+    return wrapped({{text, look}}, area.width, area.height, {Cell{}});
   }
   const std::vector<std::string>& lines = state.files[state.open].hunks[row.hunk].lines;
   const std::string_view text = lines[row.one];
@@ -85,10 +75,9 @@ std::vector<Line> lines_of(const State& state, const PatchRow& row, const Area& 
   const std::size_t sign = row.seen == Seen::context && !unfinished ? 0 : signs.find(text.front());
   const bool edited = !unfinished && !partner.starts_with('\\');
   const Look look = sign_looks[sign];
-  return signed_lines(signs.substr(sign, 1), look,
-                      words(text.substr(1), edited ? partner.substr(1) : std::string_view{}, look,
-                            row.added ? Look::new_word : Look::old_word),
-                      area);
+  return wrapped(words(text.substr(1), edited ? partner.substr(1) : std::string_view{}, look,
+                       row.added ? Look::new_word : Look::old_word),
+                 area.width, area.height, {Cell{std::string(signs.substr(sign, 1)), look}});
 }
 
 std::vector<Ends> entries(const std::vector<PatchRow>& rows, bool beside) {
@@ -125,7 +114,7 @@ std::vector<Line> top_of(const FileDiff& file, const Area& area, bool beside, st
   std::vector<Line> out{};
   for (const std::string& fact : facts) {
     const Look look = out.empty() ? Look::strong : Look::muted;
-    const std::vector<Line> lines = signed_lines(" ", Look::plain, {{fact, look}}, area);
+    const std::vector<Line> lines = wrapped({{fact, look}}, area.width, area.height, {Cell{}});
     out.insert(out.end(), lines.begin(), lines.end());
   }
   return out;

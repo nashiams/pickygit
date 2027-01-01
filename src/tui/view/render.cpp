@@ -1,9 +1,9 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <ranges>
 #include <string>
-#include <utility>
 #include <variant>
 #include <vector>
 
@@ -55,23 +55,22 @@ std::vector<Said> said(const PlanRow& shown) {
   return out;
 }
 
-std::vector<std::pair<Line, Line>> laid(const std::vector<Said>& parts, std::size_t width,
-                                        std::size_t room) {
-  std::vector<std::pair<Line, Line>> rows{};
+std::vector<Line> laid(const std::vector<Said>& parts, std::size_t width, std::size_t room) {
+  std::vector<Line> rows{};
   for (const Said& part : parts) {
     Line label = clipped({{part.flagged ? "! " : "  ", part.flagged ? Look::bad : Look::plain},
                           {part.who, Look::muted}},
                          label_width);
+    label.resize(label_width);
     const std::vector<Span> text{{part.text, part.look}};
-    std::vector<Line> lines = wrapped(text, width, none);
+    std::vector<Line> lines = wrapped(text, width, none, label);
     const std::size_t most = part.look == Look::bad || room == none ? room : 1;
     if (lines.size() > most) {
-      lines.front() = clipped(text, width);
+      lines.front().resize(label_width);
+      std::ranges::copy(clipped(text, width - label_width), std::back_inserter(lines.front()));
       lines.erase(lines.begin() + 1, lines.end() - static_cast<std::ptrdiff_t>(most - 1));
     }
-    for (Line& line : lines) {
-      rows.emplace_back(std::exchange(label, {}), std::move(line));
-    }
+    std::ranges::move(lines, std::back_inserter(rows));
   }
   return rows;
 }
@@ -82,20 +81,18 @@ std::size_t note(Canvas& canvas, const Area& area, const State& state) {
     return 0;
   }
   const std::size_t most = area.height / 2 - 2;
-  const std::size_t width = area.width - 2 - label_width;
   std::vector<Said> parts = said(state.plan[at]);
-  std::vector<std::pair<Line, Line>> rows = laid(parts, width, none);
+  std::vector<Line> rows = laid(parts, area.width - 2, none);
   if (rows.size() > most) {
     parts.back().text += " …";
-    rows = laid(parts, width, most - 2);
+    rows = laid(parts, area.width - 2, most - 2);
     const auto last = static_cast<std::ptrdiff_t>(std::min(rows.size(), most)) - 1;
     rows.erase(rows.begin() + last, rows.end() - 1);
   }
-  const Area inner = framed(canvas, {area.left, area.top, area.width, rows.size() + 2},
-                            "Note #" + std::to_string(at + 1));
+  const Area inner =
+      framed(canvas, {area.left, area.top, area.width, rows.size() + 2}, "Note " + numbered(at));
   for (std::size_t row = 0; row < rows.size(); ++row) {
-    put(canvas, inner.left, inner.top + row, rows[row].first);
-    put(canvas, inner.left + label_width, inner.top + row, rows[row].second);
+    put(canvas, inner.left, inner.top + row, rows[row]);
   }
   return rows.size() + 2;
 }
@@ -136,12 +133,12 @@ void shown(Canvas& canvas, const Prompt& prompt) {
 
 std::vector<Span> bar(const State& state) {
   std::vector<Span> spans{};
-  for (const Offer& offer : offers(state)) {
+  for (const Choice& offer : offers(state)) {
     if (!spans.empty()) {
       spans.push_back({" | ", Look::muted});
     }
-    spans.push_back({std::string(offer.words) + ": ", Look::plain});
-    spans.push_back({std::string(offer.key), Look::hunk});
+    spans.push_back({offer.label + ": ", Look::plain});
+    spans.push_back({offer.key, Look::hunk});
   }
   return spans;
 }
@@ -179,7 +176,7 @@ Canvas drawn(const State& state, Size size) {
   patch(canvas, {left, noted, size.width - left, body - noted}, state, wide != state.flipped);
   put(canvas, 0, body, clipped({{state.message, Look::plain}}, size.width));
   put(canvas, 0, body + 1, clipped(bar(state), size.width));
-  std::visit([&canvas](const auto& open) { shown(canvas, open); }, state.popup);
+  std::visit([&](const auto& open) { shown(canvas, open); }, state.popup);
   return canvas;
 }
 }

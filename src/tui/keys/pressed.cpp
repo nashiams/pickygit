@@ -17,13 +17,6 @@
 #include "tui/tui.hpp"
 namespace pickygit {
 namespace tui_detail {
-Menu menu_of(std::string_view title, const std::vector<std::string>& labels, std::string_view key) {
-  Menu menu{.title = std::string(title), .key = std::string(key)};
-  for (const std::string& label : labels) {
-    menu.choices.push_back({"", label});
-  }
-  return menu;
-}
 namespace {
 constexpr std::size_t panels = 4;
 constexpr std::size_t views = 3;
@@ -208,8 +201,10 @@ bool look(Turn& turn, std::string_view key) {
   } else if (key == "/") {
     state.popup = Prompt{.title = "Search", .key = "/"};
   } else if (key == "ctrl+s") {
-    Menu menu = menu_of("Show", {filters.begin(), filters.end()}, key);
-    menu.at = state.filter;
+    Menu menu{.title = "Show", .at = state.filter, .key = "ctrl+s"};
+    for (const std::string_view filter : filters) {
+      menu.choices.push_back({"", std::string(filter)});
+    }
     state.popup = std::move(menu);
   } else if (key == "?") {
     state.popup = key_list(state.focus);
