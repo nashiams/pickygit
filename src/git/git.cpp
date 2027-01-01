@@ -55,23 +55,19 @@ std::unexpected<Error> failure(const std::vector<std::string>& args, std::string
 }
 
 std::error_code start(reproc::process& process, const Git& git,
-                      const std::vector<std::string>& args, const Index& index) {
-  PICKYGIT_ASSERT(std::ranges::none_of(args, [](const std::string& arg) { return arg.empty(); }));
-  std::vector<std::string> command{git.program, "-c", "core.fsmonitor=false", "-c",
-                                   "maintenance.auto=false"};
-  command.insert(command.end(), args.begin(), args.end());
+                      const std::vector<std::string>& args, const Index& index,
+                      enum reproc::redirect::type typed) {
+  const GitCommand command = git.command(args, index.file);
   reproc::options options{};
   options.env.behavior = reproc::env::extend;
-  options.env.extra = std::vector<std::string>{
-      "GIT_DIFF_OPTS", "GIT_FLUSH", "LANGUAGE=C",
-      index.file.empty() ? "GIT_INDEX_FILE" : "GIT_INDEX_FILE=" + index.file};
-  options.redirect.in.type = reproc::redirect::pipe;
+  options.env.extra = command.env;
+  options.redirect.in.type = typed;
   options.redirect.out.type = reproc::redirect::pipe;
-  options.redirect.err.type = index.log.empty() ? reproc::redirect::pipe : reproc::redirect::path_;
+  options.redirect.err.type = index.log.empty() ? typed : reproc::redirect::path_;
   options.redirect.err.path = index.log.empty() ? nullptr : index.log.c_str();
   options.working_directory = git.folder.c_str();
   options.nonblocking = true;
-  return process.start(command, options);
+  return process.start(command.args, options);
 }
 
 bool passes(const std::error_code& error) {
@@ -188,12 +184,24 @@ std::vector<std::string> edit_args(const std::string& editor, const std::string&
 }
 }
 
+std::string one_line(const std::string& out) { return out.substr(0, out.size() - 1); }
+
+GitCommand Git::command(const std::vector<std::string>& args, const std::string& index) const {
+  PICKYGIT_ASSERT(std::ranges::none_of(args, [](const std::string& arg) { return arg.empty(); }));
+  GitCommand command{
+      .args = {program, "-c", "core.fsmonitor=false", "-c", "maintenance.auto=false"},
+      .env = {"GIT_DIFF_OPTS", "GIT_FLUSH", "LANGUAGE=C",
+              index.empty() ? "GIT_INDEX_FILE" : "GIT_INDEX_FILE=" + index}};
+  command.args.insert(command.args.end(), args.begin(), args.end());
+  return command;
+}
+
 Result<std::string> Git::run(const std::vector<std::string>& args, std::string_view input,
                              const Index& index) const {
   reproc::process process{};
   std::string out{};
   std::string err{};
-  const std::error_code started = start(process, *this, args, index);
+  const std::error_code started = start(process, *this, args, index, reproc::redirect::pipe);
   const auto [status, error] = talk(process, started, input, out, err);
   if (!index.log.empty()) {
     const std::filesystem::path file(std::u8string(index.log.begin(), index.log.end()));
@@ -207,6 +215,21 @@ Result<std::string> Git::run(const std::vector<std::string>& args, std::string_v
   }
   if (error) {
     return failure(args, error.message());
+  }
+  return out;
+}
+
+Result<std::string> Git::run_lent(const std::vector<std::string>& args) const {
+  reproc::process process{};
+  std::string out{};
+  std::string err{};
+  const std::error_code started = start(process, *this, args, {}, reproc::redirect::parent);
+  const auto [status, error] = talk(process, started, {}, out, err);
+  if (error) {
+    return failure(args, error.message());
+  }
+  if (status != 0) {
+    return failure(args, "exit " + std::to_string(status));
   }
   return out;
 }
