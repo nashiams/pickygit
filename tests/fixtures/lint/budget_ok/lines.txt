@@ -5,7 +5,7 @@ src/app/x/a.txt 50
 src/apply/a.txt 400
 src/apply/b.txt 350
 src/check/a.txt 299
-src/cli/a.txt 330
+src/cli/a.txt 375
 src/core/a.txt 400
 src/core/b.txt 400
 src/core/empty.txt 0
