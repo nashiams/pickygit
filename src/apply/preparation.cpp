@@ -1,11 +1,13 @@
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <ranges>
 #include <system_error>
 
 #include "app/folder.hpp"
 #include "app/session.hpp"
 #include "apply/preparation.hpp"
+#include "builds.hpp"
 #include "commits.hpp"
 #include "git/git.hpp"
 #include "git/repo.hpp"
@@ -34,6 +36,7 @@ class Preparation::Work {
   void check_titles(const GitCommand& hook);
   Result<void> title_checked(std::size_t commit, int code, const std::string& log);
   Result<void> write_trees();
+  void build(const std::vector<Draft>& drafts);
   Result<void> enter(Stage stage);
 
   const Session planned_;
@@ -41,6 +44,7 @@ class Preparation::Work {
   Progress progress_{};
   Lock lock_{};
   std::vector<ReadyCommit> commits_{};
+  std::optional<Builds> builds_{};
   Turns turns_{};
 };
 
@@ -93,9 +97,16 @@ Result<void> Preparation::Work::begin() {
       })
       .and_then([this, &repo](const std::string& command) {
         progress_.command = one_line(command);
+        return repo.git.run(
+            {"ls-tree", "--full-tree", "--name-only", planned_.changes().tree, ".gitmodules"});
+      })
+      .and_then([this, &repo](const std::string& submodules) {
         if (progress_.command.empty()) {
           progress_.warnings.emplace_back(
               R"(no build check: git config pickygit.check "<command>")");
+        } else if (!submodules.empty()) {
+          progress_.warnings.emplace_back(
+              "submodules stay empty, so a build that needs them fails");
         }
         return signs_commits(repo);
       })
@@ -159,10 +170,35 @@ Result<void> Preparation::Work::write_trees() {
     for (std::size_t at = 0; at < drafts.size(); ++at) {
       commits_[at].tree = drafts[at].tree;
     }
+    if (!progress_.command.empty()) {
+      build(drafts);
+    }
     turns_.add([this] {
       return still_planned(planned_).and_then([this] { return enter(Stage::ready); });
     });
   });
+}
+
+void Preparation::Work::build(const std::vector<Draft>& drafts) {
+  turns_.add([this] {
+    builds_.emplace(planned_.repo(), progress_.command);
+    return enter(Stage::builds);
+  });
+  for (std::size_t at = 0; at < drafts.size(); ++at) {
+    turns_.add([this, at, draft = drafts[at]] {
+      const std::string log = folder_.file("logs/build-" + std::to_string(at + 1) + ".log");
+      return builds_->build(
+          draft, log, turns_, [this, at, log](std::optional<int> failed) -> Result<void> {
+            ++progress_.done;
+            if (failed) {
+              progress_.problems.push_back(
+                  {.commit = at, .build = true, .lines = last_lines(*failed, log), .log = log});
+            }
+            return {};
+          });
+    });
+  }
+  turns_.add([this] { return builds_->close(turns_); });
 }
 
 Result<void> Preparation::Work::enter(Stage stage) {
