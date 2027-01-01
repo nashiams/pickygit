@@ -286,6 +286,7 @@ Links joined(std::span<const Links> rules, std::size_t files) {
     add(rule.firm, files, by, all.firm);
     add(rule.yields, files, by, all.yields);
     add(rule.imported, files, by, all.imported);
+    all.firm.resize(std::max({all.firm.size(), all.yields.size(), all.imported.size()}));
   }
   return all;
 }

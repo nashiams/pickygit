@@ -200,6 +200,18 @@ TEST_CASE("a new rule with a shared node of its own puts no two files in one com
   }
 }
 
+TEST_CASE("a shared node keeps its own number when a rule names it only as yielding or imported") {
+  const plan_detail::Graph one{{2}, {}, {1}};
+  const std::vector<Links> rules{Links{.firm = {}, .yields = one, .imported = {}},
+                                 Links{.firm = {}, .yields = {}, .imported = one},
+                                 Links{.firm = one, .yields = {}, .imported = {}}};
+  const Links all = order_detail::joined(rules, 2);
+  CHECK(all.yields[0] == std::vector<std::uint32_t>{2});
+  CHECK(all.imported[0] == std::vector<std::uint32_t>{3});
+  CHECK(all.firm[0] == std::vector<std::uint32_t>{4});
+  CHECK(all.firm.size() == 5);
+}
+
 TEST_CASE("every hunk of a random change is in one commit, and every commit holds one") {
   for (const std::uint32_t seed : indexes(random_changes)) {
     CAPTURE(seed);
