@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/diff/diff.hpp"
 #include "core/group/group.hpp"
 
 namespace pickygit {
@@ -49,17 +50,25 @@ std::string folded(std::string_view text) {
   return lower;
 }
 
-std::vector<std::string_view> written_in(std::string_view text) {
-  std::vector<std::string_view> words;
-  for (const auto run : text | std::views::chunk_by([](char one, char next) {
-                          return in_word(one) == in_word(next);
-                        })) {
-    const std::string_view word(run.begin(), run.end());
-    const std::size_t digits = word.find_first_not_of("0123456789");
-    if (in_word(word.front()) && digits != std::string_view::npos) {
-      words.push_back(word.substr(digits));
+std::string lines_of(const FileDiff& diff, char sign) {
+  std::string lines;
+  for (const Hunk& hunk : diff.hunks) {
+    for (const std::string_view line : hunk.lines) {
+      if (line.starts_with(sign)) {
+        lines += line.substr(1);
+        lines += '\n';
+      }
     }
   }
+  return lines;
+}
+
+std::vector<std::string_view> written_in(std::string_view text) {
+  std::vector<std::string_view> words = runs_of(text, [](char letter) { return in_word(letter); });
+  for (std::string_view& word : words) {
+    word.remove_prefix(std::min(word.find_first_not_of("0123456789"), word.size()));
+  }
+  std::erase_if(words, [](std::string_view word) { return word.empty(); });
   return words;
 }
 

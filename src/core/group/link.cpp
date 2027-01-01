@@ -115,15 +115,7 @@ std::vector<std::uint32_t> merged(std::vector<Group>& groups, std::span<std::uin
 }
 
 std::string changed_text(const ChangedFile& file) {
-  std::string text;
-  for (const Hunk& hunk : file.diff.hunks) {
-    for (const std::string& line : hunk.lines) {
-      if (line.starts_with('+') || (line.starts_with('-') && !file.whole)) {
-        text += line;
-      }
-    }
-  }
-  return text;
+  return lines_of(file.diff, '+') + (file.whole ? std::string() : lines_of(file.diff, '-'));
 }
 }
 
@@ -134,9 +126,7 @@ Interned interned(std::span<const Weights> files) {
       keys.emplace_back(entry.first);
     }
   }
-  std::ranges::sort(keys);
-  const auto repeated = std::ranges::unique(keys);
-  keys.erase(repeated.begin(), repeated.end());
+  sort_once(keys);
   Interned found{.files = {}, .keys = keys.size()};
   for (const Weights& file : files) {
     Entries& entries = found.files.emplace_back();
