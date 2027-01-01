@@ -1,5 +1,5 @@
 src/core:0: folder-budget: 4566 lines, budget 4565
-src/tui:0: folder-budget: 2501 lines, budget 2500
+src/tui:0: folder-budget: 2701 lines, budget 2700
 src/git:0: folder-budget: 1301 lines, budget 1300
 src/app:0: folder-budget: 851 lines, budget 850
 src/apply:0: folder-budget: 751 lines, budget 750

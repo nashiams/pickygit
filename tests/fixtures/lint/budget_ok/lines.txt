@@ -32,5 +32,5 @@ src/tui/x/a.txt 400
 src/tui/x/b.txt 400
 src/tui/y/a.txt 400
 src/tui/y/b.txt 400
-src/tui/z/a.txt 100
+src/tui/z/a.txt 300
 src/x/nvim/a.txt 1
