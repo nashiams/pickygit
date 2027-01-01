@@ -20,6 +20,25 @@ def pressed(number):
         time.sleep(0.05)
 
 
+def typed():
+    if os.name != "nt":
+        return input()
+    import msvcrt
+    from pty_windows import modes
+    if modes()[0] & 7 != 7:
+        sys.exit("the editor's console doesn't read and show whole lines")
+    line = ""
+    for _ in range(1000):
+        while msvcrt.kbhit():
+            key = msvcrt.getwch()
+            if key == "\r":
+                print(line, flush=True)
+                return line
+            line += key
+        time.sleep(0.05)
+    sys.exit("no whole line came")
+
+
 def raw():
     if os.name == "nt":
         from pty_windows import STDIN, STDOUT, kernel
@@ -38,10 +57,10 @@ if act.startswith("SIG"):
     print("editor asks", flush=True)
     pressed(getattr(signal, act))
     print("editor goes on", flush=True)
-    input()
+    typed()
 if act == "append":
     print("editor asks", flush=True)
-    text += input() + "\n"
+    text += typed() + "\n"
     Path(file).write_text(text, encoding="utf-8", newline="\n")
 if act == "replace":
     Path(file).write_text(text.replace("5.1.2", "5.1.3"), encoding="utf-8", newline="\n")
