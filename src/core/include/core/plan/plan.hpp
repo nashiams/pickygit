@@ -92,17 +92,6 @@ void flatten(std::span<std::uint32_t> group);
 std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files, std::size_t nodes);
 bool is_test(const ChangedFile& file);
 std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile> files);
-struct Units {
-  std::vector<std::uint32_t> of{};
-  Graph waits{};
-};
-struct Routes {
-  Graph next{};
-  std::vector<std::uint32_t> unit{};
-  std::vector<std::uint32_t> into{};
-};
-Routes routes_of(std::span<const ChangedFile> files, const Graph& imported, const Units& units);
-void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t files);
 std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
                                           std::span<const std::string> sample);
 }

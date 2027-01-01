@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -11,6 +12,7 @@
 
 #include "core/group/group.hpp"
 #include "core/order/order.hpp"
+#include "core/plan/phases.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 
@@ -59,35 +61,36 @@ struct Key {
   auto operator<=>(const Key&) const = default;
 };
 
-std::vector<Key> keys_of(std::span<const ChangedFile> files) {
-  std::vector<Key> keys;
+std::vector<std::uint32_t> turns_of(std::span<const ChangedFile> files, const Groups& groups) {
+  std::set<Key> keys;
   for (const std::uint32_t at : indexes(files.size())) {
     const bool migration = place_of(files[at]) == Place::last;
     const std::string& path = files[at].diff.new_path;
-    keys.push_back(Key{.after_migrations = !migration,
-                       .base = migration ? path.substr(folder_of(path).size()) : std::string{},
-                       .path = path,
-                       .at = at});
+    keys.insert(Key{.after_migrations = !migration,
+                    .base = migration ? path.substr(folder_of(path).size()) : std::string{},
+                    .path = path,
+                    .at = at});
   }
-  return keys;
+  std::vector<bool> listed(groups.of.size());
+  std::vector<std::uint32_t> turns;
+  for (const Key& key : keys) {
+    const std::uint32_t group = groups.of[key.at];
+    if (group < files.size() && !listed[group]) {
+      listed[group] = true;
+      turns.push_back(group);
+    }
+  }
+  return turns;
 }
 
-std::vector<Place> group_places(std::span<const ChangedFile> files,
-                                std::span<const std::uint32_t> group) {
-  std::vector<Place> place(group.size(), Place::first);
+std::vector<Place> group_places(std::span<const ChangedFile> files, const Groups& groups) {
+  std::vector<Place> place(groups.of.size(), Place::first);
   for (const std::uint32_t at : indexes(files.size())) {
-    place[group[at]] = std::max(place[group[at]], place_of(files[at]));
-  }
-  for (const std::uint32_t at : indexes(files.size())) {
-    place[at] = place[group[at]];
+    if (groups.of[at] < files.size()) {
+      place[groups.of[at]] = std::max(place[groups.of[at]], place_of(files[at]));
+    }
   }
   return place;
-}
-
-std::vector<std::uint32_t> ordered(std::span<const Key> keys) {
-  std::vector<std::uint32_t> order = index_list(keys.size());
-  std::ranges::sort(order, {}, [&keys](std::uint32_t at) -> const Key& { return keys[at]; });
-  return order;
 }
 }
 
@@ -112,19 +115,11 @@ std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files,
   join_asset_folders(files, group);
   join_content(files, sample, group);
   Graph waits = order_detail::settled(links, group);
-  auto [next, unit, into] =
-      routes_of(files, links.imported, Units{.of = std::move(group), .waits = std::move(waits)});
-  group = order_detail::loops_of(next, unit);
-  split_hubs(next, group, files.size());
-  std::vector<std::uint32_t> placed = ordered(keys_of(files));
-  std::erase_if(placed, [&into](std::uint32_t at) { return into[at] != at; });
-  std::vector<std::uint32_t> rank =
-      order_detail::ranks(files, next, group, group_places(files, group), placed,
-                          order_detail::ties_of(files, group, next));
-  for (const std::uint32_t at : indexes(files.size())) {
-    rank[at] = rank[into[at]];
-  }
-  return rank;
+  const Groups groups = groups_of(
+      files,
+      routes_of(files, links.imported, Units{.of = std::move(group), .waits = std::move(waits)}));
+  return order_detail::ranks(files, groups, turns_of(files, groups), group_places(files, groups),
+                             order_detail::ties_of(files, groups));
 }
 }
 

@@ -9,6 +9,7 @@
 
 #include "core/group/group.hpp"
 #include "core/order/order.hpp"
+#include "core/plan/phases.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit::plan_detail {
@@ -91,30 +92,14 @@ Routes routes_of(std::span<const ChangedFile> files, const Graph& imported, cons
   return routes;
 }
 
-void split_hubs(Graph& next, std::vector<std::uint32_t>& group, std::size_t files) {
-  const std::size_t size = next.size();
-  const auto shift = static_cast<std::uint32_t>(size - files);
-  for (const std::uint32_t from : indexes(files)) {
-    for (std::uint32_t& to : next[from]) {
-      if (to >= files && group[to] == group[from]) {
-        to += shift;
-      }
+Groups groups_of(std::span<const ChangedFile> files, Routes routes) {
+  Groups groups{.next = std::move(routes.next), .loop = {}, .of = std::move(routes.into)};
+  groups.loop = order_detail::loops_of(groups.next, routes.unit);
+  for (const std::uint32_t at : indexes(files.size())) {
+    if (groups.of[at] < files.size()) {
+      groups.of[at] = groups.loop[at];
     }
   }
-  for (const std::uint32_t hub : indexes(files, size)) {
-    std::vector<std::uint32_t> edges;
-    for (const std::uint32_t to : next[hub]) {
-      if (group[to] != group[hub]) {
-        edges.push_back(to);
-      } else if (to >= files) {
-        edges.push_back(to + shift);
-      }
-    }
-    next.push_back(std::move(edges));
-  }
-  group.resize(next.size());
-  for (const std::uint32_t hub : indexes(files, next.size())) {
-    group[hub] = hub;
-  }
+  return groups;
 }
 }

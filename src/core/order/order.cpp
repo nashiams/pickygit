@@ -15,9 +15,11 @@
 
 #include "core/imports/imports.hpp"
 #include "core/order/order.hpp"
+#include "core/plan/phases.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit::order_detail {
+using plan_detail::Groups;
 using plan_detail::indexes;
 using plan_detail::Place;
 
@@ -121,42 +123,39 @@ std::vector<bool> migrations_of(std::span<const ChangedFile> files,
   return migrates;
 }
 
-std::vector<std::set<std::uint32_t>> needs_of(std::span<const ChangedFile> files, const Graph& next,
-                                              std::span<const std::uint32_t> group,
-                                              std::span<const Place> own,
+std::vector<std::set<std::uint32_t>> needs_of(std::span<const ChangedFile> files,
+                                              const Groups& groups, std::span<const Place> own,
                                               const std::vector<bool>& migrates) {
-  std::vector<std::set<std::uint32_t>> needs(group.size());
-  for (const std::uint32_t from : indexes(files.size())) {
-    const bool counts = own[from] == Place::middle ||
-                        ((plan_detail::deleted(files[from].diff) || own[from] == Place::last) &&
-                         !migrates[group[from]]);
-    for (const std::uint32_t to : next[from]) {
-      if (counts && group[to] != group[from]) {
-        needs[group[from]].insert(group[to]);
+  std::vector<std::uint32_t> waiting;
+  for (const std::uint32_t at : indexes(files.size())) {
+    const std::uint32_t group = groups.of[at];
+    if (!migrates[group] && (own[group] != Place::first || plan_detail::deleted(files[at].diff))) {
+      waiting.push_back(at);
+    }
+  }
+  std::vector<std::set<std::uint32_t>> needs(groups.of.size());
+  std::vector<bool> passed(groups.of.size());
+  for (const std::uint32_t step : indexes(groups.of.size())) {
+    if (step == waiting.size()) {
+      break;
+    }
+    const std::uint32_t loop = groups.loop[waiting[step]];
+    for (const std::uint32_t to : groups.next[waiting[step]]) {
+      if (groups.loop[to] != loop) {
+        needs[loop].insert(groups.of[to]);
+      } else if (to >= files.size() && !passed[to]) {
+        passed[to] = true;
+        waiting.push_back(to);
       }
     }
   }
-  for (const std::uint32_t hub : indexes(files.size(), group.size())) {
-    for (const std::uint32_t to : next[hub]) {
-      if (group[to] != group[hub]) {
-        needs[hub].insert(group[to]);
-      }
+  for (const std::uint32_t hub : indexes(files.size(), groups.of.size())) {
+    for (const std::uint32_t to : groups.next[hub]) {
+      needs[hub].insert(groups.of[to]);
     }
+    needs[hub].erase(hub);
   }
   return needs;
-}
-
-std::vector<std::uint32_t> nodes_in(std::span<const std::uint32_t> placed,
-                                    std::span<const std::uint32_t> group) {
-  std::vector<bool> listed(group.size());
-  std::vector<std::uint32_t> nodes;
-  for (const std::uint32_t at : placed) {
-    if (!listed[group[at]]) {
-      listed[group[at]] = true;
-      nodes.push_back(group[at]);
-    }
-  }
-  return nodes;
 }
 
 using Span = std::tuple<std::uint32_t, std::size_t, std::size_t, std::size_t>;
@@ -290,11 +289,12 @@ Links joined(std::span<const Links> rules, std::size_t files) {
   return all;
 }
 
-std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph& next,
-                                 std::span<const std::uint32_t> group, std::span<const Place> own,
-                                 std::span<const std::uint32_t> placed, const Ties& ties) {
+std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Groups& groups,
+                                 std::span<const std::uint32_t> left, std::span<const Place> own,
+                                 const Ties& ties) {
+  const std::span<const std::uint32_t> group = groups.of;
   const std::vector<bool> migrates = migrations_of(files, group);
-  const std::vector<std::set<std::uint32_t>> needs = needs_of(files, next, group, own, migrates);
+  const std::vector<std::set<std::uint32_t>> needs = needs_of(files, groups, own, migrates);
   Queue queue{.ties = ties,
               .own = own,
               .place = std::vector<Place>(own.begin(), own.end()),
@@ -310,7 +310,6 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph
       queue.needed_by[need].push_back(node);
     }
   }
-  const std::vector<std::uint32_t> left = nodes_in(placed, group);
   for (const std::uint32_t at : indexes(left.size())) {
     queue.position[left[at]] = at;
     if (queue.waits[left[at]] == 0) {
@@ -338,7 +337,7 @@ std::vector<std::uint32_t> ranks(std::span<const ChangedFile> files, const Graph
     }
     settle(queue, rank, node);
   }
-  for (const std::uint32_t at : indexes(group.size())) {
+  for (const std::uint32_t at : indexes(files.size())) {
     rank[at] = rank[group[at]];
   }
   return rank;

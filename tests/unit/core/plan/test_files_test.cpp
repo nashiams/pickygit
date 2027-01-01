@@ -292,6 +292,32 @@ TEST_CASE("a test whose import matches several files joins the one placed last")
                Change("k.py")}) == Shown{"a/u.py", "k.py", "tests/test_m.py z/u.py"});
 }
 
+TEST_CASE("a file waits for what its tests import through three rounds of several matches") {
+  const std::vector<std::string> folders{"tests/p/", "tests/q/", "tests/r/"};
+  std::vector<ChangedFile> files{Change("src/x.py").tails({"a.py"}), Change("db/migrations/1.py")};
+  for (const std::string& folder : folders) {
+    files.push_back(Change(folder + "a.py").tails({"b.py"}));
+    files.push_back(Change(folder + "b.py").tails({"c.py"}));
+    files.push_back(Change(folder + "c.py").uses({"src/x.py"}));
+  }
+  files.back().imports.push_back({Candidate{.match = Match::path, .text = "db/migrations/1.py"}});
+  CHECK(plan(files) == placed({1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1}));
+}
+
+TEST_CASE("a deleted asset does not pass on what the asset that used it imports") {
+  const std::vector<ChangedFile> files{asset("img/a.png").new_mode(""),
+                                       asset("img/b.png").used({"img/a.png"}).uses({"src/z.py"}),
+                                       Change("src/z.py")};
+  CHECK(plan(files) == placed({0, 0, 1}));
+}
+
+TEST_CASE("a deleted config its importing test lets go of stays at the front") {
+  const std::vector<ChangedFile> files{
+      Change("tests/y.py").uses({"src/x.py"}).used({"src/x.py", "a.json"}),
+      Change("src/x.py").uses({"tests/y.py"}), config("a.json").new_mode(""), added("lib/n.py")};
+  CHECK(plan(files) == placed({0, 2, 0, 1}));
+}
+
 TEST_CASE("a test folder joins what its import matches outside the folder") {
   CHECK(shown({deleted("tests/p"), Change("tests/p/a.py").tails({"b.py"}), Change("tests/p/b.py"),
                Change("lib/b.py"), Change("c.py")}) ==
