@@ -1,5 +1,4 @@
 #include <array>
-#include <expected>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -17,10 +16,6 @@ constexpr std::array<std::array<std::string_view, 2>, 5> markers{{
     {"CHERRY_PICK_HEAD", "a cherry-pick is in progress"},
     {"REVERT_HEAD", "a revert is in progress"},
 }};
-
-std::unexpected<Error> refuse(std::string_view message) {
-  return std::unexpected(Error{Exit::usage, std::string(message)});
-}
 
 Result<Repo> top_level(const Git& git) {
   return git.run({"rev-parse", "--show-toplevel"}).and_then([&git](const std::string& top) {
@@ -53,6 +48,11 @@ Result<Repo> settled(const Repo& repo) {
 
 std::filesystem::path native(std::string_view text) {
   return {std::u8string(text.begin(), text.end())};
+}
+
+std::string utf8_text(const std::filesystem::path& path) {
+  const std::u8string text = path.generic_u8string();
+  return {text.begin(), text.end()};
 }
 
 Result<Repo> find_repo(const Git& git) {

@@ -50,8 +50,7 @@ std::string_view error_line(std::string_view err) {
 }
 
 std::unexpected<Error> failure(const std::vector<std::string>& args, std::string_view reason) {
-  return std::unexpected(Error{
-      Exit::usage, "git " + std::string(subcommand(args)) + " failed: " + std::string(reason)});
+  return refuse("git " + std::string(subcommand(args)) + " failed: " + std::string(reason));
 }
 
 std::error_code start(reproc::process& process, const Git& git,
@@ -265,8 +264,7 @@ Result<void> check_version(std::string_view out) {
       std::array<std::optional<std::size_t>, 2>{2, 36}) {
     return {};
   }
-  return std::unexpected(
-      Error{Exit::usage, "git 2.36 or newer is needed, found " + std::string(version)});
+  return refuse("git 2.36 or newer is needed, found " + std::string(version));
 }
 
 Result<Git> find_git(const std::string& folder) {
@@ -280,14 +278,14 @@ Result<Git> find_git(const std::string& folder) {
           .transform([&git] { return git; });
     }
   }
-  return std::unexpected(Error{Exit::usage, "git not found"});
+  return refuse("git not found");
 }
 
 Result<void> Git::edit(const std::string& file, std::size_t line) const {
   const std::string out = run({"var", "GIT_EDITOR"}).value_or("");
   const std::string editor = out.substr(0, out.find('\n'));
   if (editor.empty()) {
-    return std::unexpected(Error{Exit::usage, "git has no editor set"});
+    return refuse("git has no editor set");
   }
   if (editor == ":") {
     return {};
@@ -309,8 +307,7 @@ Result<void> Git::edit(const std::string& file, std::size_t line) const {
   }
   constexpr std::array fine_or_ctrl_c{0, 130, 131};
   if (!std::ranges::contains(fine_or_ctrl_c, status)) {
-    return std::unexpected(
-        Error{Exit::usage, "the editor ended with exit " + std::to_string(status)});
+    return refuse("the editor ended with exit " + std::to_string(status));
   }
   return {};
 }

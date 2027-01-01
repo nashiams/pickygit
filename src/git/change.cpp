@@ -33,11 +33,8 @@ struct Asked {
 
 std::unexpected<Error> cannot_write(const Repo& repo, std::string_view name,
                                     const std::error_code& error) {
-  return std::unexpected(Error{Exit::usage, "cannot write " + repo.git_dir + "/" +
-                                                std::string(name) + ": " + error.message()});
+  return refuse("cannot write " + repo.git_dir + "/" + std::string(name) + ": " + error.message());
 }
-
-std::string line(const std::string& out) { return out.substr(0, out.size() - 1); }
 
 void clear_copies(const Repo& repo) {
   std::error_code error{};
@@ -139,22 +136,21 @@ Result<std::string> diff_trees(const Repo& repo, const Uncommitted& change, int 
 
 Result<Uncommitted> read_change(const Repo& repo) {
   const std::string name = "pickygit/files." + std::to_string(std::random_device{}()) + ".index";
-  const std::u8string files = git_path(repo, name).u8string();
-  const Index index{.file = std::string(files.begin(), files.end()),
-                    .log = std::string(files.begin(), files.end()) + ".log"};
+  const std::string files = utf8_text(git_path(repo, name));
+  const Index index{.file = files, .log = files + ".log"};
   Uncommitted change{};
   return copy_index(repo, name)
       .and_then([&] { return repo.git.run({"add", "-A"}, {}, index); })
       .and_then([&](const std::string&) { return repo.git.run({"write-tree"}, {}, index); })
       .and_then([&](const std::string& tree) {
-        change.tree = line(tree);
+        change.tree = one_line(tree);
         return repo.git.run({"rev-parse", "--verify", "HEAD"}).or_else([&](const Error&) {
           change.unborn = true;
           return repo.git.run({"hash-object", "-t", "tree", "--stdin"});
         });
       })
       .and_then([&](const std::string& base) {
-        change.base = line(base);
+        change.base = one_line(base);
         return diff_trees(repo, change, plan_context);
       })
       .and_then([&](std::string diff) {
@@ -163,7 +159,7 @@ Result<Uncommitted> read_change(const Repo& repo) {
       })
       .transform([&](const std::string& branch) {
         if (!branch.empty()) {
-          change.branch = line(branch);
+          change.branch = one_line(branch);
         }
         return change;
       });
@@ -193,8 +189,7 @@ Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& ch
           header.remove_suffix(1);
           const auto bytes = to_number<std::uint64_t>(header.substr(header.rfind(' ') + 1));
           if (!bytes) {
-            return std::unexpected(
-                Error{Exit::usage, "git cat-file failed: " + std::string(header)});
+            return refuse("git cat-file failed: " + std::string(header));
           }
           texts[asked.sized[at]].new_bytes = *bytes;
         }

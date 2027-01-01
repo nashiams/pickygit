@@ -17,10 +17,6 @@
 #include "git/repo.hpp"
 namespace pickygit {
 namespace {
-std::unexpected<Error> refuse(std::string message) {
-  return std::unexpected(Error{Exit::usage, std::move(message)});
-}
-
 Result<std::vector<FileDiff>> parsed(std::string_view diff) {
   std::optional<std::vector<FileDiff>> files = parse_diff(diff);
   if (!files) {
