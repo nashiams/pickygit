@@ -27,12 +27,6 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
 find_package(ftxui CONFIG REQUIRED)
 find_package(reproc++ CONFIG REQUIRED)
-find_package(unofficial-tree-sitter CONFIG REQUIRED)
-find_package(unofficial-tree-sitter-cpp CONFIG REQUIRED)
-find_package(unofficial-tree-sitter-go CONFIG REQUIRED)
-find_package(unofficial-tree-sitter-python CONFIG REQUIRED)
-find_package(unofficial-tree-sitter-rust CONFIG REQUIRED)
-find_package(unofficial-tree-sitter-typescript CONFIG REQUIRED)
 
 function(pickygit_layer name)
   cmake_parse_arguments(arg "" "" "PUBLIC;PRIVATE" ${ARGN})
@@ -48,13 +42,7 @@ configure_file(src/core/version.cpp.in version.cpp @ONLY)
 add_library(pickygit_core STATIC ${core_sources} ${CMAKE_CURRENT_BINARY_DIR}/version.cpp)
 target_include_directories(pickygit_core PUBLIC src/core/include)
 target_link_libraries(pickygit_core PRIVATE nlohmann_json::nlohmann_json)
-pickygit_layer(lang PUBLIC pickygit_core PRIVATE unofficial::tree-sitter::tree-sitter
-  unofficial::tree-sitter-typescript::tree-sitter-typescript
-  unofficial::tree-sitter-typescript::tree-sitter-tsx
-  unofficial::tree-sitter-cpp::tree-sitter-cpp
-  unofficial::tree-sitter-rust::tree-sitter-rust
-  unofficial::tree-sitter-python::tree-sitter-python
-  unofficial::tree-sitter-go::tree-sitter-go)
+pickygit_layer(lang PUBLIC pickygit_core)
 pickygit_layer(git PUBLIC pickygit_core PRIVATE reproc++)
 pickygit_layer(check PUBLIC pickygit_core PRIVATE reproc++)
 pickygit_layer(app PUBLIC pickygit_core PRIVATE pickygit_lang pickygit_git)

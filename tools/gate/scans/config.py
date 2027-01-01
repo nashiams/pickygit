@@ -21,13 +21,7 @@ TIDY_OPTIONS = {
 GUARDRAILS = [".clang-tidy", ".clang-format", "cmake/", "CMakePresets.json", "vcpkg.json",
               "tools/lint.cmake", "tools/gate/", ".github/", "LICENSE", "*.approved.*"]
 DEP_PACKAGES = {"nlohmann-json": "nlohmann_json", "doctest": "doctest", "cli11": "CLI11",
-                "ftxui": "ftxui", "reproc": "reproc", "tree-sitter": "unofficial-tree-sitter",
-                "approval-tests-cpp": "ApprovalTests",
-                "tree-sitter-cpp": "unofficial-tree-sitter-cpp",
-                "tree-sitter-go": "unofficial-tree-sitter-go",
-                "tree-sitter-python": "unofficial-tree-sitter-python",
-                "tree-sitter-rust": "unofficial-tree-sitter-rust",
-                "tree-sitter-typescript": "unofficial-tree-sitter-typescript"}
+                "ftxui": "ftxui", "reproc": "reproc", "approval-tests-cpp": "ApprovalTests"}
 
 
 def value(cache, name):

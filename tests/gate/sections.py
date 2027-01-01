@@ -14,11 +14,7 @@ LINK = object()
 CHECKS = ["-*", "misc-no-recursion", "cppcoreguidelines-avoid-goto", "readability-function-size", "cppcoreguidelines-macro-usage",
           "cppcoreguidelines-init-variables", "cppcoreguidelines-no-malloc", "bugprone-infinite-loop",
           "bugprone-unused-return-value", "bugprone-use-after-move", "bugprone-dangling-handle"]
-DEPS = {"nlohmann-json": "nlohmann_json", "cli11": "CLI11", "tree-sitter": "unofficial-tree-sitter",
-        "approval-tests-cpp": "ApprovalTests", "tree-sitter-cpp": "unofficial-tree-sitter-cpp",
-        "tree-sitter-go": "unofficial-tree-sitter-go", "tree-sitter-python": "unofficial-tree-sitter-python",
-        "tree-sitter-rust": "unofficial-tree-sitter-rust", "tree-sitter-typescript": "unofficial-tree-sitter-typescript",
-        "doctest": "doctest"}
+DEPS = {"nlohmann-json": "nlohmann_json", "cli11": "CLI11", "approval-tests-cpp": "ApprovalTests", "doctest": "doctest"}
 OPTIONS = ("{'readability-function-size.LineThreshold': '61', 'cppcoreguidelines-macro-usage.AllowedRegexp': '^PICKYGIT_ASSERT$', "
            "'bugprone-unused-return-value.CheckedReturnTypes': '::std::expected'}")
 GUARDS = [".clang-tidy", ".clang-format", "cmake/", "CMakePresets.json", "vcpkg.json", "tools/lint.cmake", "tools/gate/", ".github/",
@@ -62,8 +58,8 @@ CLEAN = {
     "docs/deps.txt": "find_package(CLI11)\n", "docs/c.txt": "// not C++\n", "docs/proofs.txt": "p\n",
     "docs/big/a.txt": lines("a{}", 600), "docs/big/b.txt": lines("b{}", 399), "docs/big/c.txt": "x", "docs/big/d.txt": "",
     "docs/big/blob.bin": "\0\n" * 5,
-    "ports/tree-sitter-cpp/portfile.cmake": f"vcpkg_from_github(\n  REF {SHA}\n  SHA512 {'89abcdef' * 16}\n)\n",
-    "ports/tree-sitter-cpp/sub/portfile.cmake": "set(x 1)\n", "ports/tree-sitter-cpp/usage": "x\n",
+    "ports/reproc/portfile.cmake": f"vcpkg_from_github(\n  REF {SHA}\n  SHA512 {'89abcdef' * 16}\n)\n",
+    "ports/reproc/sub/portfile.cmake": "set(x 1)\n", "ports/reproc/usage": "x\n",
     "src/b.cpp": "int f();\n", "src/notes": "int g();\n", "src/m.cpp": lines("int m{}();", 400), "src/coreutils/x.cpp": "int u();\n",
     "tests/fixtures/x/a.cpp": "// fixture\n", "tests/fixtures/x/.clang-tidy": "Checks: '-*'\n",
     "tests/fixtures/x/p_test.cpp": 'TEST_CASE("x") {\n  CHECK(true);\n  CHECK(read("README.md"));\n}\n',
@@ -86,7 +82,7 @@ PRESET_TIDY = "CMakePresets.json: check preset must set CMAKE_CXX_CLANG_TIDY wit
 NO_TESTS = "CMakePresets.json: test preset check lacks noTestsAction error"
 SANITIZE = "CMakePresets.json: check preset does not turn PICKYGIT_SANITIZE on"
 MAP = "CMakePresets.json: check preset does not set CMAKE_MAP_IMPORTED_CONFIG_DEBUG to Release"
-PORT = "ports/tree-sitter-cpp/portfile.cmake"
+PORT = "ports/reproc/portfile.cmake"
 OVERLAY = 'vcpkg-configuration.json: overlay-ports is not ["./ports"]'
 COMMITS = "ci.yml: the commits job is skipped on some events, or does not find a push's base with git merge-base origin/main HEAD"
 LINT_JOB = "ci.yml: no lint-cmake-3-29 job that installs cmake==3.29.6"

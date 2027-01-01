@@ -18,7 +18,7 @@ WIDE_ARGV_POINTERS = re.compile(
     r"\bint\s+wmain\s*\(\s*int\s+\w+\s*,\s*wchar_t\*\s+argv\[\]\s*\)|\bstd::span<wchar_t\*>\s+\w+\(argv,")
 WINDOWS_TEST = re.compile(r"tests/.+_windows\.cpp")
 POINTER_FUNCTIONS = (r"(std::)?(getenv|strchr|strrchr|strstr|strpbrk|memchr|fopen|tmpfile|setlocale|strerror|localtime"
-                     r"|gmtime|asctime|ctime)|tree_sitter_\w+")
+                     r"|gmtime|asctime|ctime)")
 HIDDEN_POINTERS = re.compile(
     r"\badd_pointer(_t)?\b"
     r"|\b(addressof|to_address)\b|\bstd::data\s*\("
