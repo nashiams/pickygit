@@ -1,6 +1,9 @@
 nvim/a.txt 151
 src/app/a.txt 400
-src/app/b.txt 341
+src/app/b.txt 400
+src/app/x/a.txt 51
+src/apply/a.txt 400
+src/apply/b.txt 351
 src/check/a.txt 300
 src/cli/a.txt 331
 src/core/a.txt 400
