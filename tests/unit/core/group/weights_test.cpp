@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <ranges>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,7 +14,7 @@
 
 namespace pickygit {
 namespace {
-using Words = std::vector<std::string>;
+using Words = std::set<std::string>;
 
 struct Pair {
   std::string_view a;
@@ -34,15 +35,20 @@ std::uint64_t dot_in(const Pair& pair) {
     const std::string word(entry.substr(0, first));
     documents.holding[word] = std::stoull(std::string(entry.substr(first + 1, second - first - 1)));
     if (entry.substr(second + 1).contains('a')) {
-      a_words.push_back(word);
+      a_words.insert(word);
     }
     if (entry.substr(second + 1).contains('b')) {
-      b_words.push_back(word);
+      b_words.insert(word);
     }
   }
-  const Interned found = interned(
-      std::vector{weights_of(pair.a, a_words, documents), weights_of(pair.b, b_words, documents)});
+  const Interned found =
+      interned(std::vector{weights_of(pair.a, Said{.words = a_words, .edits = {}}, documents),
+                           weights_of(pair.b, Said{.words = b_words, .edits = {}}, documents)});
   return dot_of(found.files.at(0), found.files.at(1));
+}
+
+Weights weighed(std::string_view path, const Words& words, const Documents& documents) {
+  return weights_of(path, Said{.words = words, .edits = {}}, documents);
 }
 
 constexpr std::array<Pair, 21> real_pairs{{
@@ -233,20 +239,29 @@ TEST_CASE("a file weighs its folder at 10 percent and its words by idf at unit l
       .count = 100,
       .holding = {
           {"alpha", 40}, {"beta", 3}, {"gamma", 1}, {"epsilon", 5}, {"eta", 2}, {"theta", 9}}};
-  CHECK(weights_of("NOTES.md", {}, documents) == Weights{{"/", 20724}});
-  CHECK(weights_of("a/x.cpp", Words{"alpha", "beta", "gamma"}, documents) ==
+  CHECK(weighed("NOTES.md", {}, documents) == Weights{{"/", 20724}});
+  CHECK(weighed("a/x.cpp", Words{"alpha", "beta", "gamma"}, documents) ==
         Weights{{"/a/", 20724}, {"alpha", 18204}, {"beta", 40983}, {"gamma", 47790}});
-  CHECK(weights_of("a/y.cpp", Words{"alpha", "beta", "delta"}, documents) ==
+  CHECK(weighed("a/y.cpp", Words{"alpha", "beta", "delta"}, documents) ==
         Weights{{"/a/", 20724}, {"alpha", 16885}, {"beta", 38015}, {"delta", 50642}});
-  CHECK(weights_of("b/w.cpp", Words{"eta", "theta", "zeta"}, documents) ==
+  CHECK(weighed("b/w.cpp", Words{"eta", "theta", "zeta"}, documents) ==
         Weights{{"/b/", 20724}, {"eta", 37525}, {"theta", 27186}, {"zeta", 46343}});
-  CHECK(weights_of("b/z.cpp", Words{"alpha", "epsilon"}, documents) ==
+  CHECK(weighed("b/z.cpp", Words{"alpha", "epsilon"}, documents) ==
         Weights{{"/b/", 20724}, {"alpha", 28680}, {"epsilon", 58927}});
-  CHECK(weights_of("c/d/w.md", Words{"eta", "zeta"}, documents) ==
+  CHECK(weighed("c/d/w.md", Words{"eta", "zeta"}, documents) ==
         Weights{{"/c/d/", 20724}, {"eta", 41241}, {"zeta", 50932}});
   const Documents edge{.count = 182, .holding = {{"alpha", 163}, {"beta", 140}}};
-  CHECK(weights_of("p/f.x", Words{"alpha", "beta"}, edge) ==
+  CHECK(weighed("p/f.x", Words{"alpha", "beta"}, edge) ==
         Weights{{"/p/", 20724}, {"alpha", 43718}, {"beta", 48823}});
+}
+
+TEST_CASE("the edits of a file weigh 50 percent together, each the same") {
+  const auto weighed_edits = [](const Words& edits) {
+    return weights_of("a/x.cpp", Said{.words = {}, .edits = edits}, Documents{});
+  };
+  CHECK(weighed_edits({"~ a~ b"}) == Weights{{"/a/", 20724}, {"~ a~ b", 46340}});
+  CHECK(weighed_edits({"~ a~ b", "~~ c"}) ==
+        Weights{{"/a/", 20724}, {"~ a~ b", 32768}, {"~~ c", 32768}});
 }
 
 TEST_CASE("two files score the dot of their weights, as in 21 pairs from real changes") {

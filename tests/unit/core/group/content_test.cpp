@@ -22,6 +22,12 @@ std::string numbered(const std::string& stem, std::size_t count) {
   return text;
 }
 
+Shown beside(std::vector<std::string> one, std::vector<std::string> other) {
+  one.insert(one.end(), {" kept", numbered("only_here", 20)});
+  other.insert(other.end(), {" kept", numbered("only_there", 20)});
+  return shown({Change("a/x.py").hunk(1, 1, one), Change("b/y.py").hunk(1, 1, other)});
+}
+
 Shown among(std::size_t files, const ChangedFile& one, const ChangedFile& other) {
   std::vector<ChangedFile> changed{one, other};
   for (const std::size_t at : std::views::iota(changed.size(), files)) {
@@ -49,6 +55,25 @@ TEST_CASE("files that share rare changed words become one commit") {
       Change("docs/notes.md").hunk(1, 1, {"+unrelated plain text"}),
       Change("lib/parse.cpp").hunk(4, 4, {"-tokenizer_state", "-parse_header"})};
   CHECK(shown(files) == Shown{"docs/notes.md", "lib/parse.cpp tools/dump.cpp"});
+}
+
+TEST_CASE("files that carry the same edit become one commit, though nothing else ties them") {
+  const Shown together{"a/x.py b/y.py"};
+  CHECK(beside({"-old_call()", "+new_call()"}, {"-old_call()", "+new_call()"}) == together);
+  CHECK(beside({"-old_call()", "+new_call()"},
+               {"-old_call()", "\\ No newline at end of file", "+new_call()"}) == together);
+  const Shown apart{"a/x.py", "b/y.py"};
+  CHECK(beside({"-old_call()", "+new_call()"}, {"-new_call()", "+old_call()"}) == apart);
+  CHECK(beside({"-old_call()", "+new_call()"}, {"-old_call()"}) == apart);
+  CHECK(beside({"+new_call()"}, {"-new_call()"}) == apart);
+}
+
+TEST_CASE("the same edit joins files even when its words are common") {
+  std::vector<std::string> sample(32, "other text");
+  std::fill_n(sample.begin(), 3, "old_call new_call");
+  const std::vector<ChangedFile> files{Change("a/x.py").hunk(1, 1, {"-old_call()", "+new_call()"}),
+                                       Change("b/y.py").hunk(1, 1, {"-old_call()", "+new_call()"})};
+  CHECK(shown(files, plan(files, sample)) == Shown{"a/x.py b/y.py"});
 }
 
 TEST_CASE("in a change of 8 files two of them join with less in common than in one of 7") {

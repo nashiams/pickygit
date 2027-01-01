@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <numeric>
 #include <ranges>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,10 +18,10 @@ using Paths = std::vector<std::string>;
 using Leaders = std::vector<std::uint32_t>;
 
 Paths grouped(const Documents& documents,
-              const std::vector<std::pair<std::string, std::vector<std::string>>>& files) {
+              const std::vector<std::pair<std::string, std::set<std::string>>>& files) {
   std::vector<Weights> weights;
   for (const auto& [path, words] : files) {
-    weights.push_back(weights_of(path, words, documents));
+    weights.push_back(weights_of(path, Said{.words = words, .edits = {}}, documents));
   }
   Paths leaders;
   for (const std::uint32_t leader : groups_of(weights)) {

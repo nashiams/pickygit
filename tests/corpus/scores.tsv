@@ -1,12 +1,12 @@
 repo	set	file split	pickygit	below file split because
-tigerbeetle	quick	0.273	0.235	tigerbeetle 3 is three commits that change the same files again; pickygit joins seven of its eight files, 256 of 257 lines, into one commit
+tigerbeetle	quick	0.273	0.280	
 tigerbeetle	heavy	0.150	0.445	
 ripgrep	quick	0.675	0.675	
 ripgrep	heavy	0.437	0.602	
 fmt	quick	0.721	0.721	
-fmt	heavy	0.181	0.557	
+fmt	heavy	0.181	0.559	
 flask	quick	0.390	0.350	flask 1 holds two fixes that add the same rare words, urlsplit and hostname, to src/flask/app.py and src/flask/testing.py; pickygit joins the two files and the authors kept one fix per commit
-flask	heavy	0.312	0.332	
+flask	heavy	0.312	0.280	flask 4 is 61 commits, 54 of them merges; pickygit puts 6,174 lines in two commits, one from 38 of the 61 and one from 37
 cobra	quick	0.509	0.549	
 cobra	heavy	0.001	0.039	
 hono	quick	0.976	0.981	

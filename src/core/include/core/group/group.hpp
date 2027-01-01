@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -23,6 +24,10 @@ struct Documents {
   std::uint64_t count{};
   std::map<std::string, std::uint64_t, std::less<>> holding{};
   bool operator==(const Documents&) const = default;
+};
+struct Said {
+  std::set<std::string> words{};
+  std::set<std::string> edits{};
 };
 using Weights = std::map<std::string, std::uint64_t, std::less<>>;
 std::string folded(std::string_view text);
@@ -46,8 +51,7 @@ std::uint64_t isqrt(std::uint64_t value);
 std::uint64_t holding_of(const Documents& documents, std::string_view word);
 bool common(const Documents& documents, std::string_view word, std::uint64_t limit);
 std::uint64_t idf(std::uint64_t count, std::uint64_t holding);
-Weights weights_of(std::string_view path, std::span<const std::string> words,
-                   const Documents& documents);
+Weights weights_of(std::string_view path, const Said& said, const Documents& documents);
 using Entries = std::map<std::uint32_t, std::uint64_t>;
 struct Interned {
   std::vector<Entries> files{};

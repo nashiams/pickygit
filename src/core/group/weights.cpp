@@ -1,11 +1,8 @@
 #include <bit>
-#include <cstddef>
 #include <cstdint>
 #include <ranges>
-#include <span>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "core/group/group.hpp"
 #include "core/plan/plan.hpp"
@@ -15,6 +12,7 @@ namespace {
 constexpr std::uint64_t one = std::uint64_t{1} << 16;
 constexpr std::uint64_t root_bits = 32;
 constexpr std::uint64_t folder_percent = 10;
+constexpr std::uint64_t edits_percent = 50;
 constexpr std::uint64_t log2_of_e_inverse = 45426;
 }
 
@@ -45,18 +43,21 @@ std::uint64_t idf(std::uint64_t count, std::uint64_t holding) {
   return one + ((((shift << 16) + (ratio >> shift) - one) * log2_of_e_inverse) >> 16);
 }
 
-Weights weights_of(std::string_view path, std::span<const std::string> words,
-                   const Documents& documents) {
-  std::vector<std::uint64_t> idfs;
+Weights weights_of(std::string_view path, const Said& said, const Documents& documents) {
+  Weights weights;
   std::uint64_t squares = 0;
-  for (const std::string& word : words) {
-    idfs.push_back(idf(documents.count, holding_of(documents, word)));
-    squares += idfs.back() * idfs.back();
+  for (const std::string& word : said.words) {
+    const std::uint64_t weight = idf(documents.count, holding_of(documents, word));
+    weights.emplace_hint(weights.end(), word, weight);
+    squares += weight * weight;
   }
   const std::uint64_t norm = isqrt(squares);
-  Weights weights{{"/" + plan_detail::folder_of(path), isqrt(folder_percent * one * one / 100)}};
-  for (const std::size_t at : std::views::iota(std::size_t{}, words.size())) {
-    weights[words[at]] = (idfs[at] << 16) / norm;
+  for (auto& entry : weights) {
+    entry.second = (entry.second << 16) / norm;
+  }
+  weights["/" + plan_detail::folder_of(path)] = isqrt(folder_percent * one * one / 100);
+  for (const std::string& edit : said.edits) {
+    weights[edit] = isqrt(edits_percent * one * one / 100 / said.edits.size());
   }
   return weights;
 }

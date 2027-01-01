@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <map>
 #include <ranges>
 #include <set>
 #include <span>
@@ -111,8 +112,33 @@ std::vector<std::uint32_t> merged(std::vector<Group>& groups, std::span<std::uin
   return left;
 }
 
-std::string changed_text(const ChangedFile& file) {
-  return lines_of(file.diff, '+') + (file.whole ? std::string() : lines_of(file.diff, '-'));
+std::string only_in(const std::vector<std::string>& words, const std::vector<std::string>& others) {
+  std::string only = "~";
+  for (const std::string& word : words) {
+    only += std::ranges::binary_search(others, word) ? "" : " " + word;
+  }
+  return only;
+}
+
+Said said_in(const ChangedFile& file) {
+  Said said;
+  for (const Hunk& hunk : file.diff.hunks) {
+    for (const auto run : hunk.lines | std::views::chunk_by([](const auto& one, const auto& next) {
+                            return one.starts_with(' ') == next.starts_with(' ');
+                          })) {
+      std::map<std::string, std::string> sides;
+      for (const std::string& line : run) {
+        sides[line.substr(0, 1)] += line;
+      }
+      const std::vector<std::string> gone = words_in(file.whole ? "" : sides["-"]);
+      const std::vector<std::string> come = words_in(sides["+"]);
+      said.words.insert(gone.begin(), gone.end());
+      said.words.insert(come.begin(), come.end());
+      said.edits.insert(only_in(gone, come) + only_in(come, gone));
+    }
+  }
+  said.edits.erase("~~");
+  return said;
 }
 }
 
@@ -167,18 +193,19 @@ bool content_file(const ChangedFile& file) {
 }
 
 Documents changed_words(std::span<const ChangedFile> files, std::span<const std::string> sample) {
-  std::string all;
-  std::vector<std::string> changed;
+  Documents changed;
   for (const ChangedFile& file : files | std::views::filter(content_file)) {
-    const std::string text = changed_text(file);
-    all += text;
-    if (!words_in(text).empty()) {
-      changed.push_back(text);
+    const Said said = said_in(file);
+    changed.count += said.words.empty() ? 0U : 1U;
+    for (const std::string& word : said.words) {
+      ++changed.holding[word];
     }
   }
-  const std::span<const std::string> texts = sample.empty() ? changed : sample;
-  return documents_of(std::vector<std::string_view>(texts.begin(), texts.end()), words_in(all),
-                      Letters::folded);
+  const auto words = changed.holding | std::views::keys;
+  return sample.empty()
+             ? changed
+             : documents_of(std::vector<std::string_view>(sample.begin(), sample.end()),
+                            std::vector<std::string>(words.begin(), words.end()), Letters::folded);
 }
 
 std::vector<std::uint32_t> content_groups(std::span<const ChangedFile> files,
@@ -191,11 +218,11 @@ std::vector<std::uint32_t> content_groups(std::span<const ChangedFile> files,
   });
   std::vector<Weights> weights;
   for (const std::uint32_t at : changed) {
-    std::vector<std::string> words = words_in(changed_text(files[at]));
-    std::erase_if(words, [&documents](const std::string& word) {
+    Said said = said_in(files[at]);
+    std::erase_if(said.words, [&documents](const std::string& word) {
       return common(documents, word, documents.count / common_above_one_in);
     });
-    weights.push_back(weights_of(files[at].diff.new_path, words, documents));
+    weights.push_back(weights_of(files[at].diff.new_path, said, documents));
   }
   std::vector<std::uint32_t> group = plan_detail::index_list(files.size());
   const std::vector<std::uint32_t> leaders = groups_of(weights);
