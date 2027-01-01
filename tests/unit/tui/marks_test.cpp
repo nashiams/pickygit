@@ -21,17 +21,16 @@ constexpr std::size_t files_panel = 1;
 Plan marked() {
   const Plan& planned = hono().plan;
   const std::vector<Facts>& noted = hono().facts;
-  const auto importer =
-      std::ranges::find_if(noted, [](const Facts& one) { return !one.imports.empty(); });
-  REQUIRE(importer != noted.end());
-  const auto at = static_cast<std::uint32_t>(importer - noted.begin());
+  const auto waiting =
+      std::ranges::find_if(noted, [](const Facts& one) { return !one.needs.empty(); });
+  REQUIRE(waiting != noted.end());
+  const auto at = static_cast<std::uint32_t>(waiting - noted.begin());
   std::vector<Edit> edits{
       MarkReviewed{.commit = 0, .reviewed = true}, MarkReviewed{.commit = 1, .reviewed = true},
       SetNote{.commit = at, .note = "the router change is what this is for"},
       AddComment{.commit = at, .comment = {.text = "check the trailing slash case"}},
       AddComment{.commit = at, .comment = {.text = "keep the old name as an alias"}}};
-  for (std::uint32_t lower = importer->imports.front(); lower + 1 < planned.commits.size();
-       ++lower) {
+  for (std::uint32_t lower = waiting->needs.front(); lower + 1 < planned.commits.size(); ++lower) {
     edits.emplace_back(Swap{.lower = lower});
   }
   return replayed(slots_of(hono().files), planned, edits);

@@ -39,12 +39,6 @@ bool in_word(char letter) {
   return letter == '_' || (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
          (letter >= '0' && letter <= '9');
 }
-
-void sort_once(std::vector<std::string_view>& words) {
-  std::ranges::sort(words);
-  const auto repeated = std::ranges::unique(words);
-  words.erase(repeated.begin(), repeated.end());
-}
 }
 
 std::string folded(std::string_view text) {

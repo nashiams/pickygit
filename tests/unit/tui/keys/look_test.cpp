@@ -25,6 +25,11 @@ std::string numbers(std::size_t first, std::size_t last) {
   return out;
 }
 
+State reopened_on(const KeySession& session, const std::vector<ChangedFile>& files,
+                  const Plan& planned) {
+  return reopened(session.state, files, no_links(files), slots_of(files), planned, Style{});
+}
+
 KeySession counted() {
   ChangedFile file = Change("a.txt");
   file.diff.hunks = {hunk(5, 3, 5, 3, {" 5", "-old", "+6", " 7"}),
@@ -248,49 +253,43 @@ TEST_CASE("reopening on a changed tree keeps the file and drops what no longer f
   session.state.text = "text";
   const std::vector<ChangedFile> files{added("aa.ts").hunk(0, 1, {"+z"}), session.files[0],
                                        session.files[2]};
-  const State state = reopened(session.state, files, links_of(files), slots_of(files),
-                               placed({0, 1, 1, 2}), Style{});
+  const State state = reopened_on(session, files, placed({0, 1, 1, 2}));
   CHECK(state.open == 2);
   CHECK(state.at[files_panel] == 2);
   CHECK(state.text.empty());
   CHECK(state.selected.empty());
   CHECK(state.focus == Panel::patch);
-  const State gone = reopened(session.state, {}, {}, {}, Plan{}, Style{});
+  const State gone = reopened_on(session, {}, Plan{});
   CHECK(gone.focus == Panel::files);
   CHECK(gone.open == 0);
   press(session, {"esc", "esc", "4"});
-  CHECK(reopened(session.state, {}, {}, {}, Plan{}, Style{}).focus == Panel::commits);
+  CHECK(reopened_on(session, {}, Plan{}).focus == Panel::commits);
 }
 
 TEST_CASE("reopening drops the selection when a file's words or kind changed") {
   KeySession session = four();
   press(session, {"enter", "space"});
   const Plan& planned = session.history.now.plan;
-  CHECK(!reopened(session.state, session.files, links_of(session.files), slots_of(session.files),
-                  planned, Style{})
-             .selected.empty());
+  CHECK(!reopened_on(session, session.files, planned).selected.empty());
   std::vector<ChangedFile> files = session.files;
   files[0].diff.hunks[0].lines[2] = "+TOO";
   files[0].diff.new_id = std::string(40, 'b');
-  const State worded =
-      reopened(session.state, files, links_of(files), slots_of(files), planned, Style{});
+  const State worded = reopened_on(session, files, planned);
   CHECK(worded.files[0] == files[0].diff);
   CHECK(worded.selected.empty());
   CHECK(worded.tree.size() == session.state.tree.size());
   files = session.files;
   files[2].whole = true;
-  const State whole = reopened(session.state, files, links_of(files), slots_of(files),
-                               placed({1, 1, 0, 2, 3}), Style{});
+  const State whole = reopened_on(session, files, placed({1, 1, 0, 2, 3}));
   CHECK(!whole.slots[3].hunk);
   CHECK(whole.selected.empty());
 }
 
 TEST_CASE("an edit that failed puts the plan back and keeps the cursor's commit") {
   KeySession session = four();
-  Turn turn = pressed(session.state, "ctrl+k");
-  CHECK(turn.state.at[plan_panel] == 2);
-  const State state = reopened(turn.state, session.files, links_of(session.files),
-                               slots_of(session.files), session.history.now.plan, Style{});
+  session.state = pressed(session.state, "ctrl+k").state;
+  CHECK(session.state.at[plan_panel] == 2);
+  const State state = reopened_on(session, session.files, session.history.now.plan);
   CHECK(state.at[plan_panel] == 1);
   CHECK(state.open == 0);
   CHECK(!state.plan[1].reviewed);

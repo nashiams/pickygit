@@ -89,10 +89,10 @@ TEST_CASE("a plan written and read back is equal, with ids recomputed from the s
     CHECK(read_plan_json(text, files) == saved);
   }
   CHECK(written(files) ==
-        saved_text(R"([{"hunks":["img/logo.png:0","img/icon.png:0"]},)"
-                   R"({"hunks":["run.sh:0"]},{"hunks":["src/b.cpp:0"]},)"
-                   R"({"hunks":["src/empty.cpp:0"]},{"hunks":["src/a.cpp:3","src/a.cpp:40"]},)"
-                   R"({"hunks":["src/gone.cpp:1"]},{"hunks":["lib/new.cpp:0"]}])"));
+        saved_text(R"([{"hunks":["src/b.cpp:0"]},{"hunks":["src/empty.cpp:0"]},)"
+                   R"({"hunks":["src/a.cpp:3","src/a.cpp:40"]},{"hunks":["src/gone.cpp:1"]},)"
+                   R"({"hunks":["img/logo.png:0","img/icon.png:0"]},)"
+                   R"({"hunks":["lib/new.cpp:0"]},{"hunks":["run.sh:0"]}])"));
 }
 
 TEST_CASE("each kind of file has its exact id") {

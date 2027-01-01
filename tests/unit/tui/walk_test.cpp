@@ -52,7 +52,7 @@ std::chrono::nanoseconds best_press(const KeySession& session, const std::string
     Turn turn = pressed(std::move(state), key);
     if (std::holds_alternative<Step>(turn.action)) {
       const Plan planned = turn.state.planned;
-      turn.state = reopened(std::move(turn.state), session.files, links_of(session.files),
+      turn.state = reopened(std::move(turn.state), session.files, session.links,
                             slots_of(session.files), planned, session.style);
     }
     const std::string text = render(turn.state, {160, 45});

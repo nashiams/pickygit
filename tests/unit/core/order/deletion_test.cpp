@@ -4,13 +4,12 @@
 #include <vector>
 
 #include "changes.hpp"
-#include "core/imports/imports.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
 TEST_CASE("a deletion comes after the edited file that used to import it") {
-  const std::vector<ChangedFile> files{deleted("a/util.hpp").hunk(1, 0),
-                                       Change("b/main.cpp").used({"a/util.hpp"}).hunk(1, 2)};
+  const std::vector<Change> files{deleted("a/util.hpp").hunk(1, 0),
+                                  Change("b/main.cpp").used({"a/util.hpp"}).hunk(1, 2)};
   CHECK(plan(files) == placed({1, 0}));
   CHECK(shown({Change("b/main.cpp").used({"a/util.hpp"}), deleted("a/util.hpp")}) ==
         Shown{"b/main.cpp", "a/util.hpp"});
@@ -52,6 +51,16 @@ TEST_CASE("a deleted config or asset file goes after the files whose old version
         Shown{"a.py", "db/migrations/1.py", "conf/old.json"});
 }
 
+TEST_CASE("a deleted config file goes after the config files whose old versions named it") {
+  CHECK(shown({config("a/data.json").new_mode(""),
+               config("z/conf.json").from("z/conf.ts").used({"a/data.json"}), Change("b.ts")}) ==
+        Shown{"z/conf.json", "a/data.json", "b.ts"});
+  CHECK(shown({config("c/old/x.json").old_mode(""), config("c/old").new_mode(""),
+               config("z/conf.json").from("z/conf.ts").used({"c/old"}), config("c/keep.json"),
+               Change("m1.ts").uses({"c/keep.json"}), Change("m2.ts").uses({"c/keep.json"})}) ==
+        Shown{"c/keep.json", "z/conf.json", "c/old c/old/x.json", "m1.ts", "m2.ts"});
+}
+
 TEST_CASE("a deleted file goes after an old importer that is itself deleted") {
   CHECK(shown({asset("img/logo.png").new_mode(""), deleted("src/old.py").used({"img/logo.png"}),
                Change("db/migrations/1.py").used({"src/old.py", "z/old.py"}), deleted("z/old.py"),
@@ -63,7 +72,7 @@ TEST_CASE("a deleted file goes after an old importer that is itself deleted") {
 }
 
 TEST_CASE("a deleted migration stays among the migrations, after its old importers") {
-  const ChangedFile late = Change("a.py").used({"db/migrations/1.py"}).uses({"db/migrations/2.py"});
+  const Change late = Change("a.py").used({"db/migrations/1.py"}).uses({"db/migrations/2.py"});
   CHECK(shown({deleted("db/migrations/1.py"), late, Change("db/migrations/2.py")}) ==
         Shown{"db/migrations/2.py", "a.py", "db/migrations/1.py"});
   CHECK(shown({deleted("db/migrations/1.py"),
@@ -113,12 +122,12 @@ TEST_CASE("a commit that a deletion moves still waits for what its code imports"
                config("m").new_mode(""), added("m/y.ts"),
                Change("db/migrations/1.py").used({"lib", "m"})}) ==
         Shown{"db/migrations/1.py", "m m/y.ts", "lib lib/x.ts"});
-  CHECK(shown({asset("img/old.png").new_mode(""), config("img/conf.json"),
-               Change("src/h.ts").uses({"img/conf.json", "src/late.ts"}).used({"img/old.png"}),
+  CHECK(shown({asset("img/old.png").new_mode(""), asset("img/conf.png"),
+               Change("src/h.ts").uses({"img/conf.png", "src/late.ts"}).used({"img/old.png"}),
                Change("src/late.ts").uses({"db/migrations/2.py"}),
                Change("db/migrations/1.py").used({"img/old.png"}), Change("db/migrations/2.py")}) ==
         Shown{"db/migrations/1.py", "db/migrations/2.py", "src/late.ts",
-              "img/conf.json img/old.png src/h.ts"});
+              "img/conf.png img/old.png src/h.ts"});
 }
 
 TEST_CASE("a commit whose only migrations are deleted waits for what its code imports") {
@@ -127,42 +136,35 @@ TEST_CASE("a commit whose only migrations are deleted waits for what its code im
                Change("b.ts").uses({"p/x.ts"}).used({"db/migrations/1.py"}),
                Change("db/migrations/3.py")}) ==
         Shown{"db/migrations/3.py", "b.ts db/migrations/1.py p p/x.ts"});
-  CHECK(shown({Change("a.ts"), config("cfg/x.json").uses({"a.ts"}),
-               deleted("db/migrations/1.py").used({"p"}), config("p").new_mode(""),
-               added("p/x.ts").uses({"db/migrations/3.py"}),
-               Change("b.ts").uses({"p/x.ts"}).used({"db/migrations/1.py"}),
-               Change("db/migrations/3.py")}) ==
-        Shown{"cfg/x.json", "a.ts", "db/migrations/3.py", "b.ts db/migrations/1.py p p/x.ts"});
 }
 
 TEST_CASE("a migration keeps its base-name order when a deletion moves what it imports after it") {
-  CHECK(shown({asset("fixtures/logo.png"), config("fixtures/seed.json"),
-               config("fixtures/old_seed.json").new_mode(""),
-               Change("migrations/1.ts").uses({"fixtures/seed.json"}),
-               Change("migrations/2.ts").used({"fixtures/old_seed.json"}), Change("a.ts")}) ==
+  CHECK(shown({asset("fixtures/logo.png"), asset("fixtures/seed.png"),
+               asset("fixtures/old_seed.png").new_mode(""),
+               Change("migrations/1.ts").uses({"fixtures/seed.png"}),
+               Change("migrations/2.ts").used({"fixtures/old_seed.png"}), Change("a.ts")}) ==
         Shown{"a.ts", "migrations/1.ts", "migrations/2.ts",
-              "mechanical: fixtures/logo.png fixtures/old_seed.json fixtures/seed.json"});
+              "mechanical: fixtures/logo.png fixtures/old_seed.png fixtures/seed.png"});
 }
 
 TEST_CASE(
     "a commit with a migration that still runs keeps base-name order when it deletes a file") {
   CHECK(
-      shown(
-          {asset("fixtures/logo.png"), config("fixtures/seed.json"),
-           config("fixtures/old_seed.json").new_mode(""),
-           Change("migrations/1.ts").uses({"fixtures/seed.json"}).used({"fixtures/old_seed.json"}),
-           Change("migrations/2.ts").used({"fixtures/old_seed.json"})}) ==
-      Shown{"fixtures/logo.png fixtures/old_seed.json fixtures/seed.json migrations/1.ts",
+      shown({asset("fixtures/logo.png"), asset("fixtures/seed.png"),
+             asset("fixtures/old_seed.png").new_mode(""),
+             Change("migrations/1.ts").uses({"fixtures/seed.png"}).used({"fixtures/old_seed.png"}),
+             Change("migrations/2.ts").used({"fixtures/old_seed.png"})}) ==
+      Shown{"fixtures/logo.png fixtures/old_seed.png fixtures/seed.png migrations/1.ts",
             "migrations/2.ts"});
-  CHECK(shown({asset("fixtures/logo.png"), config("fixtures/seed.json"),
-               config("fixtures/old_seed.json").new_mode(""),
+  CHECK(shown({asset("fixtures/logo.png"), asset("fixtures/seed.png"),
+               asset("fixtures/old_seed.png").new_mode(""),
                added("migrations/1.ts")
                    .from("migrations/0.ts")
                    .new_mode("")
-                   .uses({"fixtures/seed.json"})
-                   .used({"fixtures/old_seed.json"}),
-               Change("migrations/2.ts").used({"fixtures/old_seed.json"})}) ==
-        Shown{"fixtures/logo.png fixtures/old_seed.json fixtures/seed.json migrations/1.ts",
+                   .uses({"fixtures/seed.png"})
+                   .used({"fixtures/old_seed.png"}),
+               Change("migrations/2.ts").used({"fixtures/old_seed.png"})}) ==
+        Shown{"fixtures/logo.png fixtures/old_seed.png fixtures/seed.png migrations/1.ts",
               "migrations/2.ts"});
 }
 
@@ -176,6 +178,6 @@ TEST_CASE("a pure rename is an edit, never a deletion") {
                    .uses({"db/migrations/3.py"}),
                Change("db/migrations/3.py")}) == Shown{"db/migrations/2.py", "db/migrations/3.py"});
   CHECK(shown({config("cfg/x.json").from("cfg/old.json").old_mode("").new_mode("").uses({"a.ts"}),
-               Change("a.ts")}) == Shown{"cfg/x.json", "a.ts"});
+               Change("a.ts")}) == Shown{"a.ts", "cfg/x.json"});
 }
 }

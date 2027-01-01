@@ -2,7 +2,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
-#include <map>
 #include <ranges>
 #include <span>
 #include <utility>
@@ -18,28 +17,14 @@ using plan_detail::Graph;
 using plan_detail::indexes;
 
 namespace {
-std::vector<std::uint32_t> highest(const Graph& next, std::span<const std::uint32_t> of_files) {
-  std::vector<std::uint32_t> value(next.size());
-  std::ranges::copy(of_files, value.begin());
-  std::vector<std::uint32_t> found(next.size());
-  for (const std::uint32_t node : indexes(next.size()) | std::views::reverse) {
-    for (const std::uint32_t to : next[node]) {
-      found[node] = std::max(found[node], value[to]);
-    }
-    if (node >= of_files.size()) {
-      value[node] = found[node];
+std::vector<std::uint32_t> highest(const Graph& waits, std::span<const std::uint32_t> of_files) {
+  std::vector<std::uint32_t> found(waits.size());
+  for (const std::uint32_t file : indexes(waits.size())) {
+    for (const std::uint32_t to : waits[file]) {
+      found[file] = std::max(found[file], of_files[to]);
     }
   }
   return found;
-}
-
-std::vector<std::uint32_t> commit_groups(std::span<const std::uint32_t> last, std::size_t nodes) {
-  std::vector<std::uint32_t> group = plan_detail::index_list(nodes);
-  std::map<std::uint32_t, std::uint32_t> first_file;
-  for (const std::uint32_t file : indexes(last.size())) {
-    group[file] = last[file] == 0 ? file : first_file.try_emplace(last[file], file).first->second;
-  }
-  return group;
 }
 
 std::vector<std::uint32_t> mates(Graph next, const CommitNumbers& numbers, std::size_t commits) {
@@ -75,14 +60,13 @@ Problems problems(std::span<const ChangedFile> files, std::span<const Slot> slot
   for (const Piece& piece : pieces[Spot{.held = Held::left_out}]) {
     const std::uint32_t file = slots[piece.slot].file;
     found.left_out_ids.push_back(id_of(files, slots, piece));
-    if (numbers.last[file] == 0 && plan_detail::brings_path(files[file].diff)) {
+    if (numbers.last[file] == 0) {
       gone[file] = static_cast<std::uint32_t>(found.left_out_ids.size());
     }
   }
-  Graph next = order_detail::settled(links, commit_groups(numbers.last, links.firm.size()));
-  const std::vector<std::uint32_t> needed = highest(next, numbers.first);
-  const std::vector<std::uint32_t> missed = highest(links.imported, gone);
-  const std::vector<std::uint32_t> mate = mates(std::move(next), numbers, planned.commits.size());
+  const std::vector<std::uint32_t> needed = highest(links.waits, numbers.first);
+  const std::vector<std::uint32_t> missed = highest(links.waits, gone);
+  const std::vector<std::uint32_t> mate = mates(links.waits, numbers, planned.commits.size());
   for (const std::uint32_t at : indexes(planned.commits.size())) {
     const std::uint32_t number = at + 1;
     std::uint32_t needs{};

@@ -17,13 +17,16 @@ const Hono& hono() {
     const std::string text = file_text("tests/fixtures/plans/hono.json");
     const nlohmann::json json = nlohmann::json::parse(text);
     Hono made{.files = opened(repo.path()).changes().files};
-    made.links = links_of(made.files);
+    made.links.waits.resize(made.files.size());
+    for (const nlohmann::json& wait : json.at("waits")) {
+      made.links.waits[wait.at(0).get<std::size_t>()].push_back(wait.at(1).get<std::uint32_t>());
+    }
     made.plan = read_plan_json(text, made.files).value_or(SavedPlan{}).plan;
     for (const nlohmann::json& commit : json.at("commits")) {
       made.facts.push_back({.lines = commit.at("facts").get<std::vector<std::string>>(),
                             .flag = commit.at("flag").get<bool>(),
                             .reading = commit.at("reading").get<ReadingLevel>(),
-                            .imports = commit.at("imports").get<std::vector<std::uint32_t>>()});
+                            .needs = commit.at("imports").get<std::vector<std::uint32_t>>()});
     }
     for (const nlohmann::json& row : json.at("log")) {
       made.log.push_back({row.at("id").get<std::string>(), row.at("subject").get<std::string>()});

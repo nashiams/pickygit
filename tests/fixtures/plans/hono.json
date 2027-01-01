@@ -152,4 +152,6 @@
   {"id": "81909bed", "subject": "fix(ssg): do not write through a file symlink that points outside the output directory (#5798)"},
   {"id": "7b23ea05", "subject": "fix(method-override): do not override HEAD and OPTIONS requests (#5797)"},
   {"id": "990fd654", "subject": "fix(cookie): accept only the canonical base64 signature in signed cookies (#5796)"}
- ]}
+ ],
+ "waits": [[0, 1], [14, 15], [14, 16], [17, 18], [17, 20], [18, 20], [19, 20], [20, 22], [21, 18], [21, 20], [23, 24], [25, 26], [27, 28]]
+}

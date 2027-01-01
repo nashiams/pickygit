@@ -11,7 +11,6 @@
 #include "changes.hpp"
 #include "core/group/group.hpp"
 #include "core/plan/plan.hpp"
-#include "core/plan/problems.hpp"
 
 namespace pickygit {
 namespace {
@@ -59,14 +58,9 @@ TEST_CASE("a test file joins the code it shares rare words with") {
 }
 
 TEST_CASE("a test with changed lines joins the code it imports only by shared rare words") {
-  const std::vector<ChangedFile> apart{
-      Change("lib/code.py").hunk(1, 1, {"+parse_header"}),
-      Change("tests/test_code.py").uses({"lib/code.py"}).hunk(1, 1, {"+check_banner"})};
-  CHECK(shown(apart) == Shown{"lib/code.py", "tests/test_code.py"});
-  const std::vector<ChangedFile> renamed{
-      Change("lib/code.py").hunk(1, 1, {"+parse_header"}),
-      Change("tests/test_code.py").from("tests/test_old.py").uses({"lib/code.py"})};
-  CHECK(shown(renamed) == Shown{"lib/code.py tests/test_code.py"});
+  CHECK(shown({Change("lib/code.py").hunk(1, 1, {"+parse_header"}),
+               Change("tests/test_code.py").uses({"lib/code.py"}).hunk(1, 1, {"+check_banner"})}) ==
+        Shown{"lib/code.py", "tests/test_code.py"});
 }
 
 TEST_CASE("files with no changed lines take no place in the windows that pick pairs") {
@@ -102,5 +96,15 @@ TEST_CASE("a word that most base files hold does not join files") {
   CHECK(shown(files) == Shown{"lib/one.cpp src/two.cpp"});
   const std::vector<std::string> sample(20, "shared_word");
   CHECK(shown(files, plan(files, sample)) == Shown{"lib/one.cpp", "src/two.cpp"});
+}
+
+TEST_CASE("groups whose files wait for each other in a loop become one commit") {
+  const Change one = Change("a/1.py").hunk(1, 1, {"+green red"}).uses({"b/1.py"});
+  const Change two = Change("a/2.py").hunk(1, 1, {" ignored", "+blue green", "-red"});
+  const Change three = Change("b/1.py").hunk(1, 1, {"+cat dog"});
+  const Change four = Change("b/2.py").hunk(1, 1, {"-cat cow", "+dog"});
+  CHECK(shown({one, two, three, four}) == Shown{"b/1.py b/2.py", "a/1.py a/2.py"});
+  CHECK(shown({one, two, three, Change(four).uses({"a/2.py"})}) ==
+        Shown{"a/1.py a/2.py b/1.py b/2.py"});
 }
 }

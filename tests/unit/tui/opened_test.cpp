@@ -18,12 +18,13 @@ namespace pickygit {
 namespace {
 constexpr std::size_t plan_panel = 2;
 
-State after(const std::vector<ChangedFile>& files, const Plan& planned,
-            const std::vector<Edit>& edits) {
-  return opened(files, links_of(files), replayed(slots_of(files), planned, edits), Style{});
+State after(const std::vector<Change>& changes, const Plan& planned,
+            const std::vector<Edit>& edits = {}) {
+  const std::vector<ChangedFile> files = files_of(changes);
+  return opened(files, links_of(changes), replayed(slots_of(files), planned, edits), Style{});
 }
 
-State reviewed(const std::vector<ChangedFile>& files, const std::vector<std::uint32_t>& commits) {
+State reviewed(const std::vector<Change>& files, const std::vector<std::uint32_t>& commits) {
   std::vector<Edit> edits{};
   for (const std::uint32_t commit : commits) {
     edits.emplace_back(MarkReviewed{.commit = commit, .reviewed = true});
@@ -42,7 +43,7 @@ FileRow file(const std::string& name, std::size_t depth, std::vector<std::uint32
 }
 
 TEST_CASE("the cursor opens on the first unreviewed commit that changes existing lines") {
-  const std::vector<ChangedFile> files{
+  const std::vector<Change> files{
       Change("a.ts").old_mode("").hunk(0, 1, {"+a"}), Change("b.ts").hunk(1, 1, {"-a", "+b"}),
       Change("c.ts").old_mode("").hunk(0, 1, {"+c"}), Change("d.ts").hunk(1, 1, {"-d", "+e"}),
       Change("e.ts").hunk(1, 1, {"-e", "+f"})};
@@ -69,30 +70,30 @@ TEST_CASE("the cursor opens on the first unreviewed commit that changes existing
 }
 
 TEST_CASE("a commit that needs a later one says which and the key that fixes it") {
-  const std::vector<ChangedFile> files{Change("a.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"}),
-                                       Change("b.ts").old_mode("").hunk(0, 1, {"+b"})};
-  const State state = opened(files, links_of(files), placed({0, 1}), Style{});
+  const std::vector<Change> changes{Change("a.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"}),
+                                    Change("b.ts").old_mode("").hunk(0, 1, {"+b"})};
+  const State state = after(changes, placed({0, 1}));
   REQUIRE(state.plan.size() == 2);
   CHECK(state.plan[0].problem == "needs #2 first · move it up: ctrl+k");
   CHECK(state.plan[1].problem.empty());
   CHECK(state.problems == 1);
-  CHECK(opened(files, links_of(files), placed({1, 0}), Style{}).problems == 0);
+  CHECK(after(changes, placed({1, 0})).problems == 0);
 }
 
 TEST_CASE("two commits that need each other are squashed, not moved") {
-  const std::vector<ChangedFile> files{Change("a.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"}),
-                                       Change("b.ts").uses({"a.ts"}).hunk(1, 1, {"-c", "+d"})};
-  const State state = opened(files, links_of(files), placed({0, 1}), Style{});
+  const std::vector<Change> changes{Change("a.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"}),
+                                    Change("b.ts").uses({"a.ts"}).hunk(1, 1, {"-c", "+d"})};
+  const State state = after(changes, placed({0, 1}));
   REQUIRE(state.plan.size() == 2);
   CHECK(state.plan[0].problem == "needs #2, which needs it too · squash them: s on #2");
 }
 
 TEST_CASE("a commit that needs a left out hunk names it") {
-  const std::vector<ChangedFile> files{Change("a.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"}),
-                                       Change("b.ts").old_mode("").hunk(0, 1, {"+b"}),
-                                       Change("c.ts").hunk(1, 1, {"-c", "+d"})};
-  const State state =
-      after(files, placed({1, 1, 0}), {Move{.pieces = named(files, {"b.ts:0"}), .to = left_out}});
+  const std::vector<Change> changes{Change("a.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"}),
+                                    Change("b.ts").old_mode("").hunk(0, 1, {"+b"}),
+                                    Change("c.ts").hunk(1, 1, {"-c", "+d"})};
+  const State state = after(changes, placed({1, 1, 0}),
+                            {Move{.pieces = named(files_of(changes), {"b.ts:0"}), .to = left_out}});
   REQUIRE(state.plan.size() == 2);
   CHECK(state.plan[0].problem.empty());
   CHECK(state.plan[1].problem == "needs b.ts:0, which is left out · place it: ctrl+p in [2]");
@@ -104,16 +105,15 @@ TEST_CASE("a commit that needs a left out hunk names it") {
 }
 
 TEST_CASE("the file tree folds single folders and lists each file's commits") {
-  const std::vector<ChangedFile> files{
-      Change("src/tui/c.cpp").hunk(1, 1, {"+c"}),
-      Change("src/core/a.cpp").hunk(1, 1, {"+a"}).hunk(9, 10, {"+b"}),
-      Change("notes.txt").hunk(1, 1, {"+r"}),
-      Change("src/core/b.cpp").hunk(1, 1, {"+b"}),
-      Change("docs/guide/x.md").hunk(1, 1, {"+x"}),
-      Change("src/core-old.cpp").hunk(1, 1, {"+o"}),
-      Change("web/api/y.ts").hunk(1, 1, {"+y"}),
-      Change("web/ui/z.ts").hunk(1, 1, {"+z"})};
-  const State state = opened(files, links_of(files), placed({0, 1, 2, 3, 0, 1, 2, 0, 1}), Style{});
+  const std::vector<Change> files{Change("src/tui/c.cpp").hunk(1, 1, {"+c"}),
+                                  Change("src/core/a.cpp").hunk(1, 1, {"+a"}).hunk(9, 10, {"+b"}),
+                                  Change("notes.txt").hunk(1, 1, {"+r"}),
+                                  Change("src/core/b.cpp").hunk(1, 1, {"+b"}),
+                                  Change("docs/guide/x.md").hunk(1, 1, {"+x"}),
+                                  Change("src/core-old.cpp").hunk(1, 1, {"+o"}),
+                                  Change("web/api/y.ts").hunk(1, 1, {"+y"}),
+                                  Change("web/ui/z.ts").hunk(1, 1, {"+z"})};
+  const State state = after(files, placed({0, 1, 2, 3, 0, 1, 2, 0, 1}));
   CHECK(state.tree ==
         std::vector<FileRow>{folder("docs/guide", 0), file("x.md", 1, {1}, 4),
                              file("notes.txt", 0, {3}, 2), folder("src", 0), folder("core", 1),
@@ -124,12 +124,12 @@ TEST_CASE("the file tree folds single folders and lists each file's commits") {
 }
 
 TEST_CASE("the file tree marks added, deleted and renamed files and unplaced hunks") {
-  const std::vector<ChangedFile> files{Change("a.ts").old_mode("").hunk(0, 1, {"+a"}),
-                                       Change("b.ts").new_mode("").hunk(1, 0, {"-b"}),
-                                       Change("d.ts").from("c.ts").hunk(1, 1, {"-c", "+d"}),
-                                       Change("e.ts").hunk(1, 1, {"-e", "+f"})};
+  const std::vector<Change> files{Change("a.ts").old_mode("").hunk(0, 1, {"+a"}),
+                                  Change("b.ts").new_mode("").hunk(1, 0, {"-b"}),
+                                  Change("d.ts").from("c.ts").hunk(1, 1, {"-c", "+d"}),
+                                  Change("e.ts").hunk(1, 1, {"-e", "+f"})};
   const State state = after(files, placed({0, 0, 0, 0}),
-                            {Move{.pieces = named(files, {"e.ts:1"}), .to = unplaced}});
+                            {Move{.pieces = named(files_of(files), {"e.ts:1"}), .to = unplaced}});
   REQUIRE(state.tree.size() == 4);
   CHECK(state.tree[0].change == 'M');
   CHECK(state.tree[0].unplaced);

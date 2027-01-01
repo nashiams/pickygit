@@ -164,8 +164,7 @@ CommitNumbers commit_numbers(std::span<const ChangedFile> files, std::span<const
         numbers.first[file] = number;
       }
       numbers.last[file] = number;
-      if (plan_detail::place_of(files[file]) == plan_detail::Place::last &&
-          !plan_detail::deleted(files[file].diff)) {
+      if (plan_detail::migration(files[file]) && !plan_detail::deleted(files[file].diff)) {
         numbers.migrates.insert(number);
       }
     }

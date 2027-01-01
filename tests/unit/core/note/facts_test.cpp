@@ -18,13 +18,14 @@ constexpr std::string_view none = " \u00B7 nothing later depends on it";
 
 Spot in(std::uint32_t commit) { return Spot{.held = Held::commit, .commit = commit}; }
 
-std::vector<Facts> noted(const std::vector<ChangedFile>& files, const Plan& planned) {
-  return facts(files, holdings(files, slots_of(files), planned), links_of(files));
+std::vector<Facts> noted(const std::vector<Change>& changes, const Plan& planned) {
+  const std::vector<ChangedFile> files = files_of(changes);
+  return facts(files, holdings(files, slots_of(files), planned), links_of(changes));
 }
 
-Facts one(const std::vector<ChangedFile>& files) {
+Facts one(const std::vector<Change>& files) {
   const std::vector<Facts> found =
-      noted(files, placed(std::vector<std::uint32_t>(slots_of(files).size(), 0)));
+      noted(files, placed(std::vector<std::uint32_t>(slots_of(files_of(files)).size(), 0)));
   REQUIRE(found.size() == 1);
   return found.front();
 }
@@ -43,13 +44,11 @@ Facts sized(const std::string& line, const std::string& size, bool flag = false)
   return stated;
 }
 
-ChangedFile binary(const std::string& path, std::uint64_t bytes) {
+Change binary(const std::string& path, std::uint64_t bytes) {
   return Change(path).old_mode("").code(false).binary(true).bytes(bytes);
 }
 
-ChangedFile gone(const std::string& path) {
-  return Change(path).new_mode("").hunk(1, 0, {"-a", "-b"});
-}
+Change gone(const std::string& path) { return Change(path).new_mode("").hunk(1, 0, {"-a", "-b"}); }
 }
 
 TEST_CASE("a commit changes existing lines, or only adds lines") {

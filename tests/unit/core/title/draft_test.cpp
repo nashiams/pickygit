@@ -121,7 +121,7 @@ TEST_CASE("an asset commit is named by its folder") {
   CHECK(one({new_asset("public/aa-fonts/a.woff"), new_asset("public/aa-fonts/b.woff")}) ==
         "add aa-fonts");
   CHECK(one({new_asset("public/aa-fonts/a.woff"), text("public/aa-fonts/OFL.txt", 3)}) ==
-        "update aa-fonts");
+        "update OFL");
   CHECK(one({new_asset("public/aa-fonts/a.woff"), edit("src/fonts.ts")}) == "update fonts");
   CHECK(one({new_asset("logo.png")}) == "add logo");
   CHECK(one({new_asset("public/aa-fonts/a.woff")}, conventional()) == "feat: add aa-fonts");
@@ -143,6 +143,7 @@ TEST_CASE("a conventional draft's type: tests, docs, config, an added file, then
     CAPTURE(path);
     CHECK(one({text(path)}, conventional()) == "chore: update " + name);
   }
+  CHECK(one({Change("latest.ts").old_mode("").link(true)}, conventional()) == "chore: add latest");
   Style learned = conventional(true);
   learned.types = {{"src/parser.cpp", "fix"}, {"src/lexer.cpp", "perf"}};
   learned.scopes = {{"package.json", {0, "deps"}}, {"docs/MIGRATION.md", {1, "jsx"}}};
@@ -150,7 +151,7 @@ TEST_CASE("a conventional draft's type: tests, docs, config, an added file, then
   CHECK(one({text("docs/MIGRATION.md")}, learned) == "docs(jsx): update MIGRATION");
   CHECK(one({text("package.json"), new_asset("assets/logo.png")}, learned) ==
         "feat(deps): update package");
-  CHECK(one({new_asset("assets/logo.png"), added("assets/notes.txt").code(false)}, learned) ==
+  CHECK(one({new_asset("assets/logo.png"), new_asset("assets/icon.png")}, learned) ==
         "feat: add assets");
   CHECK(one({Change("db/migrations/002_users.sql").old_mode("").code(false).hunk(0, 1, {"+a"})},
             learned) == "feat: add 002_users");

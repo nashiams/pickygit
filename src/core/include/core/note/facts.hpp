@@ -15,7 +15,7 @@ struct Facts {
   std::string size{};
   bool flag{};
   ReadingLevel reading{};
-  std::vector<std::uint32_t> imports{};
+  std::vector<std::uint32_t> needs{};
   bool operator==(const Facts&) const = default;
 };
 std::string many(std::uint64_t count, std::string_view noun);

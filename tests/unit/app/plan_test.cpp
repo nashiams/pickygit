@@ -57,11 +57,11 @@ void set_user_diff_settings(const std::string& folder) {
 
 TEST_CASE("rules/mixed plans assets, config, code that shares words, a deletion and a migration") {
   const Folder repo = fixture("rules/mixed");
-  CHECK(shown_in(repo.path()) ==
-        Shown{"mechanical: assets/icon.png assets/logo.png assets/notes.txt",
-              "mechanical: fonts/b.woff", "settings.json", "src/latest.ts", "src/helper.ts",
-              "src/tools.ts", "src/app.ts src/helper.test.ts src/old.ts",
-              "db/migrations/002_add_users.sql"});
+  CHECK(shown_in(repo.path()) == Shown{"mechanical: assets/icon.png assets/logo.png",
+                                       "assets/notes.txt", "mechanical: fonts/b.woff",
+                                       "settings.json", "src/app.ts src/helper.test.ts src/old.ts",
+                                       "src/helper.ts", "src/latest.ts", "src/tools.ts",
+                                       "db/migrations/002_add_users.sql"});
 }
 
 TEST_CASE("two runs give the same plan and leave git status as it was") {
@@ -133,7 +133,7 @@ TEST_CASE("git lfs files are binary assets that count their pointers' bytes") {
   write_file(repo.path() + "/in/data.json", pointer('4'));
   const Session planned = opened(repo.path());
   CHECK(shown(planned.changes().files, planned.saved().plan) ==
-        Shown{"mechanical: .gitattributes icon.svg logo.png old.png", "mechanical: in/data.json",
+        Shown{".gitattributes", "mechanical: icon.svg logo.png old.png", "mechanical: in/data.json",
               "out/notes.txt"});
   const Counts counts = count(planned.changes().files, planned.saved().plan);
   CHECK(counts.binary_files == 4);
@@ -245,7 +245,7 @@ TEST_CASE("a submodule is config, new, moved or deleted, even when it is named l
             .status == 0);
   write_file(repo.path() + "/z.ts", "export const z = 1;\n");
   set_user_diff_settings(repo.path());
-  CHECK(shown_in(repo.path()) == Shown{"vendor.ts", "gone.ts", "moved.ts", "z.ts"});
+  CHECK(shown_in(repo.path()) == Shown{"vendor.ts", "z.ts", "gone.ts", "moved.ts"});
 }
 
 TEST_CASE("diff text that can't be read, or a path that isn't UTF-8, is refused") {

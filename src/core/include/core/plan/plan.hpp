@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +14,12 @@
 #include "core/imports/imports.hpp"
 namespace pickygit {
 struct Documents;
+template <typename Item>
+void sort_once(std::vector<Item>& items) {
+  std::ranges::sort(items);
+  const auto repeated = std::ranges::unique(items);
+  items.erase(repeated.begin(), repeated.end());
+}
 struct Links;
 struct ChangedFile {
   FileDiff diff{};
@@ -71,7 +78,6 @@ struct Counts {
 };
 Counts count(std::span<const ChangedFile> files, const Plan& planned);
 namespace plan_detail {
-enum class Place { first, middle, last };
 using Graph = std::vector<std::vector<std::uint32_t>>;
 inline auto indexes(std::size_t first, std::size_t end) {
   return std::views::iota(static_cast<std::uint32_t>(first), static_cast<std::uint32_t>(end));
@@ -88,7 +94,7 @@ bool brings_path(const FileDiff& diff);
 auto inside(auto& paths, const std::string& folder) {
   return std::ranges::subrange(paths.lower_bound(folder + "/"), paths.lower_bound(folder + "0"));
 }
-Place place_of(const ChangedFile& file);
+bool migration(const ChangedFile& file);
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other);
 void flatten(std::span<std::uint32_t> group);
 bool is_test(const ChangedFile& file);

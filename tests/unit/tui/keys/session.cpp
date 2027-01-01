@@ -22,9 +22,17 @@ namespace pickygit {
 KeySession session_of(const std::vector<ChangedFile>& files, const Plan& planned,
                       const Style& style) {
   return {.files = files,
+          .links = no_links(files),
           .style = style,
           .history = {.now = {.plan = planned}, .start = planned},
-          .state = opened(files, links_of(files), planned, style)};
+          .state = opened(files, no_links(files), planned, style)};
+}
+
+KeySession linked_session(const std::vector<Change>& changes, const Plan& planned) {
+  KeySession session = session_of(files_of(changes), planned);
+  session.links = links_of(changes);
+  session.state = opened(session.files, session.links, planned, session.style);
+  return session;
 }
 
 KeySession four() {
@@ -43,10 +51,9 @@ void press(KeySession& session, const std::vector<std::string>& keys) {
     if (std::holds_alternative<Step>(session.action)) {
       const std::vector<Slot> slots = slots_of(session.files);
       const bool stepped = take_step(slots, session.history, std::get<Step>(session.action));
-      const bool edits = std::holds_alternative<Edit>(std::get<Step>(session.action));
-      CHECK((stepped || !edits));
-      session.state = reopened(std::move(session.state), session.files, links_of(session.files),
-                               slots_of(session.files), session.history.now.plan, session.style);
+      CHECK((stepped || !std::holds_alternative<Edit>(std::get<Step>(session.action))));
+      session.state = reopened(std::move(session.state), session.files, session.links, slots,
+                               session.history.now.plan, session.style);
     }
     if (std::holds_alternative<ReadText>(session.action)) {
       session.state.text = session.text;

@@ -140,7 +140,7 @@ std::string drafted(std::span<const ChangedFile> files, std::span<const Holding>
     return text;
   }
   const bool config = all([](const ChangedFile& file, bool asset) {
-    return plan_detail::place_of(file) == plan_detail::Place::first && !asset;
+    return !asset && !plan_detail::migration(file) && (file.link || !file.code);
   });
   const auto learned = style.types.find(diff.old_path);
   const std::string_view type =

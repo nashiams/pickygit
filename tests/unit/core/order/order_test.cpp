@@ -7,13 +7,12 @@
 #include <vector>
 
 #include "changes.hpp"
-#include "core/imports/imports.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
 TEST_CASE("b comes before a when a imports b") {
-  const std::vector<ChangedFile> files{Change("a.cpp").uses({"b.cpp"}).hunk(1, 3),
-                                       Change("b.cpp").hunk(1, 3)};
+  const std::vector<Change> files{Change("a.cpp").uses({"b.cpp"}).hunk(1, 3),
+                                  Change("b.cpp").hunk(1, 3)};
   CHECK(plan(files) == placed({1, 0}));
   CHECK(shown({Change("b.cpp"), Change("a.cpp").uses({"b.cpp"})}) == Shown{"b.cpp", "a.cpp"});
   CHECK(shown({Change("l.cpp").uses({"m.cpp"}).old_mode("120000"), Change("m.cpp")}) ==
@@ -37,12 +36,12 @@ TEST_CASE("two files that import each other become one commit, placed by its fir
 }
 
 TEST_CASE("a three-file cycle is one commit, and the files around it keep their order") {
-  const std::vector<ChangedFile> files{Change("a.cpp").uses({"m3.cpp"}),
-                                       Change("m1.cpp").uses({"m2.cpp"}),
-                                       Change("z.cpp"),
-                                       Change("m2.cpp").uses({"m3.cpp", "z.cpp"}),
-                                       Change("m3.cpp").uses({"m1.cpp"}),
-                                       Change("b.cpp").uses({"a.cpp"})};
+  const std::vector<Change> files{Change("a.cpp").uses({"m3.cpp"}),
+                                  Change("m1.cpp").uses({"m2.cpp"}),
+                                  Change("z.cpp"),
+                                  Change("m2.cpp").uses({"m3.cpp", "z.cpp"}),
+                                  Change("m3.cpp").uses({"m1.cpp"}),
+                                  Change("b.cpp").uses({"a.cpp"})};
   CHECK(shown(files) == Shown{"z.cpp", "m1.cpp m2.cpp m3.cpp", "a.cpp", "b.cpp"});
   CHECK(shown({Change("p.cpp").uses({"q.cpp"}), Change("q.cpp").uses({"r.cpp"}),
                Change("r.cpp").uses({"p.cpp"}), Change("s.cpp").uses({"r.cpp"}),
@@ -54,18 +53,17 @@ TEST_CASE("a three-file cycle is one commit, and the files around it keep their 
 }
 
 TEST_CASE("a cycle waits for every file that any of its files imports") {
-  CHECK(shown({config("a/0.json"), Change("a/p.cpp").uses({"a/q.cpp"}),
-               Change("a/q.cpp").uses({"a/p.cpp", "z/z.cpp"}), Change("z/z.cpp")}) ==
-        Shown{"a/0.json", "z/z.cpp", "a/p.cpp a/q.cpp"});
-  CHECK(shown({config("a/0.json"), Change("a/q.cpp").uses({"a/p.cpp"}),
-               Change("a/p.cpp").uses({"a/q.cpp", "z/z.cpp"}), Change("z/z.cpp")}) ==
-        Shown{"a/0.json", "z/z.cpp", "a/p.cpp a/q.cpp"});
+  const Shown expected{"z/z.cpp", "a/0.cpp", "a/p.cpp a/q.cpp"};
+  CHECK(shown({Change("a/0.cpp"), Change("a/p.cpp").uses({"a/q.cpp"}),
+               Change("a/q.cpp").uses({"a/p.cpp", "z/z.cpp"}), Change("z/z.cpp")}) == expected);
+  CHECK(shown({Change("a/0.cpp"), Change("a/q.cpp").uses({"a/p.cpp"}),
+               Change("a/p.cpp").uses({"a/q.cpp", "z/z.cpp"}), Change("z/z.cpp")}) == expected);
 }
 
 TEST_CASE("the same input gives the same order, whatever order it comes in") {
-  const std::vector<ChangedFile> files{Change("src/a.cpp").uses({"src/c.cpp"}), Change("src/e.cpp"),
-                                       Change("src/c.cpp").uses({"src/d.cpp"}),
-                                       Change("src/d.cpp").uses({"src/c.cpp"})};
+  const std::vector<Change> files{Change("src/a.cpp").uses({"src/c.cpp"}), Change("src/e.cpp"),
+                                  Change("src/c.cpp").uses({"src/d.cpp"}),
+                                  Change("src/d.cpp").uses({"src/c.cpp"})};
   const Shown expected{"src/c.cpp src/d.cpp", "src/a.cpp", "src/e.cpp"};
   CHECK(shown(files) == expected);
   CHECK(shown({files[3], files[1], files[0], files[2]}) == expected);
@@ -91,6 +89,22 @@ TEST_CASE("code that imports code after the migrations is ordered among the comm
         Shown{"db/migrations/1.py", "a.py", "m.py", "z.py"});
 }
 
+TEST_CASE("config, docs and images wait and are placed like any other file") {
+  CHECK(shown({config("z.json"), Change("a.cpp"), config("notes.md"), asset("i.png")}) ==
+        Shown{"a.cpp", "mechanical: i.png", "notes.md", "z.json"});
+  CHECK(shown({config("a.json").uses({"z.cpp"}), Change("z.cpp"), config("b.json")}) ==
+        Shown{"z.cpp", "a.json", "b.json"});
+  CHECK(shown({asset("i.png"), Change("a.cpp").uses({"i.png"}), Change("b.cpp")}) ==
+        Shown{"mechanical: i.png", "a.cpp", "b.cpp"});
+}
+
+TEST_CASE("imports between migrations leave their order by file name as it is") {
+  CHECK(shown({Change("migrations/1_a.py").uses({"migrations/2_b.py"}), Change("migrations/2_b.py"),
+               Change("app.py")}) == Shown{"app.py", "migrations/1_a.py", "migrations/2_b.py"});
+  CHECK(shown({Change("migrations/1_a.py").uses({"app.py"}), Change("app.py").uses({"lib.py"}),
+               Change("lib.py")}) == Shown{"lib.py", "app.py", "migrations/1_a.py"});
+}
+
 TEST_CASE("a commit merged with a migration keeps base-name order, whatever its code imports") {
   CHECK(shown({Change("c.py").uses({"db/migrations/1.py", "a/l.py"}),
                Change("db/migrations/1.py").uses({"c.py"}),
@@ -99,7 +113,7 @@ TEST_CASE("a commit merged with a migration keeps base-name order, whatever its 
 }
 
 TEST_CASE("files inside a commit stay in path order, however many it holds") {
-  std::vector<ChangedFile> files{deleted("lib")};
+  std::vector<Change> files{deleted("lib")};
   std::string expected = "lib";
   for (const char tens : std::string{"0123"}) {
     for (const char ones : std::string{"0123456789"}) {
@@ -117,7 +131,7 @@ TEST_CASE("a hundred thousand files with no imports take path order" * doctest::
   for (const std::uint32_t at : std::views::iota(std::uint32_t{}, std::uint32_t{100000})) {
     paths.push_back("d" + std::to_string(at / 25) + "/f" + std::to_string(at) + ".go");
   }
-  std::vector<ChangedFile> files;
+  std::vector<Change> files;
   for (const std::string& path : paths | std::views::reverse) {
     files.push_back(added(path));
   }
@@ -128,7 +142,7 @@ TEST_CASE("a hundred thousand files with no imports take path order" * doctest::
 TEST_CASE("a chain of thirty thousand imports goes from its last import" * doctest::timeout(60) *
           doctest::test_suite("heavy")) {
   Shown chain;
-  std::vector<ChangedFile> files;
+  std::vector<Change> files;
   for (const std::uint32_t at : std::views::iota(std::uint32_t{}, std::uint32_t{30000})) {
     chain.push_back("c" + std::to_string(at) + ".go");
     files.push_back(Change(chain.back()).uses({"c" + std::to_string(at + 1) + ".go"}));

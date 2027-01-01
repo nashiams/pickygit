@@ -182,7 +182,7 @@ def edits(folder, act, keys, *shown):
 
 
 def messages():
-    folder = change("messages")
+    folder = pair("messages")
     terminal = editing(folder, "append", "kR")
     terminal.says("editor asks")
     plan = folder / ".git/pickygit/plan.json"

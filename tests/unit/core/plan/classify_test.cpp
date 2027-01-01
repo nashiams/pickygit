@@ -3,6 +3,14 @@
 #include "changes.hpp"
 
 namespace pickygit {
+TEST_CASE(
+    "images of one folder make one mechanical commit, and the text beside them stands alone") {
+  CHECK(shown({asset("fonts/b.ttf"), config("fonts/readme.txt"), Change("a.cpp"),
+               asset("fonts/bold/c.ttf"), Change("fonts/load.cpp"), asset("fonts/a.ttf")}) ==
+        Shown{"a.cpp", "mechanical: fonts/a.ttf fonts/b.ttf", "fonts/load.cpp", "fonts/readme.txt",
+              "mechanical: fonts/bold/c.ttf"});
+}
+
 TEST_CASE("a commit with migrations goes by its migrations alone, and its other files follow") {
   CHECK(shown({config("migrations/V2__b.sql"), config("A").new_mode(""),
                config("A/migrations/V3__c.sql")}) ==
