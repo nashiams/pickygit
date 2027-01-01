@@ -55,19 +55,17 @@ std::string template_line(const std::string& top, std::string_view configured) {
   }
   return {};
 }
-
-bool names_commitlint(std::string_view names) {
-  return std::ranges::any_of(std::views::split(names, '\0'), [](const auto name) {
-    return std::ranges::contains(commitlint_names, std::string_view(name.begin(), name.end()));
-  });
-}
 }
 
 Result<History> read_history(const Repo& repo, const Uncommitted& change) {
   History history{};
   return repo.git.run({"ls-tree", "-z", "--name-only", change.tree})
       .and_then([&](const std::string& names) {
-        history.commitlint = names_commitlint(names);
+        history.commitlint =
+            std::ranges::any_of(std::views::split(names, '\0'), [](const auto name) {
+              return std::ranges::contains(commitlint_names,
+                                           std::string_view(name.begin(), name.end()));
+            });
         return repo.git.run({"config", "--type=path", "--default=", "--get", "commit.template"})
             .or_else([](const Error&) { return Result<std::string>(); });
       })
