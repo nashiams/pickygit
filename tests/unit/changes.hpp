@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/diff/diff.hpp"
+#include "core/group/group.hpp"
 #include "core/imports/imports.hpp"
 #include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
@@ -157,6 +158,10 @@ inline Change deleted(const std::string& path) { return Change(path).new_mode(""
 inline Change config(const std::string& path) { return Change(path).code(false); }
 
 inline Change asset(const std::string& path) { return Change(path).code(false).binary(true); }
+
+inline Plan plan(std::span<const ChangedFile> files, std::span<const std::string> sample = {}) {
+  return plan(files, changed_words(files, sample));
+}
 
 using Shown = std::vector<std::string>;
 

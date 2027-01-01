@@ -17,6 +17,7 @@
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/edit/edit.hpp"
+#include "core/group/group.hpp"
 #include "core/json/plan_json.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
@@ -58,7 +59,7 @@ std::optional<EditHistory> carry(const Repo& repo, const Changeset& now, std::st
   Plan kept = carried(*old_files, log->history.now.plan, *moves, now.files);
   const bool empty =
       kept.commits.empty() && !pieces_of(kept).contains(Spot{.held = Held::left_out});
-  if (empty || log->history.now.plan == plan(*old_files, sample)) {
+  if (empty || log->history.now.plan == plan(*old_files, changed_words(*old_files, sample))) {
     return std::nullopt;
   }
   return begun(now, log->history.now.version + 1, std::move(kept));
@@ -114,14 +115,15 @@ Result<void> Session::load() {
   if (log) {
     return resume(std::move(*log), *text);
   }
-  const Result<std::vector<std::string>> sample =
-      read_sample(*repo_, Uncommitted{.base = changes_.base});
+  const Result<Sample> sample = read_sample(*repo_, Uncommitted{.base = changes_.base});
   if (!sample) {
     return std::unexpected(sample.error());
   }
   std::optional<EditHistory> moved =
-      same_base ? carry(*repo_, changes_, *text, start[1], *sample) : std::nullopt;
-  history_ = moved ? std::move(*moved) : begun(changes_, 1, plan(changes_.files, *sample));
+      same_base ? carry(*repo_, changes_, *text, start[1], sample->texts) : std::nullopt;
+  history_ = moved ? std::move(*moved)
+                   : begun(changes_, 1,
+                           plan(changes_.files, changed_words(changes_.files, sample->texts)));
   log_ = snapshot(changes_, history_.now);
   return folder_.replace("ops.jsonl", log_).and_then([this] {
     return folder_.replace("plan.json", log_);

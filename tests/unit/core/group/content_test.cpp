@@ -109,7 +109,7 @@ TEST_CASE("files with no changed lines take no place in the windows that pick pa
   std::vector<std::uint32_t> leaders(files.size());
   std::iota(leaders.begin(), leaders.end(), std::uint32_t{});
   leaders.back() = 0;
-  CHECK(content_groups(files, {}) == leaders);
+  CHECK(content_groups(files, changed_words(files, {})) == leaders);
 }
 
 TEST_CASE("when two files score alike with a third, the first by path joins it") {

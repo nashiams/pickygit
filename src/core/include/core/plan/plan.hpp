@@ -12,6 +12,7 @@
 #include "core/diff/diff.hpp"
 #include "core/imports/imports.hpp"
 namespace pickygit {
+struct Documents;
 struct ChangedFile {
   FileDiff diff{};
   bool code{};
@@ -53,7 +54,7 @@ struct Plan {
   std::vector<std::vector<Spot>> spots{};
   bool operator==(const Plan&) const = default;
 };
-Plan plan(std::span<const ChangedFile> files, std::span<const std::string> sample = {});
+Plan plan(std::span<const ChangedFile> files, const Documents& documents);
 std::vector<bool> mechanical(std::span<const ChangedFile> files, const Plan& planned);
 struct Count {
   std::uint64_t files{};

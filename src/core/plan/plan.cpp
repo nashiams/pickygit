@@ -63,9 +63,9 @@ std::vector<std::uint32_t> path_groups(std::span<const ChangedFile> files) {
 }
 }
 
-Plan plan(std::span<const ChangedFile> files, std::span<const std::string> sample) {
+Plan plan(std::span<const ChangedFile> files, const Documents& documents) {
   const std::vector<std::uint32_t> commit_of =
-      plan_detail::commit_numbers(files, plan_detail::wants_of(files, sample));
+      plan_detail::commit_numbers(files, plan_detail::wants_of(files, documents));
   Plan result;
   for (const Slot& slot : slots_of(files)) {
     const std::uint32_t commit = commit_of[slot.file];

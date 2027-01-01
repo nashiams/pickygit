@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/base.hpp"
+#include "core/group/group.hpp"
 #include "fixture.hpp"
 #include "git/change.hpp"
 #include "git/git.hpp"
@@ -24,35 +25,46 @@ std::string blob(const std::string& path, const std::string& text) {
   return "M 100644 inline " + path + "\ndata " + std::to_string(text.size()) + "\n" + text + "\n";
 }
 
-Texts sample_in(const std::string& stream) {
+using Places = std::vector<std::size_t>;
+
+Sample sample_in(const std::string& stream) {
   const Folder folder = fixture_from(stream);
   const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
-  const Result<Texts> sample = read_change(repo).and_then(
+  const Result<Sample> sample = read_change(repo).and_then(
       [&repo](const Uncommitted& change) { return read_sample(repo, change); });
   REQUIRE(sample);
   return *sample;
 }
 }
 
-TEST_CASE("the base sample is the text of each blob in the base tree, in path order") {
+TEST_CASE("the base sample is the path and the text of each blob in the base tree, in path order") {
   const std::string base = commit("base", blob("b.txt", "bee\n") + blob("a/z.txt", "zed\n") +
                                               "M 160000 " + std::string(40, '1') + " sub\n");
-  CHECK(sample_in(base + commit("next", blob("c.txt", "new\n"))) == Texts{"zed\n", "bee\n"});
+  const Sample sample = sample_in(base + commit("next", blob("c.txt", "new\n")));
+  CHECK(sample.paths == Texts{"a/z.txt", "b.txt"});
+  CHECK(sample.picked == Places{0, 1});
+  CHECK(sample.texts == Texts{"zed\n", "bee\n"});
 }
 
 TEST_CASE("a base blob over 1 MiB stays out of the base sample") {
   const std::string mib(std::size_t{1} << 20, 'm');
   const std::string base =
       commit("base", blob("a.txt", mib + "m") + blob("b.txt", "bee\n") + blob("c.txt", mib));
-  std::vector<std::size_t> sizes;
-  for (const std::string& text : sample_in(base + commit("next", blob("d.txt", "new\n")))) {
+  const Sample sample = sample_in(base + commit("next", blob("d.txt", "new\n")));
+  Places sizes;
+  for (const std::string& text : sample.texts) {
     sizes.push_back(text.size());
   }
-  CHECK(sizes == std::vector<std::size_t>{4, mib.size()});
+  CHECK(sizes == Places{4, mib.size()});
+  CHECK(sample.paths == Texts{"a.txt", "b.txt", "c.txt"});
+  CHECK(sample.picked == Places{1, 2});
 }
 
 TEST_CASE("a change with no base commit has an empty base sample") {
-  CHECK(sample_in(commit("first", blob("c.txt", "new\n"))) == Texts{});
+  const Sample sample = sample_in(commit("first", blob("c.txt", "new\n")));
+  CHECK(sample.paths == Texts{});
+  CHECK(sample.picked == Places{});
+  CHECK(sample.texts == Texts{});
 }
 
 TEST_CASE("past 256 blobs the base sample takes 256 of them") {
@@ -63,7 +75,9 @@ TEST_CASE("past 256 blobs the base sample takes 256 of them") {
     want.push_back(std::to_string(at));
   }
   want.pop_back();
-  CHECK(sample_in(commit("base", files) + commit("next", blob("c.txt", "new\n"))) == want);
+  const Sample sample = sample_in(commit("base", files) + commit("next", blob("c.txt", "new\n")));
+  CHECK(sample.paths.size() == 257);
+  CHECK(sample.texts == want);
 }
 
 TEST_CASE("a base that git cannot list gives git's error") {
@@ -86,6 +100,8 @@ TEST_CASE("a blob that is gone by the time it is read is an empty text in the ba
                   git.program + "' \"$@\"\n");
   const std::string base = run_git(folder.path(), {"rev-parse", "main"}).out.substr(0, 40);
   const Repo repo = find_repo(Git{script, folder.path()}).value_or(Repo{});
-  CHECK(read_sample(repo, Uncommitted{.base = base}) == Texts{"", ""});
+  const Result<Sample> sample = read_sample(repo, Uncommitted{.base = base});
+  REQUIRE(sample);
+  CHECK(sample->texts == Texts{"", ""});
 }
 }

@@ -14,6 +14,7 @@
 
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
+#include "core/group/group.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/title/title.hpp"
@@ -51,16 +52,13 @@ std::optional<Shape> shape_of(std::string_view subject) {
   std::string_view head = subject.substr(0, colon);
   head.remove_suffix(head.ends_with('!') ? 1U : 0U);
   const std::size_t open = std::min(head.find('('), head.size());
-  Shape shape{.type = std::string(head.substr(0, open)), .scope = {}};
+  Shape shape{.type = folded(head.substr(0, open)), .scope = {}};
   if (open < head.size()) {
     if (!head.ends_with(')') || open + 2 == head.size()) {
       return std::nullopt;
     }
     shape.scope = head.substr(open + 1, head.size() - open - 2);
   }
-  std::ranges::transform(shape.type, shape.type.begin(), [](char letter) {
-    return upper(letter) ? static_cast<char>(letter - 'A' + 'a') : letter;
-  });
   return std::ranges::contains(known_types, shape.type) ? std::optional(shape) : std::nullopt;
 }
 

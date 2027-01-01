@@ -23,6 +23,10 @@ std::uint64_t holding_of(const Documents& documents, std::string_view word) {
   return found == documents.holding.end() ? 0 : found->second;
 }
 
+bool common(const Documents& documents, std::string_view word, std::uint64_t limit) {
+  return limit >= 2 && holding_of(documents, word) > limit;
+}
+
 std::uint64_t isqrt(std::uint64_t value) {
   std::uint64_t root = 0;
   for (const std::uint64_t bit :

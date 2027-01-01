@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/diff/diff.hpp"
+#include "core/group/group.hpp"
 #include "core/imports/imports.hpp"
 #include "core/plan/plan.hpp"
 #include "lang/lang.hpp"
@@ -35,7 +36,7 @@ std::size_t commits(const Languages& table) {
   const std::vector<ChangedFile> files{
       read(table, "lib/z_test.c", "#include \"z.c\"\nint main(void) { return z(); }\n"),
       read(table, "lib/z.c", "int z(void) { return 0; }\n")};
-  return plan(files).commits.size();
+  return plan(files, changed_words(files, {})).commits.size();
 }
 
 std::optional<Code> code_with(std::string_view query) {
