@@ -12,6 +12,7 @@ struct Title {
   std::string type{};
   std::string verb{};
   std::string name{};
+  std::string place{};
   std::uint32_t file{};
 };
 std::vector<ChangedFile> with_names(std::vector<ChangedFile> files, std::span<const Texts> texts,

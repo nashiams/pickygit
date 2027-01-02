@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "core/base.hpp"
 #include "core/diff/diff.hpp"
 #include "core/group/group.hpp"
 #include "core/names/calls.hpp"
@@ -34,14 +33,6 @@ struct Shape {
   std::string type;
   std::string scope;
 };
-
-std::string_view without_number(std::string_view subject) {
-  const std::size_t open = std::min(subject.rfind(" (#"), subject.size());
-  const std::string_view digits = subject.substr(std::min(open + 3, subject.size()));
-  const bool number =
-      digits.ends_with(')') && to_number(digits.substr(0, digits.size() - 1)).has_value();
-  return subject.substr(0, number ? open : subject.size());
-}
 
 std::optional<Shape> shape_of(std::string_view subject) {
   const std::size_t colon = subject.find(": ");
@@ -73,13 +64,10 @@ std::string_view ending_of(std::string_view path) {
 }
 
 std::string verb_of(const FileDiff& diff, const Holding& holding) {
-  if (holding.creates && plan_detail::added(diff)) {
-    return "add";
-  }
-  if (holding.ends && plan_detail::deleted(diff)) {
-    return "remove";
-  }
-  return holding.creates && diff.old_path != diff.new_path ? "rename" : "update";
+  return holding.creates && plan_detail::added(diff)         ? "add"
+         : holding.ends && plan_detail::deleted(diff)        ? "remove"
+         : holding.creates && diff.old_path != diff.new_path ? "rename"
+                                                             : "update";
 }
 
 Holding main_of(std::span<const ChangedFile> files, std::span<const Holding> held) {
@@ -123,6 +111,8 @@ Title title_of(std::span<const ChangedFile> files, std::span<const Holding> held
   if (!folder.empty() && (file.binary || vague)) {
     title.name = folder;
   }
+  const bool told = title.verb != "update" || folder.empty() || folder == title.name;
+  title.place = told ? "" : " in " + std::string(folder);
   if (style.conventional) {
     const std::string usual = type_of(style, std::string(ending_of(path)));
     const bool made = title.verb == "add" && std::ranges::contains(code_types, usual);
@@ -141,9 +131,8 @@ Style style_of(const History& history) {
   std::size_t scoped = 0;
   std::size_t capital = 0;
   for (const Logged& commit : history.commits) {
-    const std::string_view subject = without_number(commit.subject);
-    capital += std::ranges::any_of(subject | std::views::take(1), is_capital) ? 1U : 0U;
-    const Shape shape = shape_of(subject).value_or(Shape{});
+    capital += std::ranges::any_of(commit.subject | std::views::take(1), is_capital) ? 1U : 0U;
+    const Shape shape = shape_of(commit.subject).value_or(Shape{});
     shaped += shape.type.empty() ? 0U : 1U;
     scoped += shape.scope.empty() ? 0U : 1U;
     const std::span<const std::string> files(commit.files);
@@ -180,9 +169,10 @@ std::vector<std::string> drafts(std::span<const ChangedFile> files, std::span<co
   std::vector<std::string> texts;
   for (const std::uint32_t at : plan_detail::indexes(titles.size())) {
     const Title& title = titles[at];
-    std::string text = opened[at] + title.name;
-    if (opened[at].empty() || title.type.size() + text.size() > longest_title) {
-      text = title.verb + " " + title.name;
+    const std::string plain = title.verb + " " + title.name;
+    std::string text = opened[at].empty() ? plain + title.place : opened[at] + title.name;
+    if (title.type.size() + text.size() > longest_title) {
+      text = plain;
     }
     if (style.capital && !style.conventional) {
       text.front() = static_cast<char>(text.front() - 'a' + 'A');
