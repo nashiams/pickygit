@@ -51,7 +51,7 @@ Side side_of(std::span<const ChangedFile> files, bool after, const Paths& shared
     const bool missing = after ? plan_detail::deleted(diff) : plan_detail::added(diff);
     const std::string_view path = after ? diff.new_path : diff.old_path;
     side.paths.push_back(missing ? std::string_view{} : path);
-    side.parts[at].lines = lines_of(diff, after ? '+' : '-');
+    side.parts[at].lines = files[at].large ? std::string() : lines_of(diff, after ? '+' : '-');
     side.parts[at].words = written_in(side.parts[at].lines);
   }
   side.calls = names_detail::calls_of(side.paths, shared);

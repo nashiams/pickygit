@@ -53,13 +53,11 @@ WordSet written_in(std::string_view text) {
 
 std::set<std::string> words_in(std::string_view text, std::size_t shortest) {
   const std::string lower = folded(text);
-  std::set<std::string> words;
-  for (const std::string_view word : written_in(lower)) {
-    if (word.size() >= shortest) {
-      words.emplace(word);
-    }
-  }
-  return words;
+  WordSet written = written_in(lower);
+  std::erase_if(written, [shortest](std::string_view word) { return word.size() < shortest; });
+  std::vector<std::string> sorted(written.begin(), written.end());
+  std::ranges::sort(sorted);
+  return std::set<std::string>(sorted.begin(), sorted.end());
 }
 
 std::vector<std::size_t> sample_picks(std::size_t blobs) {

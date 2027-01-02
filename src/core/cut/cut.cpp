@@ -62,7 +62,7 @@ std::vector<Run> runs_of(std::span<const ChangedFile> files, std::span<const Slo
   std::vector<Run> runs;
   for (const Piece& piece : pieces) {
     const auto& [file, at, signs] = slots[piece.slot];
-    const Hunk hunk = at ? files[file].diff.hunks[*at] : Hunk{};
+    const Hunk hunk = at && !files[file].large ? files[file].diff.hunks[*at] : Hunk{};
     std::size_t line = std::max(hunk.new_start, 1U) - 1;
     std::uint32_t changed = 0;
     for (const std::string& text : hunk.lines) {

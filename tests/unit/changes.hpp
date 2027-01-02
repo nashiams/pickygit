@@ -82,6 +82,11 @@ class Change {
     return *this;
   }
 
+  Change& large(bool on) {
+    file_.large = on;
+    return *this;
+  }
+
   Change& whole(bool on) {
     file_.whole = on;
     return *this;

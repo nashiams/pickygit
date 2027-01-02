@@ -43,6 +43,12 @@ TEST_CASE("two functions changed for different reasons become two commits") {
   CHECK(cuts_in({marked("tools.py", load + "@\n" + total)}) == Shown{"tools.py:1", "tools.py:4"});
 }
 
+TEST_CASE("a file with a large change stays whole") {
+  Written tools = marked("tools.py", load + total);
+  tools.file.large(true);
+  CHECK(cuts_in({marked("load.py", load), tools}, {0, 1}) == Shown{"load.py:1", "tools.py:1"});
+}
+
 TEST_CASE("a file with braces and an unknown ending is cut the same way") {
   const Written file = marked("tools.zz", R"( fn load(path) {
 -    opened = path;

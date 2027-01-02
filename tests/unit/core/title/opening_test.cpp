@@ -48,6 +48,11 @@ TEST_CASE(
              Change("src/wait.zig").hunk(1, 1, {"+wait"}).over("")}) == "add wait to tools");
 }
 
+TEST_CASE("the title of a large change only names the file") {
+  CHECK(one({Change("data.js").hunk(4, 4, {"+  backoff(5);"}).large(true).over("retry")}) ==
+        "update data");
+}
+
 TEST_CASE(
     "a name the file did not have is added to it, and one it has no more is removed from it") {
   CHECK(tools({"+  backoff(retry);", "+  backoff(5);"}, "retry") == "add backoff to tools");

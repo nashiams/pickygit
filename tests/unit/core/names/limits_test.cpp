@@ -74,6 +74,20 @@ TEST_CASE("a word that more than 256 files gain ties nothing") {
   CHECK(waits_for("m7.render()", change(256)) == 0);
 }
 
+TEST_CASE("the words of a large change tie nothing, and its path still does") {
+  const auto ties = [](bool large_main, bool large_util, bool new_util) {
+    std::vector<Written> change{rewritten("main.js", "", "see util\nrender()\n"),
+                                rewritten("util.js", "", "function render() {}\n")};
+    change[0].file.large(large_main);
+    change[1].file.large(large_util).old_mode(new_util ? "" : "100644");
+    return waits_in(change) == Shown{"main.js > util.js"};
+  };
+  CHECK(ties(false, false, false));
+  CHECK_FALSE(ties(true, false, false));
+  CHECK_FALSE(ties(false, true, false));
+  CHECK(ties(false, true, true));
+}
+
 TEST_CASE("a text over four megabytes names nothing but on its changed lines") {
   const std::string limit(std::size_t{1} << 22, ' ');
   const auto main = [](const std::string& before) {

@@ -184,7 +184,7 @@ std::string only_in(const std::set<std::string>& words, const std::set<std::stri
 }
 
 bool content_file(const ChangedFile& file) {
-  return !file.binary && !file.link && !file.diff.hunks.empty();
+  return !file.binary && !file.link && !file.large && !file.diff.hunks.empty();
 }
 
 Documents changed_words(std::span<const ChangedFile> files, std::span<const std::string> sample) {

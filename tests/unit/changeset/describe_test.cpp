@@ -101,6 +101,19 @@ TEST_CASE("a file has the modes and ids git lists, and none on a side that isn't
   CHECK(sides_of({"100755", "000000", one, none}) == Raw{"100755", "", one, ""});
 }
 
+TEST_CASE("a file is large when it changes more than a mebibyte, on both sides together") {
+  const auto large = [](std::size_t gone, std::size_t come) {
+    FileDiff diff = at("data.json");
+    diff.hunks.push_back(Hunk{
+        .lines = {"-" + std::string(gone - 1, 'x'), " kept", "+" + std::string(come - 1, 'y')}});
+    return describe(diff, FileText{.raw = changed}).large;
+  };
+  const std::size_t half = std::size_t{1} << 19;
+  CHECK_FALSE(large(half, half));
+  CHECK(large(half + 1, half));
+  CHECK(large(half, half + 1));
+}
+
 TEST_CASE("a renamed file keeps both its paths and its new size") {
   const FileDiff diff{.old_path = "old/app.py", .new_path = "new/app.ts"};
   const ChangedFile file = describe(diff, FileText{.raw = changed, .new_bytes = 29});

@@ -27,6 +27,7 @@ struct ChangedFile {
   bool binary{};
   bool link{};
   bool whole{};
+  bool large{};
   std::uint64_t new_bytes{};
   bool test{};
   std::vector<std::string> name{};

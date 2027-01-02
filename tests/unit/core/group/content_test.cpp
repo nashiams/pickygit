@@ -49,6 +49,16 @@ Shown bumped(std::size_t sampled, std::size_t holding) {
 }
 }
 
+TEST_CASE("a file with a large change shares no words with another") {
+  const auto shared = [](bool large) {
+    return shown(
+        {Change("tools/dump.cpp").hunk(1, 1, {"+tokenizer_state parse_header"}),
+         Change("web/data.js").hunk(1, 1, {"+tokenizer_state parse_header"}).large(large)});
+  };
+  CHECK(shared(false).size() == 1);
+  CHECK(shared(true).size() == 2);
+}
+
 TEST_CASE("files that share rare changed words become one commit") {
   const std::vector<ChangedFile> files{
       Change("tools/dump.cpp").hunk(1, 1, {"+tokenizer_state parse_header"}),
