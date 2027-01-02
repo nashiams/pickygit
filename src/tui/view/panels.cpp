@@ -136,8 +136,9 @@ void plan_list(Canvas& canvas, const Area& area, const State& state) {
            const std::string number = numbered(commit);
            const Span mark = !shown.problem.empty() ? Span{"✗", Look::bad}
                              : shown.reviewed       ? Span{"✓", Look::good}
-                             : shown.facts.flag     ? Span{"!", Look::bad}
-                                                    : Span{" ", Look::plain};
+                             : shown.facts.flag || shown.note.starts_with('!')
+                                 ? Span{"!", Look::bad}
+                                 : Span{" ", Look::plain};
            const Look reading = reading_looks[nth(shown.facts.reading)];
            return Row{{{std::string(digits + 1 - number.size(), ' ') + number + " ", Look::muted},
                        mark,
