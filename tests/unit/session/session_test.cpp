@@ -136,7 +136,7 @@ TEST_CASE("an edit made after another pickygit changed the log is dropped, and t
   Session one = opened(repo.path());
   Session two = opened(repo.path());
   took(one, reword);
-  CHECK(usage_error(two.take(note)) == "the plan changed in another pickygit; press again");
+  CHECK(usage_error(two.take(note)) == "the plan changed in another pickygit; try again");
   CHECK(two.saved() == one.saved());
   took(two, note);
   CHECK(saved_file(repo, "ops.jsonl") ==

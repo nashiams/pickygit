@@ -57,7 +57,8 @@ int run_cli(const std::vector<std::string>& args) {
   const std::optional<AgentCommand> command =
       command_of(std::span<const std::string>(args | std::views::drop(1)));
   if (args.size() != 1 && !applies && !shows && !command) {
-    std::cerr << "usage: pickygit [apply | show [N] | --version]\n";
+    std::cerr << "usage: pickygit [apply | show [N] | move HUNK... --to N | msg N TITLE [BODY] | "
+                 "note N TEXT | --version]\n";
     return static_cast<int>(Exit::usage);
   }
   Result<Session> session = Session::open(".");

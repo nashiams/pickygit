@@ -139,13 +139,13 @@ Result<void> Session::resume(Log log, const std::string& text) {
   return folder_.replace("plan.json", now);
 }
 
-Result<void> Session::take(const Step& step) {
+Result<void> Session::take(const Step& step, bool agent) {
   const std::vector<Slot> slots = slots_of(changes_.files);
   EditHistory next = history_;
   if (!take_step(slots, next, step)) {
     return {};
   }
-  const std::string line = log_line(changes_.files, slots, history_.now.version, step);
+  const std::string line = log_line(changes_.files, slots, history_.now.version, step, agent);
   bool same{};
   const Result<void> taken = folder_.locked([&]() -> Result<void> {
     const Result<std::string> text = folder_.read_or_empty("ops.jsonl");
@@ -172,7 +172,7 @@ Result<void> Session::take(const Step& step) {
     return taken;
   }
   return read_again().and_then([]() -> Result<void> {
-    return std::unexpected(Error{Exit::usage, "the plan changed in another pickygit; press again"});
+    return std::unexpected(Error{Exit::usage, "the plan changed in another pickygit; try again"});
   });
 }
 

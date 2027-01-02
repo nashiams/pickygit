@@ -1,30 +1,136 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <map>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "agent/answers.hpp"
 #include "agent/commands.hpp"
+#include "app/changeset.hpp"
 #include "app/session.hpp"
 #include "core/base.hpp"
+#include "core/diff/utf8.hpp"
+#include "core/edit/edit.hpp"
+#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 namespace pickygit {
+namespace {
+using Json = nlohmann::ordered_json;
+
+std::unexpected<Error> refusal(const std::string& why) {
+  return std::unexpected(Error{Exit::usage, why});
+}
+
+Result<std::vector<Piece>> pieces_called(std::span<const ChangedFile> files,
+                                         std::span<const Slot> slots,
+                                         std::span<const std::string> ids) {
+  std::map<std::string, std::uint32_t> slot_of;
+  for (const std::uint32_t slot : plan_detail::indexes(slots.size())) {
+    slot_of.emplace(id_of(files, slots, Piece{.slot = slot}), slot);
+  }
+  std::vector<Piece> pieces;
+  for (const std::string& id : ids) {
+    std::optional<Piece> piece = piece_named(slots, slot_of, id);
+    if (!piece) {
+      return refusal("the plan has no hunk " + Json(id).dump());
+    }
+    pieces.push_back(std::move(*piece));
+  }
+  return pieces;
+}
+
+Result<std::string> taken(Session& session, const Step& step, const Json& told) {
+  return session.take(step, true).transform([&] { return step_json(session, told); });
+}
+
+bool titled_by_person(const Commit& commit) {
+  return !commit.title.empty() && !commit.agent_titled;
+}
+
+Result<std::string> move_hunks(Session& session, const AgentCommand& command) {
+  const std::vector<ChangedFile>& files = session.changes().files;
+  const std::vector<Slot> slots = slots_of(files);
+  const Result<std::vector<Piece>> pieces = pieces_called(files, slots, command.words);
+  if (!pieces) {
+    return std::unexpected(pieces.error());
+  }
+  const Spot to{.commit = command.n - 1};
+  Plan moved = session.saved().plan;
+  move_pieces(slots, moved, *pieces, to);
+  const Pieces held = pieces_of(moved);
+  for (const std::uint32_t at : plan_detail::indexes(moved.commits.size())) {
+    const Commit& commit = moved.commits[at];
+    const bool persons = titled_by_person(commit) || !commit.comments.empty();
+    if (persons && held.at(Spot{.commit = at}).empty()) {
+      return refusal("a person wrote on commit " + std::to_string(at + 1) +
+                     ", so it keeps its last hunk");
+    }
+  }
+  tidy(moved);
+  const Piece& first = pieces->front();
+  const std::vector<Spot>& lines = moved.spots[first.slot];
+  const Spot& now = lines[lines.size() > 1 ? first.lines[0] : 0];
+  return taken(session, Edit{Move{.pieces = *pieces, .to = to}},
+               {{"moved", command.words}, {"to", now.commit + 1}});
+}
+
+Result<std::string> reword(Session& session, const AgentCommand& command) {
+  const std::string& title = command.words[0];
+  const Commit& commit = session.saved().plan.commits[command.n - 1];
+  if (title.find_first_not_of(" \t") == title.npos || title.find_first_of("\r\n") != title.npos) {
+    return refusal("a title is one line and not empty");
+  }
+  if (titled_by_person(commit)) {
+    return refusal("a person wrote the title of commit " + std::to_string(command.n) +
+                   ", so it stays");
+  }
+  const Reword words{.commit = command.n - 1,
+                     .title = title,
+                     .body = command.words.size() > 1 ? command.words[1] : commit.body,
+                     .agent = true};
+  return taken(session, Edit{words}, Json::object({{"n", command.n}}));
+}
+}
+
 std::optional<AgentCommand> command_of(std::span<const std::string> args) {
-  if (args.size() != 2 || args[0] != "show") {
+  const std::size_t size = args.size();
+  const std::string verb = args.empty() ? std::string() : args[0];
+  const bool moves = verb == "move" && size >= 4 && args[size - 2] == "--to";
+  if (!moves && !(verb == "show" && size == 2) && !(verb == "note" && size == 3) &&
+      !(verb == "msg" && (size == 3 || size == 4))) {
     return std::nullopt;
   }
-  return to_number(args[1]).transform(
-      [&args](std::uint32_t n) { return AgentCommand{.verb = args[0], .n = n}; });
+  const std::span<const std::string> words = moves ? args.subspan(1, size - 3) : args.subspan(2);
+  return to_number(moves ? args[size - 1] : args[1]).transform([&](std::uint32_t n) {
+    return AgentCommand{.verb = verb, .n = n, .words = {words.begin(), words.end()}};
+  });
 }
 
 Result<std::string> run_command(Session& session, const AgentCommand& command) {
   const std::size_t commits = session.saved().plan.commits.size();
   if (command.n == 0 || command.n > commits) {
-    return std::unexpected(Error{Exit::usage, "there is no commit " + std::to_string(command.n) +
-                                                  ", the plan has " + std::to_string(commits)});
+    return refusal("there is no commit " + std::to_string(command.n) + ", the plan has " +
+                   std::to_string(commits));
   }
-  return commit_json(session, command.n - 1);
+  const std::optional<std::string> bad = first_non_utf8(command.words);
+  if (bad) {
+    return refusal("the text is not UTF-8: " + *bad);
+  }
+  if (command.verb == "show") {
+    return commit_json(session, command.n - 1);
+  }
+  if (command.verb == "move") {
+    return move_hunks(session, command);
+  }
+  if (command.verb == "msg") {
+    return reword(session, command);
+  }
+  const SetNote note{.commit = command.n - 1, .note = command.words[0]};
+  return taken(session, Edit{note}, Json::object({{"n", command.n}}));
 }
 }
