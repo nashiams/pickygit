@@ -12,6 +12,9 @@ GOTO = ("int gate_probe_goto{t}(int n) {{\n  int i = 0;\nagain:\n  i = i + 1;\n"
         "  if (i < n) {{\n    goto again;\n  }}\n  return i;\n}}")
 
 
+LARGEST_PROBE = 20
+
+
 class Probe(NamedTuple):
     name: str
     edits: list
@@ -19,6 +22,12 @@ class Probe(NamedTuple):
     fmt: bool
     kind: str
     marker: str | None
+
+
+def has_room(path):
+    beside = [file for file in path.parent.iterdir() if file.suffix in (".cpp", ".hpp")]
+    size = {file: read(file).count("\n") for file in beside}
+    return size[path] + LARGEST_PROBE <= 400 and sum(size.values()) + LARGEST_PROBE <= 1000
 
 
 def targets(root):
@@ -31,9 +40,9 @@ def targets(root):
     rels = sorted({f.relative_to(base).as_posix() for f in full if f.is_relative_to(base)})
     src = next((r for r in rels if r.startswith("src/core/") and r.endswith(".cpp")), None)
     test = next((r for r in rels if r.startswith("tests/unit/") and r.endswith(".cpp")
-                 and "TEST_CASE" in read(root / r)), None)
+                 and "TEST_CASE" in read(root / r) and has_room(root / r)), None)
     if not src or not test:
-        raise RuntimeError(f"no compiled src/core .cpp or tests/unit test file (src={src}, test={test})")
+        raise RuntimeError(f"no src/core .cpp, or no tests/unit test file with room (src={src}, test={test})")
     return src, test
 
 

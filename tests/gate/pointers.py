@@ -39,7 +39,7 @@ KEEP = ["int main(int argc, char* argv[]) {",
         "  options.redirect.err.path = log.empty() ? nullptr : log.c_str();"]
 FUNCTIONS = ["getenv", "strchr", "strrchr", "strstr", "strpbrk", "memchr", "fopen", "tmpfile", "setlocale", "strerror",
              "localtime", "gmtime", "asctime", "ctime"]
-CALLS = ["source.c_str()", "buffer.data()", "tree_sitter_python()", "tree_sitter_typescript()"] + [
+CALLS = ["source.c_str()", "buffer.data()"] + [
     f"{space}{name}(arg)" for name in FUNCTIONS for space in ("std::", "")]
 HIDDEN_FORMS = [(f"  auto at{start}{call}{end};", f"  std::string at{start}{call}{end};")
                 for call in CALLS for start, end in ((" = ", ""), ("{", "}"), ("(", ")"))] + [
@@ -82,7 +82,6 @@ HELD_FORMS = [
     ("  if (nullptr != found) {", "  if (found) {", NULLED),
     ("  const bool gone = at ==\n      nullptr;", "  const bool gone = at ==\n      0;", NULLED),
     ("  return environment_of(*_NSGetEnviron());", "  return environment_of(own_environment());", CALLED),
-    ("  const TSLanguage& language = *tree_sitter_go();", "  const Language& language = go_language();", CALLED),
     ("  planned.plan = *std::move(saved);", "  planned.plan = std::move(*saved);", CALLED),
     ("  return *items.begin();", "  return items.front();", CALLED),
     ("  use(**table());", "  use(table());", CALLED),

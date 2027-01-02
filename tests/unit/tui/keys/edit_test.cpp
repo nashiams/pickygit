@@ -104,8 +104,8 @@ TEST_CASE("a selected hunk moves to the commit chosen by name, and the cursor fo
   CHECK(laid_out(session) == untouched());
 }
 
-TEST_CASE("the commits a hunk's commit imports are offered first, the nearest one on top") {
-  KeySession session = session_of(
+TEST_CASE("the commits a hunk's commit needs are offered first, the nearest one on top") {
+  KeySession session = linked_session(
       {added("a.ts").hunk(0, 1, {"+a"}), added("b.ts").hunk(0, 1, {"+b"}),
        added("c.ts").hunk(0, 1, {"+c"}),
        Change("d.ts").uses({"a.ts", "b.ts"}).hunk(1, 1, {"-d", "+D"}).hunk(9, 9, {"-e", "+E"})},

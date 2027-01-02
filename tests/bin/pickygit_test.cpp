@@ -12,7 +12,7 @@
 namespace pickygit {
 namespace {
 const std::string usage = "usage: pickygit [apply | --version]\n";
-const std::string version = "pickygit 0.3.0\n";
+const std::string version = "pickygit 0.3.1\n";
 const std::string cannot_write = "pickygit: cannot write to stdout\n";
 const std::string assert_expr = "args.size() < 2 || std::string_view(\"\\\"\\\\\").empty()";
 
@@ -88,11 +88,7 @@ TEST_CASE("a failed assert prints one json line and exits 4") {
 TEST_CASE("a unit case that breaks an assert is a bug line from the assert's file") {
   std::vector<Bug> bugs{
       {"an empty argument to git is a bug", "src/git/git.cpp"},
-      {"a build folder without an absolute cache path is a bug", "src/git/write/build_folder.cpp"},
-      {"a row whose query tree-sitter refuses is a bug", "src/lang/query.cpp"},
-      {"a row whose query captures a name the reader does not know is a bug", "src/lang/query.cpp"},
-      {"a row whose query uses a predicate the reader does not know is a bug",
-       "src/lang/query.cpp"}};
+      {"a build folder without an absolute cache path is a bug", "src/git/write/build_folder.cpp"}};
   if (posix()) {
     bugs.push_back(
         {"a build folder without an id of its own is a bug", "src/git/write/build_folder.cpp"});

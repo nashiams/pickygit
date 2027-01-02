@@ -13,7 +13,7 @@ TEST_CASE("the note names each speaker once and flags only the first fact") {
   state.plan = {
       PlanRow{.title = "fix(router): keep the slash",
               .facts = {.lines = {"changes 3 existing lines · 2 later commits depend on it",
-                                  "imports #2, #4"},
+                                  "needs #2, #4"},
                         .flag = true},
               .note = "check with the proxy tests too",
               .reviewed = true}};
@@ -21,7 +21,7 @@ TEST_CASE("the note names each speaker once and flags only the first fact") {
   CHECK(text[1] == boxed("  title     fix(router): keep the slash", "", 78));
   CHECK(text[2] ==
         boxed("! pickygit  changes 3 existing lines · 2 later commits depend on it", "", 78));
-  CHECK(text[3] == boxed("            imports #2, #4", "", 78));
+  CHECK(text[3] == boxed("            needs #2, #4", "", 78));
   CHECK(text[4] == boxed("  you       check with the proxy tests too", "", 78));
   CHECK(text[5] == boxed("            reviewed · x unmarks it", "", 78));
   const std::vector<std::string> marks = rows_of(looks(state, {80, 24}));

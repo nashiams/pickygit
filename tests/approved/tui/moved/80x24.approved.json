@@ -3,7 +3,7 @@
     "╭─[1]-Status───────────────────╮╭─Note #1──────────────────────────────────────╮",
     "│hono → main                   ││  title     chore: update pnpm-lock · draft   │",
     "│23 planned · 0 reviewed · no …││  pickygit  changes 7 existing lines · nothing│",
-    "│start with the 13 that change…││             later depends on it              │",
+    "│start with the 13 that change…││             later needs it                   │",
     "│nothing written yet · apply: m││  you       not reviewed yet · x marks it revi│",
     "╰──────────────────────────────╯│            ewed                              │",
     "╭─[2]-Files────────────────────╮╰──────────────────────────────────────────────╯",

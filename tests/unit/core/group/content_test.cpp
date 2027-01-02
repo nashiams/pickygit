@@ -11,32 +11,32 @@
 #include "changes.hpp"
 #include "core/group/group.hpp"
 #include "core/plan/plan.hpp"
-#include "core/plan/problems.hpp"
 
 namespace pickygit {
 namespace {
-std::vector<ChangedFile> folders(bool a_used, bool b_used) {
-  Change a1 = Change("a/1.py").hunk(1, 1, {"+green red"}).uses({"b/1.py"});
-  Change b2 = Change("b/2.py").hunk(1, 1, {"-cat cow", "+dog"}).uses({"a/2.py"});
-  if (a_used) {
-    a1.used({"z/z.py", "b/1.py"});
+std::string numbered(const std::string& stem, std::size_t count) {
+  std::string text = "+";
+  for (const std::size_t at : std::views::iota(std::size_t{}, count)) {
+    text += " " + stem + std::to_string(at);
   }
-  if (b_used) {
-    b2.used({"z/z.py", "a/2.py"});
-  }
-  return {b2, Change("b/1.py").hunk(1, 1, {"+cat dog"}), a1,
-          Change("a/2.py").hunk(1, 1, {" ignored", "+blue green", "-red"})};
+  return text;
 }
 
-std::vector<ChangedFile> spelled(const std::vector<std::string>& a_old, const std::string& b_old) {
-  Change a1 = Change("a/1.py").hunk(1, 1, {"+green red"}).uses({"b/1.py"});
-  for (const std::string& old : a_old) {
-    a1.used_tails({old});
+Shown beside(std::vector<std::string> one, std::vector<std::string> other) {
+  one.insert(one.end(), {" kept", numbered("only_here", 20)});
+  other.insert(other.end(), {" kept", numbered("only_there", 20)});
+  return shown({Change("a/x.py").hunk(1, 1, one), Change("b/y.py").hunk(1, 1, other)});
+}
+
+Shown among(std::size_t files, const ChangedFile& one, const ChangedFile& other) {
+  std::vector<ChangedFile> changed{one, other};
+  for (const std::size_t at : std::views::iota(changed.size(), files)) {
+    const std::string name = std::to_string(at);
+    changed.push_back(Change("z" + name + "/z.py").hunk(1, 1, {"+alone" + name}));
   }
-  std::vector<ChangedFile> files = folders(false, false);
-  files[2] = a1;
-  files[0] = Change("b/2.py").hunk(1, 1, {"-cat cow", "+dog"}).uses({"a/2.py"}).used_tails({b_old});
-  return files;
+  Shown commits = shown(changed, plan(changed, std::vector<std::string>{"other text"}));
+  std::erase_if(commits, [](const std::string& commit) { return commit.starts_with('z'); });
+  return commits;
 }
 
 Shown bumped(std::size_t sampled, std::size_t holding) {
@@ -49,12 +49,57 @@ Shown bumped(std::size_t sampled, std::size_t holding) {
 }
 }
 
+TEST_CASE("a file with a large change shares no words with another") {
+  const auto shared = [](bool large) {
+    return shown(
+        {Change("tools/dump.cpp").hunk(1, 1, {"+tokenizer_state parse_header"}),
+         Change("web/data.js").hunk(1, 1, {"+tokenizer_state parse_header"}).large(large)});
+  };
+  CHECK(shared(false).size() == 1);
+  CHECK(shared(true).size() == 2);
+}
+
 TEST_CASE("files that share rare changed words become one commit") {
   const std::vector<ChangedFile> files{
       Change("tools/dump.cpp").hunk(1, 1, {"+tokenizer_state parse_header"}),
       Change("docs/notes.md").hunk(1, 1, {"+unrelated plain text"}),
       Change("lib/parse.cpp").hunk(4, 4, {"-tokenizer_state", "-parse_header"})};
   CHECK(shown(files) == Shown{"docs/notes.md", "lib/parse.cpp tools/dump.cpp"});
+}
+
+TEST_CASE("files that carry the same edit become one commit, though nothing else ties them") {
+  const Shown together{"a/x.py b/y.py"};
+  CHECK(beside({"-old_call()", "+new_call()"}, {"-old_call()", "+new_call()"}) == together);
+  CHECK(beside({"-old_call()", "+new_call()"},
+               {"-old_call()", "\\ No newline at end of file", "+new_call()"}) == together);
+  const Shown apart{"a/x.py", "b/y.py"};
+  CHECK(beside({"-old_call()", "+new_call()"}, {"-new_call()", "+old_call()"}) == apart);
+  CHECK(beside({"-old_call()", "+new_call()"}, {"-old_call()"}) == apart);
+  CHECK(beside({"+new_call()"}, {"-new_call()"}) == apart);
+}
+
+TEST_CASE("the same edit joins files even when its words are common") {
+  std::vector<std::string> sample(32, "other text");
+  std::fill_n(sample.begin(), 3, "old_call new_call");
+  const std::vector<ChangedFile> files{Change("a/x.py").hunk(1, 1, {"-old_call()", "+new_call()"}),
+                                       Change("b/y.py").hunk(1, 1, {"-old_call()", "+new_call()"})};
+  CHECK(shown(files, plan(files, sample)) == Shown{"a/x.py b/y.py"});
+}
+
+TEST_CASE("in a change of 8 files two of them join with less in common than in one of 7") {
+  const ChangedFile one =
+      Change("a/x.py").hunk(1, 1, {numbered("shared", 3), numbered("only_here", 17)});
+  const ChangedFile other =
+      Change("b/y.py").hunk(1, 1, {numbered("shared", 3), numbered("only_there", 17)});
+  CHECK(among(7, one, other) == Shown{"a/x.py", "b/y.py"});
+  CHECK(among(8, one, other) == Shown{"a/x.py b/y.py"});
+}
+
+TEST_CASE("in a change of 32 files the files of one folder join, in one of 31 they need more") {
+  const ChangedFile one = Change("lib/x.py").hunk(1, 1, {"+only_here"});
+  const ChangedFile other = Change("lib/y.py").hunk(1, 1, {"+only_there"});
+  CHECK(among(31, one, other) == Shown{"lib/x.py", "lib/y.py"});
+  CHECK(among(32, one, other) == Shown{"lib/x.py lib/y.py"});
 }
 
 TEST_CASE("a word held by more than one in sixteen sampled files is common and joins nothing") {
@@ -68,10 +113,10 @@ TEST_CASE("no word is common in a sample where one in sixteen files is fewer tha
 
 TEST_CASE("binary files, git lfs pointers too, and links join nothing by their words") {
   const std::vector<ChangedFile> files{
-      Change("a/one.png").code(false).binary(true).hunk(1, 1, {"+pointer_words oid_value"}),
-      Change("b/two.lnk").code(false).link(true).hunk(1, 1, {"+pointer_words oid_value"}),
-      Change("c/three.txt").code(false).hunk(1, 1, {"+pointer_words oid_value"}),
-      Change("d/four.txt").code(false).hunk(1, 1, {"+pointer_words oid_value"})};
+      Change("a/one.png").binary(true).hunk(1, 1, {"+pointer_words oid_value"}),
+      Change("b/two.lnk").link(true).hunk(1, 1, {"+pointer_words oid_value"}),
+      Change("c/three.txt").hunk(1, 1, {"+pointer_words oid_value"}),
+      Change("d/four.txt").hunk(1, 1, {"+pointer_words oid_value"})};
   CHECK(shown(files) == Shown{"mechanical: a/one.png", "b/two.lnk", "c/three.txt d/four.txt"});
 }
 
@@ -83,14 +128,9 @@ TEST_CASE("a test file joins the code it shares rare words with") {
 }
 
 TEST_CASE("a test with changed lines joins the code it imports only by shared rare words") {
-  const std::vector<ChangedFile> apart{
-      Change("lib/code.py").hunk(1, 1, {"+parse_header"}),
-      Change("tests/test_code.py").uses({"lib/code.py"}).hunk(1, 1, {"+check_banner"})};
-  CHECK(shown(apart) == Shown{"lib/code.py", "tests/test_code.py"});
-  const std::vector<ChangedFile> renamed{
-      Change("lib/code.py").hunk(1, 1, {"+parse_header"}),
-      Change("tests/test_code.py").from("tests/test_old.py").uses({"lib/code.py"})};
-  CHECK(shown(renamed) == Shown{"lib/code.py tests/test_code.py"});
+  CHECK(shown({Change("lib/code.py").hunk(1, 1, {"+parse_header"}),
+               Change("tests/test_code.py").uses({"lib/code.py"}).hunk(1, 1, {"+check_banner"})}) ==
+        Shown{"lib/code.py", "tests/test_code.py"});
 }
 
 TEST_CASE("files with no changed lines take no place in the windows that pick pairs") {
@@ -100,7 +140,7 @@ TEST_CASE("files with no changed lines take no place in the windows that pick pa
   }
   for (const std::uint32_t at : std::views::iota(0U, 8U)) {
     std::string line = "+shared";
-    for (const std::uint32_t own : std::views::iota(0U, 6U)) {
+    for (const std::uint32_t own : std::views::iota(0U, 10U)) {
       line += " own" + std::to_string(at) + std::to_string(own);
     }
     files.push_back(Change("f/h" + std::to_string(at) + "/1.x").hunk(1, 1, {line}));
@@ -109,7 +149,7 @@ TEST_CASE("files with no changed lines take no place in the windows that pick pa
   std::vector<std::uint32_t> leaders(files.size());
   std::iota(leaders.begin(), leaders.end(), std::uint32_t{});
   leaders.back() = 0;
-  CHECK(content_groups(files, {}) == leaders);
+  CHECK(content_groups(files, changed_words(files, {})) == leaders);
 }
 
 TEST_CASE("when two files score alike with a third, the first by path joins it") {
@@ -128,64 +168,13 @@ TEST_CASE("a word that most base files hold does not join files") {
   CHECK(shown(files, plan(files, sample)) == Shown{"lib/one.cpp", "src/two.cpp"});
 }
 
-TEST_CASE("groups that the change's new imports tie in a loop become one commit") {
-  const std::vector<ChangedFile> files = folders(false, false);
-  CHECK(shown(files) == Shown{"a/1.py a/2.py b/1.py b/2.py"});
-}
-
-TEST_CASE("an import spelled anew ties a loop only through a file no old import reached") {
-  CHECK(shown(spelled({"b/1.py"}, "a/2.py")) == Shown{"a/1.py a/2.py", "b/1.py b/2.py"});
-  CHECK(shown(spelled({"a/2.py", "b/1.py"}, "a/2.py")) == Shown{"a/1.py a/2.py", "b/1.py b/2.py"});
-  CHECK(shown(spelled({"a/2.py"}, "b/1.py")) == Shown{"a/1.py a/2.py b/1.py b/2.py"});
-}
-
-TEST_CASE("an import of a file the change adds is new, though an old import named it") {
-  CHECK(shown({Change("m.py").uses({"n.py"}).used({"n.py"}),
-               Change("n.py").old_mode("").uses({"m.py"})}) == Shown{"m.py n.py"});
-}
-
-TEST_CASE("an import that reaches the files an old import reached ties no loop") {
-  CHECK(shown({Change("a/u.py").tails({"u.py"}).used_tails({"u.py"}),
-               Change("b/u.py").tails({"u.py"}).used_tails({"u.py"}), Change("c.py")}) ==
-        Shown{"a/u.py", "b/u.py", "c.py"});
-}
-
-TEST_CASE("an old import that would close a loop does not order the commits") {
-  const std::vector<ChangedFile> old_back = folders(false, true);
-  CHECK(shown(old_back) == Shown{"b/1.py b/2.py", "a/1.py a/2.py"});
-  CHECK(problems_of(old_back, plan(old_back)) == Problems{});
-  const std::vector<ChangedFile> old_forth = folders(true, false);
-  CHECK(shown(old_forth) == Shown{"a/1.py a/2.py", "b/1.py b/2.py"});
-  CHECK(problems_of(old_forth, plan(old_forth)) == Problems{});
-  const std::vector<ChangedFile> both_old = folders(true, true);
-  CHECK(shown(both_old) == Shown{"a/1.py a/2.py", "b/1.py b/2.py"});
-  CHECK(problems_of(both_old, plan(both_old)) == Problems{});
-}
-
-TEST_CASE("an old import that would close a loop is no problem, with a file left out") {
-  std::vector<ChangedFile> files = folders(false, true);
-  files.insert(files.begin(), Change("c/left.py").hunk(1, 1, {"+alone"}));
-  Plan planned = placed({0, 0, 0, 1, 1});
-  CHECK(problems_of(files, planned) == Problems{});
-  planned.spots[0] = {Spot{.held = Held::left_out}};
-  CHECK(problems_of(files, planned) == Problems{.left_out_ids = {"c/left.py:1"}});
-}
-
-TEST_CASE("an old import into a file joined by its folder and words closes a loop too") {
-  CHECK(shown({Change("a/code.py").hunk(1, 1, {"+rare_word"}).uses({"b/x.py"}),
-               Change("b/x.py").hunk(1, 1, {"+other"}).uses({"c/img.png"}).used({"c/img.png"}),
-               Change("c/notes.txt").code(false).hunk(1, 1, {"+rare_word"}),
-               Change("c/img.png").code(false).binary(true)}) ==
-        Shown{"b/x.py", "a/code.py c/img.png c/notes.txt"});
-  CHECK(shown({Change("a/code.py").hunk(1, 1, {"+rare_word"}).uses({"b/x.py"}),
-               Change("b/x.py").hunk(1, 1, {"+other"}).uses({"c/notes.txt"}).used({"c/notes.txt"}),
-               Change("c/img.png").code(false).binary(true),
-               Change("c/notes.txt").code(false).hunk(1, 1, {"+rare_word"})}) ==
-        Shown{"b/x.py", "a/code.py c/img.png c/notes.txt"});
-}
-
-TEST_CASE("an old import that closes no loop still orders the commits") {
-  CHECK(shown({Change("m.py").hunk(1, 1).uses({"n.py"}).used({"n.py"}),
-               Change("n.py").hunk(1, 1)}) == Shown{"n.py", "m.py"});
+TEST_CASE("groups whose files wait for each other in a loop become one commit") {
+  const Change one = Change("a/1.py").hunk(1, 1, {"+green red"}).uses({"b/1.py"});
+  const Change two = Change("a/2.py").hunk(1, 1, {" ignored", "+blue green", "-red"});
+  const Change three = Change("b/1.py").hunk(1, 1, {"+cat dog"});
+  const Change four = Change("b/2.py").hunk(1, 1, {"-cat cow", "+dog"});
+  CHECK(shown({one, two, three, four}) == Shown{"b/1.py b/2.py", "a/1.py a/2.py"});
+  CHECK(shown({one, two, three, Change(four).uses({"a/2.py"})}) ==
+        Shown{"a/1.py a/2.py b/1.py b/2.py"});
 }
 }

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <map>
 #include <ranges>
 #include <set>
 #include <span>
@@ -17,10 +18,10 @@
 
 namespace pickygit {
 namespace {
-using plan_detail::indexes;
 constexpr std::size_t window = 8;
 constexpr std::size_t rarest = 32;
-constexpr double threshold = 0.18 * 65536.0 * 65536.0;
+constexpr double joining_percent = 54.0;
+constexpr double fewest_bits = 3.0;
 constexpr std::uint64_t common_above_one_in = 16;
 
 struct Group {
@@ -46,11 +47,8 @@ std::vector<std::vector<std::uint32_t>> postings_of(const std::vector<Group>& gr
   std::vector<std::vector<std::uint32_t>> postings(keys);
   for (const std::uint32_t at : live) {
     std::vector<std::uint32_t> shared;
-    for (const auto& entry : groups[at].entries) {
-      if (holders[entry.first] > 1) {
-        shared.push_back(entry.first);
-      }
-    }
+    std::ranges::copy_if(groups[at].entries | std::views::keys, std::back_inserter(shared),
+                         [&holders](std::uint32_t key) { return holders[key] > 1; });
     std::ranges::sort(shared, {},
                       [&holders](std::uint32_t key) { return std::pair{holders[key], key}; });
     shared.resize(std::min(shared.size(), rarest));
@@ -72,19 +70,19 @@ std::vector<Pair> scored(const std::vector<Group>& groups, std::span<const std::
       }
     }
   }
+  const double bits = std::max(fewest_bits, static_cast<double>(std::bit_width(groups.size())));
+  const double least = joining_percent * 65536.0 * 65536.0 / (100.0 * bits);
   std::vector<Pair> pairs;
   for (const auto& [first, second] : proposed) {
     const double value =
         static_cast<double>(dot_of(groups[first].entries, groups[second].entries)) /
         static_cast<double>(groups[first].files * groups[second].files);
-    if (value >= threshold) {
+    if (value >= least) {
       pairs.push_back(Pair{.value = value, .first = first, .second = second});
     }
   }
-  std::ranges::sort(pairs, [](const Pair& one, const Pair& other) {
-    return std::tuple{other.value, one.first, one.second} <
-           std::tuple{one.value, other.first, other.second};
-  });
+  std::ranges::sort(
+      pairs, {}, [](const Pair& pair) { return std::tuple{-pair.value, pair.first, pair.second}; });
   return pairs;
 }
 
@@ -96,8 +94,6 @@ std::vector<std::uint32_t> merged(std::vector<Group>& groups, std::span<std::uin
   for (const Pair& pair : pairs) {
     paired[pair.first] = true;
     paired[pair.second] = true;
-  }
-  for (const Pair& pair : pairs) {
     if (!busy[pair.first] && !busy[pair.second]) {
       busy[pair.first] = true;
       busy[pair.second] = true;
@@ -114,34 +110,33 @@ std::vector<std::uint32_t> merged(std::vector<Group>& groups, std::span<std::uin
   return left;
 }
 
-std::vector<std::string> changed_words(const ChangedFile& file) {
-  std::string text;
+Said said_in(const ChangedFile& file, std::size_t shortest = 3) {
+  Said said;
+  const auto beside = [](auto& one, auto& two) { return (one[0] == ' ') == (two[0] == ' '); };
   for (const Hunk& hunk : file.diff.hunks) {
-    for (const std::string& line : hunk.lines) {
-      if (line.starts_with('+') || (line.starts_with('-') && !file.whole)) {
-        text += line;
+    for (const auto run : hunk.lines | std::views::chunk_by(beside)) {
+      std::map<std::string, std::string> sides;
+      for (const std::string& line : run) {
+        sides[line.substr(0, 1)] += line;
       }
+      const std::set<std::string> gone = words_in(file.whole ? "" : sides["-"], shortest);
+      const std::set<std::string> come = words_in(sides["+"], shortest);
+      said.words.insert(gone.begin(), gone.end());
+      said.words.insert(come.begin(), come.end());
+      said.edits.insert(only_in(gone, come) + only_in(come, gone));
     }
   }
-  return words_in(text);
-}
-
-bool common(const Documents& documents, const std::string& word) {
-  return documents.count / common_above_one_in >= 2 &&
-         holding_of(documents, word) * common_above_one_in > documents.count;
+  said.edits.erase("~~");
+  return said;
 }
 }
 
 Interned interned(std::span<const Weights> files) {
   std::vector<std::string_view> keys;
-  for (const Weights& file : files) {
-    for (const auto& entry : file) {
-      keys.emplace_back(entry.first);
-    }
+  for (const auto& entry : files | std::views::join) {
+    keys.emplace_back(entry.first);
   }
-  std::ranges::sort(keys);
-  const auto repeated = std::ranges::unique(keys);
-  keys.erase(repeated.begin(), repeated.end());
+  sort_once(keys);
   Interned found{.files = {}, .keys = keys.size()};
   for (const Weights& file : files) {
     Entries& entries = found.files.emplace_back();
@@ -180,32 +175,49 @@ std::vector<std::uint32_t> groups_of(std::span<const Weights> files) {
   return leader;
 }
 
+std::string only_in(const std::set<std::string>& words, const std::set<std::string>& others) {
+  std::string only = "~";
+  for (const std::string& word : words) {
+    only += others.contains(word) ? "" : " " + word;
+  }
+  return only;
+}
+
 bool content_file(const ChangedFile& file) {
-  return !file.binary && !file.link && !file.diff.hunks.empty();
+  return !file.binary && !file.link && !file.large && !file.diff.hunks.empty();
+}
+
+Documents changed_words(std::span<const ChangedFile> files, std::span<const std::string> sample) {
+  Documents changed;
+  for (const ChangedFile& file : files | std::views::filter(content_file)) {
+    const Said said = said_in(file, 2);
+    changed.count += std::ranges::any_of(said.words, [](auto& word) { return word.size() >= 3; });
+    for (const std::string& word : said.words) {
+      ++changed.holding[word];
+    }
+  }
+  const auto words = changed.holding | std::views::keys;
+  return sample.empty()
+             ? changed
+             : documents_of(std::vector<std::string_view>(sample.begin(), sample.end()),
+                            std::vector<std::string>(words.begin(), words.end()), Letters::folded);
 }
 
 std::vector<std::uint32_t> content_groups(std::span<const ChangedFile> files,
-                                          std::span<const std::string> sample) {
+                                          const Documents& documents) {
   std::vector<std::uint32_t> changed;
-  for (const std::uint32_t at : indexes(files.size())) {
-    if (content_file(files[at])) {
-      changed.push_back(at);
-    }
-  }
+  std::ranges::copy_if(plan_detail::indexes(files.size()), std::back_inserter(changed),
+                       [&files](std::uint32_t at) { return content_file(files[at]); });
   std::ranges::stable_sort(changed, {}, [&files](std::uint32_t at) -> const std::string& {
     return files[at].diff.new_path;
   });
-  std::vector<std::vector<std::string>> words;
-  for (const std::uint32_t at : changed) {
-    words.push_back(changed_words(files[at]));
-  }
-  const Documents documents = documents_of(sample, words);
-  for (std::vector<std::string>& list : words) {
-    std::erase_if(list, [&documents](const std::string& word) { return common(documents, word); });
-  }
   std::vector<Weights> weights;
-  for (const std::size_t at : std::views::iota(std::size_t{}, changed.size())) {
-    weights.push_back(weights_of(files[changed[at]].diff.new_path, words[at], documents));
+  for (const std::uint32_t at : changed) {
+    Said said = said_in(files[at]);
+    std::erase_if(said.words, [&documents](const std::string& word) {
+      return common(documents, word, documents.count / common_above_one_in);
+    });
+    weights.push_back(weights_of(files[at].diff.new_path, said, documents));
   }
   std::vector<std::uint32_t> group = plan_detail::index_list(files.size());
   const std::vector<std::uint32_t> leaders = groups_of(weights);

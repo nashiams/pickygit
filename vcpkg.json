@@ -1,19 +1,13 @@
 {
   "name": "pickygit",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "license": "MIT",
   "dependencies": [
     "approval-tests-cpp",
     "doctest",
     "ftxui",
     "nlohmann-json",
-    "reproc",
-    "tree-sitter",
-    "tree-sitter-cpp",
-    "tree-sitter-go",
-    "tree-sitter-python",
-    "tree-sitter-rust",
-    "tree-sitter-typescript"
+    "reproc"
   ],
   "builtin-baseline": "5cad5d02c2d9e42995c440b56e9a99a9e164fe05"
 }

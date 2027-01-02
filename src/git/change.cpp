@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <limits>
 #include <map>
-#include <optional>
 #include <random>
 #include <ranges>
 #include <span>
@@ -25,9 +25,7 @@ namespace pickygit {
 namespace {
 struct Asked {
   std::vector<std::string> blobs{};
-  std::vector<std::pair<std::size_t, bool>> texts{};
-  std::vector<std::string> sizes{};
-  std::vector<std::size_t> sized{};
+  std::vector<std::pair<std::size_t, bool>> sides{};
   std::vector<std::string> paths{};
 };
 
@@ -68,22 +66,14 @@ Result<void> copy_index(const Repo& repo, const std::string& name) {
   return {};
 }
 
-struct Sampled {
-  std::vector<std::string> ids{};
-  std::vector<std::uint64_t> sizes{};
-};
-
-Sampled sampled_of(std::string_view answer) {
-  Sampled listed;
+std::vector<std::uint64_t> sizes_of(std::string_view answer) {
+  std::vector<std::uint64_t> sizes;
   for (const auto line : std::views::split(answer, '\n')) {
     const std::string_view entry(line.begin(), line.end());
-    const std::optional<std::uint32_t> size = to_number(entry.substr(entry.rfind(' ') + 1));
-    if (size) {
-      listed.ids.push_back(std::string(entry.substr(0, entry.find(' '))) + "\n");
-      listed.sizes.push_back(*size);
-    }
+    sizes.push_back(to_number<std::uint64_t>(entry.substr(entry.rfind(' ') + 1))
+                        .value_or((std::numeric_limits<std::uint64_t>::max)()));
   }
-  return listed;
+  return sizes;
 }
 
 std::vector<std::string> paired(const Uncommitted& change, std::vector<std::string> args) {
@@ -106,14 +96,10 @@ Asked ask(std::span<const FileDiff> files, std::map<std::string_view, Listed> li
     std::ranges::copy(file.raw, texts[at].raw.begin());
     for (const auto& [mode, id, side] :
          {std::tuple(new_mode, new_id, true), std::tuple(old_mode, old_id, false)}) {
-      if (!file.binary && stored(mode, id)) {
-        asked.blobs.push_back(std::string(id) + "\n");
-        asked.texts.emplace_back(at, side);
+      if (stored(mode, id) && (side || !file.binary)) {
+        asked.blobs.push_back((file.binary ? "info " : "contents ") + std::string(id) + "\n");
+        asked.sides.emplace_back(at, side);
       }
-    }
-    if (stored(new_mode, new_id)) {
-      asked.sizes.push_back(std::string(new_id) + "\n");
-      asked.sized.push_back(at);
     }
     asked.paths.push_back(files[at].new_path + '\0');
   }
@@ -174,24 +160,19 @@ Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& ch
   }
   std::vector<FileText> texts(files.size());
   const Asked asked = ask(files, listed_of(*out), texts);
-  return repo.git.exchange({"cat-file", "--batch"}, asked.blobs, Answer::object)
-      .and_then([&](std::vector<std::string> answers) {
+  return repo.git.exchange({"cat-file", "--batch-command"}, asked.blobs, Answer::object)
+      .and_then([&](std::vector<std::string> answers) -> Result<std::vector<std::string>> {
         for (std::size_t at = 0; at < answers.size(); ++at) {
-          const auto [file, side] = asked.texts[at];
-          keep_body(answers[at]);
-          (side ? texts[file].new_text : texts[file].old_text) = std::move(answers[at]);
-        }
-        return repo.git.exchange({"cat-file", "--batch-check"}, asked.sizes, Answer::line);
-      })
-      .and_then([&](const std::vector<std::string>& answers) -> Result<std::vector<std::string>> {
-        for (std::size_t at = 0; at < answers.size(); ++at) {
-          std::string_view header = answers[at];
-          header.remove_suffix(1);
+          const auto [file, side] = asked.sides[at];
+          FileText& text = texts[file];
+          const std::string header = answers[at].substr(0, answers[at].find('\n'));
           const auto bytes = to_number<std::uint64_t>(header.substr(header.rfind(' ') + 1));
-          if (!bytes) {
-            return refuse("git cat-file failed: " + std::string(header));
+          if (side && !bytes) {
+            return refuse("git cat-file failed: " + header);
           }
-          texts[asked.sized[at]].new_bytes = *bytes;
+          text.new_bytes = side ? *bytes : text.new_bytes;
+          keep_body(answers[at]);
+          (side ? text.new_text : text.old_text) = std::move(answers[at]);
         }
         return repo.git.exchange({"check-attr", "-z", "--stdin", "filter"}, asked.paths,
                                  Answer::attribute);
@@ -206,37 +187,42 @@ Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& ch
       });
 }
 
-Result<std::vector<std::string>> read_sample(const Repo& repo, const Uncommitted& change) {
+Result<Sample> read_sample(const Repo& repo, const Uncommitted& change) {
   const Result<std::string> tree = repo.git.run({"ls-tree", "-r", "-z", change.base});
   if (!tree) {
     return std::unexpected(tree.error());
   }
+  Sample sample{};
   std::vector<std::string> blobs;
   for (const auto entry : std::views::split(*tree, '\0')) {
-    const std::string_view head(entry.begin(), std::ranges::find(entry, '\t'));
+    const std::string_view line(entry.begin(), entry.end());
+    const std::string_view head = line.substr(0, line.find('\t'));
     const std::size_t type = head.find(' ') + 1;
     const std::size_t id = head.find(' ', type) + 1;
     if (head.substr(type, id - type) == "blob ") {
       blobs.push_back(std::string(head.substr(id)) + "\n");
+      sample.paths.emplace_back(line.substr(head.size() + 1));
     }
   }
+  const std::vector<std::size_t> picks = sample_picks(blobs.size());
   std::string picked;
-  for (const std::size_t at : sample_picks(blobs.size())) {
+  for (const std::size_t at : picks) {
     picked += blobs[at];
   }
   const Result<std::string> sizes = repo.git.run({"cat-file", "--batch-check"}, picked);
   if (!sizes) {
     return std::unexpected(sizes.error());
   }
-  const Sampled listed = sampled_of(*sizes);
   std::vector<std::string> kept;
-  for (const std::size_t at : sample_within(listed.sizes)) {
-    kept.push_back(listed.ids[at]);
+  for (const std::size_t at : sample_within(sizes_of(*sizes))) {
+    sample.picked.push_back(picks[at]);
+    kept.push_back(blobs[picks[at]]);
   }
   return repo.git.exchange({"cat-file", "--batch"}, kept, Answer::object)
-      .transform([](std::vector<std::string> answers) {
+      .transform([&sample](std::vector<std::string> answers) {
         std::ranges::for_each(answers, keep_body);
-        return answers;
+        sample.texts = std::move(answers);
+        return std::move(sample);
       });
 }
 }

@@ -116,9 +116,9 @@ TEST_CASE("what is unplaced or left out counts in the total and in no commit") {
         Counts{.total = {.files = 3, .lines = 7}, .commits = {{.files = 2, .lines = 4}}});
 }
 
-TEST_CASE("a commit is mechanical when all it holds are assets or config beside them") {
-  const std::vector<ChangedFile> mixed{asset("img/logo.png"), config("img/about.txt"),
-                                       config("a.json"), config("b.json"), Change("c.cpp")};
+TEST_CASE("a commit is mechanical when all it holds are assets or links beside them") {
+  const std::vector<ChangedFile> mixed{asset("img/logo.png"), Change("img/latest").link(true),
+                                       config("img/about.txt"), config("b.json"), Change("c.cpp")};
   Plan planned = placed({0, 1, 2, 3, 1});
   CHECK(mechanical(mixed, planned) == std::vector<bool>{true, false, false, false});
   planned = placed({0, 1, 0, 0, 0});

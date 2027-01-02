@@ -64,7 +64,7 @@ TEST_CASE("a binary counts no lines and its new size, and a deleted binary no by
                                         .commits = {{.files = 1, .lines = 0}}});
 }
 
-TEST_CASE("binary decides lines and binary counts, whether a grammar parses the file or not") {
+TEST_CASE("a binary file counts its bytes and no lines, and any other file counts its lines") {
   CHECK(counted({config("a.json").hunk(1, 1, {"-a", "+b"})}) ==
         Counts{.total = {.files = 1, .lines = 2},
                .binary_files = 0,
@@ -77,9 +77,9 @@ TEST_CASE("binary decides lines and binary counts, whether a grammar parses the 
                .commits = {{.files = 1, .lines = 0}}});
 }
 
-TEST_CASE("a commit counts the lines of every file in it, its tests included") {
-  CHECK(counted({Change("src/x_test.cpp").uses({"src/x.cpp"}).hunk(1, 1, {"+one", "+two", "-c"}),
-                 Change("src/x.cpp").hunk(1, 1, {"-one", "+two"})}) ==
+TEST_CASE("a commit counts the lines of every file in it") {
+  CHECK(counted({Change("src/a_word.cpp").hunk(1, 1, {"+shared_name", "+other_word", "-gone_word"}),
+                 Change("src/b_word.cpp").hunk(1, 1, {"-shared_name", "+other_word"})}) ==
         Counts{.total = {.files = 2, .lines = 5},
                .binary_files = 0,
                .binary_bytes = 0,
@@ -92,10 +92,10 @@ TEST_CASE("each commit counts its own files and lines, and the totals add them u
   CHECK(counted(files) == Counts{.total = {.files = 7, .lines = 12},
                                  .binary_files = 3,
                                  .binary_bytes = 3048,
-                                 .commits = {{.files = 3, .lines = 0},
-                                             {.files = 1, .lines = 3},
+                                 .commits = {{.files = 1, .lines = 3},
                                              {.files = 1, .lines = 5},
                                              {.files = 1, .lines = 2},
+                                             {.files = 3, .lines = 0},
                                              {.files = 1, .lines = 2}}});
 }
 }

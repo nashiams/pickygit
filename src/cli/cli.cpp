@@ -8,7 +8,6 @@
 #include "apply/preparation.hpp"
 #include "cli/cli.hpp"
 #include "core/base.hpp"
-#include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/problems.hpp"
 #include "core/version.hpp"
@@ -34,14 +33,12 @@ int to_stdout(const std::string& text, bool good = true) {
 
 int print_json(const Session& session, bool applies) {
   const Changeset& changes = session.changes();
-  const Links links = links_of(changes.files);
   const Problems found =
-      problems(changes.files, slots_of(changes.files), session.saved().plan, links);
-  const bool sound = found == Problems{.left_out_ids = found.left_out_ids};
+      problems(changes.files, slots_of(changes.files), session.saved().plan, changes.links);
   if (!applies) {
-    return to_stdout(plan_json(changes, session.saved(), found, links), sound);
+    return to_stdout(plan_json(changes, session.saved(), found), sound(found));
   }
-  const Result<Progress> run = dry_run(session, sound);
+  const Result<Progress> run = dry_run(session, sound(found));
   return run ? to_stdout(dry_run_json(found, *run),
                          run->stage == Stage::ready && run->problems.empty())
              : refused(run.error());

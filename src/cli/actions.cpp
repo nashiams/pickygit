@@ -44,8 +44,8 @@ ApplyProblem told(const Refusal& problem) {
 
 void show_plan(const Session& session, State& state) {
   const Changeset& changes = session.changes();
-  state = reopened(std::move(state), changes.files, slots_of(changes.files), session.saved().plan,
-                   changes.style);
+  state = reopened(std::move(state), changes.files, changes.links, slots_of(changes.files),
+                   session.saved().plan, changes.style);
 }
 
 Result<void> shown(const Session& session, State& state, const Result<void>& taken) {

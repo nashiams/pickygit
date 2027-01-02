@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -7,22 +8,30 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/diff/diff.hpp"
-#include "core/imports/imports.hpp"
 namespace pickygit {
+struct Documents;
+template <typename Item>
+void sort_once(std::vector<Item>& items) {
+  std::ranges::sort(items);
+  const auto repeated = std::ranges::unique(items);
+  items.erase(repeated.begin(), repeated.end());
+}
+struct Links;
+using NameCounts = std::vector<std::pair<std::string, std::int64_t>>;
 struct ChangedFile {
   FileDiff diff{};
-  bool code{};
   bool binary{};
   bool link{};
   bool whole{};
-  std::vector<Import> imports{};
-  std::vector<Import> old_imports{};
+  bool large{};
   std::uint64_t new_bytes{};
-  std::optional<Language> language{};
-  std::optional<Language> old_language{};
+  bool test{};
+  std::vector<std::string> name{};
+  NameCounts names{};
 };
 struct Piece {
   std::uint32_t slot{};
@@ -53,7 +62,7 @@ struct Plan {
   std::vector<std::vector<Spot>> spots{};
   bool operator==(const Plan&) const = default;
 };
-Plan plan(std::span<const ChangedFile> files, std::span<const std::string> sample = {});
+Plan plan(std::span<const ChangedFile> files, const Documents& documents, const Links& links);
 std::vector<bool> mechanical(std::span<const ChangedFile> files, const Plan& planned);
 struct Count {
   std::uint64_t files{};
@@ -69,7 +78,6 @@ struct Counts {
 };
 Counts count(std::span<const ChangedFile> files, const Plan& planned);
 namespace plan_detail {
-enum class Place { first, middle, last };
 using Graph = std::vector<std::vector<std::uint32_t>>;
 inline auto indexes(std::size_t first, std::size_t end) {
   return std::views::iota(static_cast<std::uint32_t>(first), static_cast<std::uint32_t>(end));
@@ -86,10 +94,9 @@ bool brings_path(const FileDiff& diff);
 auto inside(auto& paths, const std::string& folder) {
   return std::ranges::subrange(paths.lower_bound(folder + "/"), paths.lower_bound(folder + "0"));
 }
-Place place_of(const ChangedFile& file);
+bool migration(const ChangedFile& file);
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other);
 void flatten(std::span<std::uint32_t> group);
-bool is_test(const ChangedFile& file);
 std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile> files);
 }
 }

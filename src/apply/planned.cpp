@@ -11,7 +11,6 @@
 #include "core/apply/steps.hpp"
 #include "core/diff/diff.hpp"
 #include "core/json/plan_json.hpp"
-#include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/problems.hpp"
@@ -42,17 +41,16 @@ Result<std::map<std::uint32_t, BothTexts>> texts_of(const Session& planned,
 }
 
 bool can_apply(const Session& planned) {
-  const std::vector<ChangedFile>& files = planned.changes().files;
+  const Changeset& changes = planned.changes();
   const Plan& plan = planned.saved().plan;
-  const Problems found = problems(files, slots_in(planned), plan, links_of(files));
-  return !plan.commits.empty() && found == Problems{.left_out_ids = found.left_out_ids};
+  const Problems found = problems(changes.files, slots_in(planned), plan, changes.links);
+  return !plan.commits.empty() && sound(found);
 }
 
 std::vector<std::string> messages_of(const Session& planned) {
   const Changeset& changes = planned.changes();
   const Plan& plan = planned.saved().plan;
-  std::vector<std::string> messages =
-      drafts(changes.files, holdings(changes.files, slots_in(planned), plan), changes.style);
+  std::vector<std::string> messages = drafts(changes.files, slots_in(planned), plan, changes.style);
   for (std::size_t at = 0; at < messages.size(); ++at) {
     const Commit& commit = plan.commits[at];
     messages[at] = (commit.title.empty() ? messages[at] : commit.title) +

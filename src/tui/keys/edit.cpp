@@ -116,13 +116,13 @@ std::vector<Place> places(const State& state, const Mark& first) {
   const Spot from = spot_at(state.planned, first);
   const auto count = static_cast<std::uint32_t>(state.plan.size());
   const std::uint32_t here = from.held == Held::commit ? from.commit : count;
-  const std::vector<std::uint32_t> imported =
-      here < count ? state.plan[here].facts.imports : std::vector<std::uint32_t>{};
+  const std::vector<std::uint32_t> needed =
+      here < count ? state.plan[here].facts.needs : std::vector<std::uint32_t>{};
   std::vector<std::uint32_t> commits{};
   std::ranges::copy_if(plan_detail::indexes(count), std::back_inserter(commits),
                        [here](std::uint32_t commit) { return commit != here; });
   std::ranges::sort(commits, {}, [&](std::uint32_t commit) {
-    return std::tuple(!std::ranges::binary_search(imported, commit),
+    return std::tuple(!std::ranges::binary_search(needed, commit),
                       std::max(commit, here) - std::min(commit, here), commit);
   });
   std::vector<Place> out{};
@@ -131,7 +131,7 @@ std::vector<Place> places(const State& state, const Mark& first) {
                    .to = {.held = Held::commit, .commit = commit}});
   }
   const std::string fresh = here < count ? "below " + numbered(here) : std::string("on top");
-  out.insert(out.begin() + static_cast<std::ptrdiff_t>(imported.size()),
+  out.insert(out.begin() + static_cast<std::ptrdiff_t>(needed.size()),
              {Place{"Move to a new commit " + fresh, {.commit = here}, true},
               Place{"Move back to Files (unassigned)", {.held = Held::unplaced}, false},
               Place{"Leave out (stays uncommitted)", {.held = Held::left_out}, false}});

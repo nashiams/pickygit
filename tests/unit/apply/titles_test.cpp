@@ -51,8 +51,8 @@ TEST_CASE("a hook that refuses every title is heard for each commit, and nothing
   const std::string head = head_of(repo.path());
   const Preparation preparation = prepared(session);
   const Progress& progress = preparation.progress();
-  CHECK(progress.done == 6);
-  CHECK(progress.all == 6);
+  CHECK(progress.done == 5);
+  CHECK(progress.all == 5);
   std::vector<std::string> heard{};
   for (const Refusal& refusal : progress.problems) {
     CHECK(refusal.commit == heard.size());
@@ -62,9 +62,10 @@ TEST_CASE("a hook that refuses every title is heard for each commit, and nothing
                                 std::to_string(refusal.commit + 1) + ".log"));
     heard.push_back(refusal.lines[0]);
   }
-  CHECK(heard == std::vector<std::string>{"no: Update test", "no: Update .golangci",
-                                          "no: Update completions_test", "no: Update completions",
-                                          "no: Update md_docs", "no: Update yaml_docs"});
+  CHECK(heard ==
+        std::vector<std::string>{"no: Update golangci in test", "no: Update unused in .golangci",
+                                 "no: Update flagErr in completions", "no: Add Fprintf to md_docs",
+                                 "no: Update ShorthandDeprecated in yaml_docs"});
   const Result<std::string> result = apply(session, preparation);
   REQUIRE(!result);
   CHECK(result.error().exit == Exit::problems);
@@ -74,12 +75,12 @@ TEST_CASE("a hook that refuses every title is heard for each commit, and nothing
 TEST_CASE("a hook that refuses one title stops the apply but not the other checks") {
   const Folder repo = own_change();
   hooked(repo.path(), "commit-msg",
-         "echo x >> .git/ran\nif grep -q '^Update completions$' \"$1\"; then exit 1; fi\n");
+         "echo x >> .git/ran\nif grep -q ' in completions$' \"$1\"; then exit 1; fi\n");
   const Preparation preparation = prepared(opened(repo.path()));
   REQUIRE(preparation.progress().problems.size() == 1);
-  CHECK(preparation.progress().problems[0].commit == 3);
+  CHECK(preparation.progress().problems[0].commit == 2);
   CHECK(preparation.progress().problems[0].lines == std::vector<std::string>{"exit 1"});
-  CHECK(file_text(repo.path() + "/.git/ran") == "x\nx\nx\nx\nx\nx\n");
+  CHECK(file_text(repo.path() + "/.git/ran") == "x\nx\nx\nx\nx\n");
 }
 
 TEST_CASE("a hook that kills itself counts as it does for git commit") {
@@ -231,7 +232,7 @@ TEST_CASE("a preparation warns of what an apply would do that may not be meant")
   const Preparation loose = prepared(session);
   CHECK(loose.progress().warnings ==
         std::vector<std::string>{"HEAD is detached: the commits go on no branch",
-                                 "draft titles left: 5", "files left out, whole or in part: 1",
+                                 "draft titles left: 4", "files left out, whole or in part: 1",
                                  "no build check: git config pickygit.check \"<command>\""});
   CHECK(loose.progress().command.empty());
   CHECK(!loose.progress().signs);
@@ -243,6 +244,15 @@ TEST_CASE("nothing to warn of gives no warning but the missing build check") {
   took(session, Edit{Reword{.commit = 0, .title = "fix: one"}});
   CHECK(prepared(session).progress().warnings ==
         std::vector<std::string>{"no build check: git config pickygit.check \"<command>\""});
+}
+
+TEST_CASE("a plan that has commits and a piece in none of them is not prepared") {
+  const Folder repo = one_file();
+  write_file(repo.path() + "/b.txt", "b\n");
+  Session session = opened(repo.path());
+  took(session, Edit{Move{.pieces = {Piece{.slot = 0}}, .to = unplaced}});
+  CHECK_FALSE(session.saved().plan.commits.empty());
+  CHECK(failed(session).exit == Exit::problems);
 }
 
 TEST_CASE("a plan with problems, without commits or of older files is not prepared") {

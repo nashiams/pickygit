@@ -8,6 +8,7 @@
 
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
+#include "core/group/group.hpp"
 #include "git/repo.hpp"
 namespace pickygit {
 inline constexpr int plan_context = 3;
@@ -29,6 +30,6 @@ struct FileText {
 Result<Uncommitted> read_change(const Repo& repo);
 Result<std::vector<FileText>> read_files(const Repo& repo, const Uncommitted& change,
                                          std::span<const FileDiff> files);
-Result<std::vector<std::string>> read_sample(const Repo& repo, const Uncommitted& change);
+Result<Sample> read_sample(const Repo& repo, const Uncommitted& change);
 Result<std::string> diff_trees(const Repo& repo, const Uncommitted& change, int context);
 }

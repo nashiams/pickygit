@@ -23,6 +23,7 @@ constexpr std::size_t tall_from = 23;
 constexpr std::size_t label_width = 12;
 constexpr std::size_t widest = 64;
 constexpr std::size_t least_rows = 3;
+constexpr std::string_view letters = " msharRAgwbc";
 
 struct Said {
   bool flagged{};
@@ -177,6 +178,19 @@ void sides(Canvas& canvas, const State& state, std::size_t width, std::size_t bo
   plan_list(canvas, {0, status_rows + file_rows, width, plan_rows}, state);
   real_log(canvas, {0, status_rows + file_rows + plan_rows, width, log_rows}, state);
 }
+
+std::string joined(const Canvas& canvas, const auto& shown) {
+  std::vector<std::string> rows(canvas.size.height);
+  for (std::size_t at = 0; at < canvas.cells.size(); ++at) {
+    rows[at / canvas.size.width] += shown(canvas.cells[at]);
+  }
+  std::string out{};
+  for (const std::string& row : rows) {
+    out += row.substr(0, row.find_last_not_of(' ') + 1);
+    out += '\n';
+  }
+  return out;
+}
 }
 
 Canvas drawn(const State& state, Size size) {
@@ -205,10 +219,14 @@ Canvas drawn(const State& state, Size size) {
 }
 
 std::string render(const State& state, Size size) {
-  return tui_detail::text_of(tui_detail::drawn(state, size));
+  return tui_detail::joined(
+      tui_detail::drawn(state, size),
+      [](const tui_detail::Cell& cell) -> const std::string& { return cell.text; });
 }
 
 std::string looks(const State& state, Size size) {
-  return tui_detail::looks_of(tui_detail::drawn(state, size));
+  return tui_detail::joined(tui_detail::drawn(state, size), [](const tui_detail::Cell& cell) {
+    return tui_detail::letters[tui_detail::nth(cell.look)];
+  });
 }
 }

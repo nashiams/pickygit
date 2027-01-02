@@ -1,5 +1,7 @@
+import itertools
 import json
 import os
+import string
 import subprocess
 import sys
 import time
@@ -47,6 +49,9 @@ SHAPES = {
     "go-open-braces-before-a-comment": ("a/a.go", [GO, ("{ ",), "\n// ", ("x",), "\n"]),
 }
 
+FILES = 240
+NAMES = "files-that-name-each-other-and-gain-the-same-words"
+
 
 def text_of(parts, size):
     fixed = sum(len(part) for part in parts if isinstance(part, str))
@@ -58,12 +63,31 @@ def git(folder, *args):
     subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True, env=NAMED)
 
 
+def many_files(repo, size):
+    paths = [f"q{at:03}.x" for at in range(divmod(FILES * size, SIZE)[0])]
+    named = "".join(f"./{path}\n" for path in paths)
+    count = divmod(divmod(size, len(paths))[0] - len(named), 4)[0]
+    words = itertools.islice(itertools.product(string.ascii_letters, repeat=3), count)
+    before = "0\n"
+    after = before + named + " ".join("".join(word) for word in words) + "\n"
+    for path in paths:
+        (repo / path).write_bytes(before.encode())
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "a")
+    for path in paths:
+        (repo / path).write_bytes(after.encode())
+
+
 def prepared(work, name, size):
-    path, parts = SHAPES[name]
     repo = work / f"{name}-{size}"
     corpus.removed(repo)
-    (repo / path).parent.mkdir(parents=True)
+    repo.mkdir(parents=True)
     git(repo, "init", "-q")
+    if name == NAMES:
+        many_files(repo, size)
+        return repo
+    path, parts = SHAPES[name]
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
     text = text_of(parts, size)
     (repo / "README").write_bytes(b"a\n")
     if not name.endswith("-added"):
@@ -119,7 +143,7 @@ def sizes(pickygit, work, name, tries):
 
 def main():
     if len(sys.argv) == 1:
-        print("\n".join(SHAPES))
+        print("\n".join([*SHAPES, NAMES]))
         return
     pickygit, name, work = Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]).resolve()
     work.mkdir(parents=True, exist_ok=True)

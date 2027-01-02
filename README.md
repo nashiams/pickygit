@@ -5,10 +5,11 @@ at a time, change what you don't like, and pickygit writes them to your branch. 
 C++23 and runs the git you already have.
 
 Run `pickygit` with no arguments in a git repository and it plans your uncommitted change. It
-orders the changed files into commits by fixed rules, using the imports in TypeScript, C++, Rust,
-Python and Go files, and groups files that change for one reason by their content. Each commit has
-a draft title in the style of the repository's own commits, and a note with facts pickygit can
-prove. Your branches get no commit until you apply the plan.
+orders the changed files into commits by fixed rules: a file that uses a new name comes after the
+file that brings it, in any language. Files that change for one reason are grouped by their content,
+and a file that clearly changes for two reasons is cut into two commits. Each commit has a draft
+title in the style of the repository's own commits, and a note that says how much it changes and
+which commits it needs. Your branches get no commit until you apply the plan.
 
 ## Review
 
@@ -50,13 +51,29 @@ The main keys; `?` lists the others:
 
 When stdin or stdout is not a terminal, or `TERM` is `dumb`, `pickygit` prints the plan as one line of JSON, schema 2,
 with the titles, notes and problems. It exits with 1 when there are problems, such as a commit
-that imports something a later commit brings, and with 0 otherwise.
+that uses a name a later commit brings, and with 0 otherwise.
+
+### What a plan can't tell
+
+The plan is a proposal made from the text of your change, so read it before you apply it.
+
+- A draft title says what changed and where, not why. Press `r` to write the reason yourself.
+- In a large change, a commit may use something that a later commit brings. `[1] Status` counts the
+  waits that the plan gave up, and a build command in `pickygit.check` builds every commit before
+  any is written.
+- A file that changed for two reasons stays whole when the two parts share words or a section. Move
+  lines between commits yourself then.
+- A cut can separate two places that only a very common word ties together, such as a function's new
+  parameter and the line that calls it, when the function's name stands all over the file. The plan
+  can't see that, so nothing counts it. The same build command finds it.
+- A test whose path doesn't say so, such as a fuzz file beside the code, counts as code.
 
 ## Apply
 
-`m` on the review screen opens the apply popup, and `enter` there writes the planned commits. In a
-terminal, `pickygit apply` opens the review screen with that popup already open. Anywhere else it is
-a dry run, for scripts and agents: it says what an apply would do and never applies.
+`m` on the review screen opens the apply popup. Once it is ready, `enter` there writes the planned
+commits. In a terminal, `pickygit apply` opens the review screen with that popup already open.
+Anywhere else it is a dry run, for scripts and agents: it says what an apply would do and never
+applies.
 
 A dry run gives every title to the repository's `commit-msg` hook, builds the tree of every commit
 and checks that the last one is the same as your files. If you set a build command with
@@ -75,6 +92,7 @@ cleanup. The answer is one line of JSON, shown here over several lines:
     {"n": 1, "kind": "hook", "lines": ["the title needs a scope"], "log": "/work/app/.git/pickygit/apply/logs/title-1.log"},
     {"n": 2, "kind": "build", "lines": ["src/cart.ts:12: error"], "log": "/work/app/.git/pickygit/apply/logs/build-2.log"}
   ],
+  "warnings": [],
   "check": {"cmd": "npm run build", "passed": 2, "failed": 1},
   "next": "a person applies it from the terminal UI"
 }
@@ -89,12 +107,15 @@ cleanup. The answer is one line of JSON, shown here over several lines:
 
 | `kind` | Means | Also has |
 | --- | --- | --- |
-| `order` | the commit imports something a later commit brings | `needs`, that commit's number |
+| `order` | the commit uses a name a later commit brings | `needs`, that commit's number |
 | `left_out` | the commit needs a change that is left out | `hunk` |
 | `unplaced` | a change is in no commit; there is no `n` | `hunk` |
 | `no_commits` | there is nothing to write; there is no `n` | |
 | `hook` | the hook turned the title down, or left the message empty | `lines`, `log` |
 | `build` | the build command failed | `lines`, `log` |
+
+- `warnings` lists the waits that the plan gave up in a loop of more than 16 files, with the same
+  fields as `order`. They don't change the exit code.
 
 `lines` are the last lines the program printed, at most five. If it printed nothing, they say how it
 ended, such as `exit 3`. `log` is the file with everything it printed, which stays until the next
@@ -172,20 +193,49 @@ Each planning rule reads only the changed files and says what it wants: these fi
 or this file waits for that one. No rule sees another's answer. `src/core/plan` and `src/core/order`
 settle them in this order:
 
-1. Files that belong together, by path, asset folder or content, stay in one commit.
-2. A file with a new import waits for the file it imports, and a deleted file waits for the files
-   that stop importing it. If such waits close a loop, the loop becomes one commit.
-3. An import that was there before counts too, unless it would close a loop.
-4. A test file without changed lines never joins other files into one commit. If it imports a
-   changed file outside its own group and rule 3 kept all its imports, it goes with the last file
-   it imports. If rule 3 left one out, as when the test and its file import each other, it goes
-   with the first file that needs it, or with the last file it imports if that comes earlier, but
-   never before a file it still waits for.
+1. Files that belong together stay in one commit: by path, asset folder or content, and a test with
+   the one changed file that has its name. A test that only moved or changed its mode goes with the
+   changed file its text names best.
+2. A file waits for the files whose new names it uses, and a file that loses a name waits for the
+   files that stop using it. If such waits close a loop, the loop becomes one commit.
+   In a loop of more than 16 files, the waits that name a file least clearly are given up first.
 
-Two kinds of commits wait for nothing: one with a migration that stays, and one with only assets or
-config, unless it deletes a file. Among the commits that could come next, assets and config go
-before code and migrations go last, by file name. Then the folder of the commit before, the number
-of files that depend on it, new files before edits, and the path decide.
+A file is a test when a word of its path is `test` or `tests`. If fewer than three files say so, the
+word is learned from the repository: `spec`, when `spec/` holds three names such as `cart_spec` and
+there is a file for each `cart`.
+
+Names come from the text, so the rule is the same in every language. A file waits for another when a
+word on its changed lines is new in the other file, and its text names that file. It also waits for
+a new file that its changed lines name. A path such as `../lib/date` or `lib::date` names a file most
+clearly, then the file's name without its ending, then the name of a folder it lies in. Only the
+files named most clearly count, and a file named in turn just as clearly only if both are named by a
+path. Four kinds of names tie nothing: a word of fewer than three letters, a word that more than one
+in sixteen sampled files of the old tree hold, a word that more than 256 changed files gain, and a
+name that more than 32 changed files go by. When a file's changed lines come to more than 1 MiB,
+nothing on them is compared, not even a path, and the file is never cut. Only its own path counts:
+files that name it come after it when it is new, and before it when it is deleted.
+
+A migration that stays waits for nothing. Among the commits that could come next, migrations go last,
+by file name. Then the folder of the commit before, the number of files that depend on it, new files
+before edits, and the path decide.
+
+Last, a file can be cut. A part of its change gets a commit of its own, right after the file's
+commit, when nothing ties that part to the rest. The rule reads only words and indentation, so it is
+the same in every language. A section is a line with the deeper-indented lines under it. Two changed
+places stay together when one section holds both, when they carry the same edit, when their changed
+lines share a word, or when a changed word of one stands in the other's section. A part that shares
+a word or an edit with another file of its commit stays in that commit; if no part does, the first
+one stays. Three kinds of words tie nothing here: a word of one letter, a word that more than half of
+the sampled files hold, and a word that stands on more than a tenth of the old file's lines and on
+more than three. A longer word that is new to the file always ties.
+
+The file stays whole when it isn't clear: when a part changes nothing inside a section, only a
+section's first line, or only space, case or punctuation. It also stays whole when more than six
+parts would leave it, or when it changed in more than 64 places. A wait holds files together too:
+when one file of a commit waits for another, no file of that commit is cut. When a plan can't keep a
+wait, no file is cut from the commit of the file that waits up to the commit of the file it waits
+for. So a cut never adds a problem to a plan. After this step only you or your agent move lines
+between commits.
 
 ### Calls of git that can run a hook
 

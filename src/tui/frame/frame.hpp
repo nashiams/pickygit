@@ -47,6 +47,4 @@ Area framed(Canvas& canvas, const Area& area, std::string_view title, std::strin
             bool focused = false);
 Line lit(Line line, std::size_t width);
 Line clipped(const std::vector<Span>& spans, std::size_t width);
-std::string text_of(const Canvas& canvas);
-std::string looks_of(const Canvas& canvas);
 }

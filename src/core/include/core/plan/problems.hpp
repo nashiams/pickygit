@@ -21,6 +21,7 @@ struct NeedsLeftOut {
 };
 struct Problems {
   std::vector<OutOfOrder> order{};
+  std::vector<OutOfOrder> warnings{};
   std::vector<std::string> unplaced{};
   std::vector<NeedsLeftOut> left_out{};
   std::vector<std::string> left_out_ids{};
@@ -28,4 +29,5 @@ struct Problems {
 };
 Problems problems(std::span<const ChangedFile> files, std::span<const Slot> slots,
                   const Plan& planned, const Links& links);
+bool sound(const Problems& found);
 }

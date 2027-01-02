@@ -14,17 +14,18 @@
 
 namespace pickygit {
 namespace {
-constexpr std::string_view none = " \u00B7 nothing later depends on it";
+constexpr std::string_view none = " \u00B7 nothing later needs it";
 
 Spot in(std::uint32_t commit) { return Spot{.held = Held::commit, .commit = commit}; }
 
-std::vector<Facts> noted(const std::vector<ChangedFile>& files, const Plan& planned) {
-  return facts(files, holdings(files, slots_of(files), planned), links_of(files));
+std::vector<Facts> noted(const std::vector<Change>& changes, const Plan& planned) {
+  const std::vector<ChangedFile> files = files_of(changes);
+  return facts(files, holdings(files, slots_of(files), planned), links_of(changes), {});
 }
 
-Facts one(const std::vector<ChangedFile>& files) {
+Facts one(const std::vector<Change>& files) {
   const std::vector<Facts> found =
-      noted(files, placed(std::vector<std::uint32_t>(slots_of(files).size(), 0)));
+      noted(files, placed(std::vector<std::uint32_t>(slots_of(files_of(files)).size(), 0)));
   REQUIRE(found.size() == 1);
   return found.front();
 }
@@ -43,13 +44,11 @@ Facts sized(const std::string& line, const std::string& size, bool flag = false)
   return stated;
 }
 
-ChangedFile binary(const std::string& path, std::uint64_t bytes) {
-  return Change(path).old_mode("").code(false).binary(true).bytes(bytes);
+Change binary(const std::string& path, std::uint64_t bytes) {
+  return Change(path).old_mode("").binary(true).bytes(bytes);
 }
 
-ChangedFile gone(const std::string& path) {
-  return Change(path).new_mode("").hunk(1, 0, {"-a", "-b"});
-}
+Change gone(const std::string& path) { return Change(path).new_mode("").hunk(1, 0, {"-a", "-b"}); }
 }
 
 TEST_CASE("a commit changes existing lines, or only adds lines") {
@@ -65,7 +64,7 @@ TEST_CASE("deleted files are counted in the commit that ends them, not as change
   CHECK(one({gone("a.cpp"), gone("b.cpp")}) == alone("deletes 2 files", true));
   CHECK(one({gone("a.cpp"), Change("c.cpp").hunk(1, 1, {"-a", "+b"})}) ==
         closely("deletes 1 file \u00B7 changes 1 existing line", true));
-  CHECK(one({Change("x.txt").new_mode("").code(false)}) == alone("deletes 1 file", true));
+  CHECK(one({Change("x.txt").new_mode("")}) == alone("deletes 1 file", true));
   Plan made = placed({0});
   made.commits.resize(2);
   made.spots[0] = {in(0), in(1)};
@@ -79,7 +78,7 @@ TEST_CASE("deleted files are counted in the commit that ends them, not as change
 }
 
 TEST_CASE("with no line changed: renames, then mode changes, then empty files") {
-  CHECK(one({Change("b.txt").from("a.txt").code(false)}) == alone("renames 1 file"));
+  CHECK(one({Change("b.txt").from("a.txt")}) == alone("renames 1 file"));
   CHECK(one({Change("b.txt").from("a.txt"), Change("d.txt").from("c.txt")}) ==
         alone("renames 2 files"));
   CHECK(one({Change("b.sh").from("a.sh").new_mode("100755")}) == alone("renames 1 file"));
@@ -88,8 +87,8 @@ TEST_CASE("with no line changed: renames, then mode changes, then empty files") 
   CHECK(one({Change("run.sh").new_mode("100755")}) == alone("changes the mode of 1 file"));
   CHECK(one({Change("a.sh").new_mode("100755"), Change("b.sh").new_mode("100755")}) ==
         alone("changes the mode of 2 files"));
-  CHECK(one({Change("x.txt").old_mode("").code(false)}) == alone("adds 1 empty file"));
-  CHECK(one({Change("x.txt").old_mode("").code(false), Change("y.txt").old_mode("").code(false)}) ==
+  CHECK(one({Change("x.txt").old_mode("")}) == alone("adds 1 empty file"));
+  CHECK(one({Change("x.txt").old_mode(""), Change("y.txt").old_mode("")}) ==
         alone("adds 2 empty files"));
 }
 
@@ -108,17 +107,15 @@ TEST_CASE("binary files are counted with their size in KB, then in MB once it ro
         sized("2 binary files, ", "1.0 MB", true));
   CHECK(one({binary("a.png", 51), Change("b.cpp").hunk(1, 1, {"+a"})}) ==
         sized("only adds lines \u00B7 1 binary file, ", "0.0 KB"));
-  CHECK(one({Change("a.png").code(false).binary(true).bytes(1178)}) ==
-        sized("1 binary file, ", "1.2 KB"));
+  CHECK(one({Change("a.png").binary(true).bytes(1178)}) == sized("1 binary file, ", "1.2 KB"));
 }
 
 TEST_CASE("a migration is flagged, and a new one says so in the commit that creates it") {
-  const ChangedFile created =
-      Change("db/migrations/1.sql").old_mode("").code(false).hunk(0, 1, {"+a", "+b"});
+  const Change created = Change("db/migrations/1.sql").old_mode("").hunk(0, 1, {"+a", "+b"});
   CHECK(one({created}) == alone("new migration \u00B7 only adds lines", true));
-  CHECK(one({Change("db/migrations/1.sql").code(false).hunk(1, 1, {"-a", "+b"})}) ==
+  CHECK(one({Change("db/migrations/1.sql").hunk(1, 1, {"-a", "+b"})}) ==
         closely("changes 1 existing line", true));
-  CHECK(one({Change("db/migrations/1.sql").new_mode("").code(false).hunk(1, 0, {"-a"})}) ==
+  CHECK(one({Change("db/migrations/1.sql").new_mode("").hunk(1, 0, {"-a"})}) ==
         alone("deletes 1 file", true));
   CHECK(one({created, gone("a.cpp")}) == alone("new migration \u00B7 only adds lines", true));
   Plan made = placed({0});
@@ -132,51 +129,51 @@ TEST_CASE("a migration is flagged, and a new one says so in the commit that crea
   CHECK(noted({Change("a.cpp").hunk(1, 1, {"+a"}), created}, late) ==
         std::vector<Facts>{alone("new migration \u00B7 only adds lines", true),
                            alone("only adds lines", true)});
-  CHECK(one({Change("db/migrations/1.sql").code(false).hunk(1, 1, {"-a", "+b"}),
+  CHECK(one({Change("db/migrations/1.sql").hunk(1, 1, {"-a", "+b"}),
              Change("src/a.cpp").hunk(1, 1, {"+a"})}) == closely("changes 1 existing line", true));
 }
 
-TEST_CASE("later commits that import a commit, directly or not, depend on it") {
-  const std::vector<ChangedFile> chain{Change("a.ts").hunk(1, 1, {"-a", "+b"}),
-                                       Change("b.ts").uses({"a.ts"}).hunk(1, 1, {"+a"}),
-                                       Change("c.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"})};
+TEST_CASE("later commits that wait for a commit, directly or not, depend on it") {
+  const std::vector<Change> chain{Change("a.ts").hunk(1, 1, {"-a", "+b"}),
+                                  Change("b.ts").uses({"a.ts"}).hunk(1, 1, {"+a"}),
+                                  Change("c.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"})};
   CHECK(noted(chain, placed({0, 1, 2})) ==
         std::vector<Facts>{
-            Facts{.lines = {"changes 1 existing line \u00B7 2 later commits depend on it"},
+            Facts{.lines = {"changes 1 existing line \u00B7 2 later commits need it"},
                   .flag = true,
                   .reading = ReadingLevel::closely,
-                  .imports = {}},
-            Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it", "imports #1"},
+                  .needs = {}},
+            Facts{.lines = {"only adds lines \u00B7 1 later commit needs it", "needs #1"},
                   .flag = false,
                   .reading = ReadingLevel::read,
-                  .imports = {0}},
-            Facts{.lines = {"changes 1 existing line" + std::string(none), "imports #2"},
+                  .needs = {0}},
+            Facts{.lines = {"changes 1 existing line" + std::string(none), "needs #2"},
                   .flag = false,
                   .reading = ReadingLevel::closely,
-                  .imports = {1}}});
+                  .needs = {1}}});
   CHECK(noted(chain, placed({0, 0, 0})) == std::vector<Facts>{closely("changes 2 existing lines")});
-  const std::vector<ChangedFile> diamond{
+  const std::vector<Change> diamond{
       Change("a.ts").hunk(1, 1, {"+a"}), Change("b.ts").uses({"a.ts"}).hunk(1, 1, {"+a"}),
       Change("c.ts").uses({"a.ts"}).hunk(1, 1, {"+a"}),
       Change("d.ts").uses({"c.ts", "b.ts", "a.ts"}).hunk(1, 1, {"+a"})};
   CHECK(noted(diamond, placed({0, 1, 2, 3})) ==
         std::vector<Facts>{
-            Facts{.lines = {"only adds lines \u00B7 3 later commits depend on it"},
+            Facts{.lines = {"only adds lines \u00B7 3 later commits need it"},
                   .flag = false,
                   .reading = ReadingLevel::read,
-                  .imports = {}},
-            Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it", "imports #1"},
+                  .needs = {}},
+            Facts{.lines = {"only adds lines \u00B7 1 later commit needs it", "needs #1"},
                   .flag = false,
                   .reading = ReadingLevel::read,
-                  .imports = {0}},
-            Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it", "imports #1"},
+                  .needs = {0}},
+            Facts{.lines = {"only adds lines \u00B7 1 later commit needs it", "needs #1"},
                   .flag = false,
                   .reading = ReadingLevel::read,
-                  .imports = {0}},
-            Facts{.lines = {"only adds lines" + std::string(none), "imports #1, #2, #3"},
+                  .needs = {0}},
+            Facts{.lines = {"only adds lines" + std::string(none), "needs #1, #2, #3"},
                   .flag = false,
                   .reading = ReadingLevel::skim,
-                  .imports = {0, 1, 2}}});
+                  .needs = {0, 1, 2}}});
 }
 
 TEST_CASE("each commit counts only the lines of the hunks it holds") {
@@ -185,66 +182,66 @@ TEST_CASE("each commit counts only the lines of the hunks it holds") {
                                                     closely("changes 2 existing lines")});
 }
 
-TEST_CASE("imports are listed in commit order, once each") {
-  const std::vector<ChangedFile> files{Change("a.ts").hunk(1, 1, {"+a"}),
-                                       Change("b.ts").hunk(1, 1, {"+a"}),
-                                       Change("d.ts").uses({"a.ts", "b.ts"}).hunk(1, 1, {"+a"})};
+TEST_CASE("the commits a commit needs are listed in order, once each") {
+  const std::vector<Change> files{Change("a.ts").hunk(1, 1, {"+a"}),
+                                  Change("b.ts").hunk(1, 1, {"+a"}),
+                                  Change("d.ts").uses({"a.ts", "b.ts"}).hunk(1, 1, {"+a"})};
   CHECK(noted(files, placed({1, 0, 2})).back() ==
-        Facts{.lines = {"only adds lines" + std::string(none), "imports #1, #2"},
+        Facts{.lines = {"only adds lines" + std::string(none), "needs #1, #2"},
               .flag = false,
               .reading = ReadingLevel::skim,
-              .imports = {0, 1}});
+              .needs = {0, 1}});
 }
 
-TEST_CASE("an import of a later commit or of the same commit is not a dependency") {
+TEST_CASE("a commit doesn't need itself or a later commit") {
   CHECK(noted({Change("a.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"}),
                Change("b.ts").hunk(1, 1, {"+a"})},
               placed({0, 1})) ==
         std::vector<Facts>{closely("changes 1 existing line"), alone("only adds lines")});
 }
 
-TEST_CASE("a file cut across commits is imported from each earlier commit that holds it") {
-  const std::vector<ChangedFile> files{
+TEST_CASE("a file cut across commits is needed from each earlier commit that holds it") {
+  const std::vector<Change> files{
       Change("a.ts").hunk(1, 1, {"+a"}).hunk(9, 9, {"+b"}).hunk(20, 20, {"+c"}),
       Change("b.ts").uses({"a.ts"}).hunk(1, 1, {"+a"})};
   CHECK(noted(files, placed({1, 0, 2, 2})) ==
-        std::vector<Facts>{Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it"},
+        std::vector<Facts>{Facts{.lines = {"only adds lines \u00B7 1 later commit needs it"},
                                  .flag = false,
                                  .reading = ReadingLevel::read,
-                                 .imports = {}},
-                           Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it"},
+                                 .needs = {}},
+                           Facts{.lines = {"only adds lines \u00B7 1 later commit needs it"},
                                  .flag = false,
                                  .reading = ReadingLevel::read,
-                                 .imports = {}},
-                           Facts{.lines = {"only adds lines" + std::string(none), "imports #1, #2"},
+                                 .needs = {}},
+                           Facts{.lines = {"only adds lines" + std::string(none), "needs #1, #2"},
                                  .flag = false,
                                  .reading = ReadingLevel::skim,
-                                 .imports = {0, 1}}});
+                                 .needs = {0, 1}}});
 }
 
-TEST_CASE("an import that may mean several files depends on every commit holding one of them") {
-  const std::vector<ChangedFile> files{Change("a/u.py").hunk(1, 1, {"+a"}),
-                                       Change("z/u.py").hunk(1, 1, {"+a"}),
-                                       Change("m.py").tails({"u.py"}).hunk(1, 1, {"+a"})};
+TEST_CASE("a file that needs several files needs every earlier commit holding one of them") {
+  const std::vector<Change> files{Change("a/u.py").hunk(1, 1, {"+a"}),
+                                  Change("z/u.py").hunk(1, 1, {"+a"}),
+                                  Change("m.py").uses({"a/u.py", "z/u.py"}).hunk(1, 1, {"+a"})};
   CHECK(noted(files, placed({1, 0, 2})).back() ==
-        Facts{.lines = {"only adds lines" + std::string(none), "imports #1, #2"},
+        Facts{.lines = {"only adds lines" + std::string(none), "needs #1, #2"},
               .flag = false,
               .reading = ReadingLevel::skim,
-              .imports = {0, 1}});
+              .needs = {0, 1}});
   CHECK(noted(files, placed({0, 0, 1})).back() ==
-        Facts{.lines = {"only adds lines" + std::string(none), "imports #1"},
+        Facts{.lines = {"only adds lines" + std::string(none), "needs #1"},
               .flag = false,
               .reading = ReadingLevel::skim,
-              .imports = {0}});
+              .needs = {0}});
   CHECK(noted(files, placed({2, 0, 1})) ==
-        std::vector<Facts>{Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it"},
+        std::vector<Facts>{Facts{.lines = {"only adds lines \u00B7 1 later commit needs it"},
                                  .flag = false,
                                  .reading = ReadingLevel::read,
-                                 .imports = {}},
-                           Facts{.lines = {"only adds lines" + std::string(none), "imports #1"},
+                                 .needs = {}},
+                           Facts{.lines = {"only adds lines" + std::string(none), "needs #1"},
                                  .flag = false,
                                  .reading = ReadingLevel::skim,
-                                 .imports = {0}},
+                                 .needs = {0}},
                            alone("only adds lines")});
 }
 
@@ -253,5 +250,15 @@ TEST_CASE("pieces outside commits state no facts") {
   made.spots[0] = {Spot{.held = Held::left_out}};
   CHECK(noted({gone("a.cpp"), Change("b.cpp").hunk(1, 1, {"+a"})}, made) ==
         std::vector<Facts>{alone("only adds lines")});
+}
+
+TEST_CASE("a commit with a wait that is lost says what it may not run before") {
+  const std::vector<ChangedFile> files{Change("a.cpp").hunk(1, 1, {"+a"}),
+                                       Change("b.cpp").hunk(1, 1, {"+b"})};
+  const std::vector<Facts> found =
+      facts(files, holdings(files, slots_of(files), placed({0, 1})), no_links(files),
+            std::vector<OutOfOrder>{{.n = 1, .needs = 2}});
+  CHECK(found[0].lines.back() == "may not run before #2");
+  CHECK(found[1] == alone("only adds lines"));
 }
 }

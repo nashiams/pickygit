@@ -7,7 +7,7 @@
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
-TEST_CASE("no changed file gives no commit") { CHECK(plan({}) == Plan{}); }
+TEST_CASE("no changed file gives no commit") { CHECK(plan(std::vector<Change>{}) == Plan{}); }
 
 TEST_CASE("each changed file is one commit, in byte order of its path within a folder") {
   const std::vector<ChangedFile> files{

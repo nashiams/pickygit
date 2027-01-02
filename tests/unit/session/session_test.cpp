@@ -13,6 +13,7 @@
 #include "app/session.hpp"
 #include "core/base.hpp"
 #include "core/edit/edit.hpp"
+#include "core/group/group.hpp"
 #include "core/json/plan_json.hpp"
 #include "core/plan/plan.hpp"
 #include "corpus.hpp"
@@ -34,13 +35,15 @@ std::vector<std::string> kept_in(const std::string& folder) {
 }
 
 SavedPlan start_of(const Session& session) {
-  const Result<std::vector<std::string>> sample =
+  const std::vector<ChangedFile>& files = session.changes().files;
+  const Result<Sample> sample =
       read_sample(session.repo(), Uncommitted{.base = session.saved().base});
   REQUIRE(sample);
-  return SavedPlan{.base = session.saved().base,
-                   .tree = session.saved().tree,
-                   .version = 1,
-                   .plan = plan(session.changes().files, *sample)};
+  return SavedPlan{
+      .base = session.saved().base,
+      .tree = session.saved().tree,
+      .version = 1,
+      .plan = plan(files, changed_words(files, sample->texts), session.changes().links)};
 }
 
 constexpr int access_denied = 5;

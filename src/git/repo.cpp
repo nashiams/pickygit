@@ -1,4 +1,5 @@
 #include <array>
+#include <cstddef>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -19,12 +20,14 @@ constexpr std::array<std::array<std::string_view, 2>, 7> markers{{
     {"BISECT_LOG", "a bisect is in progress"},
 }};
 
-Result<Repo> top_level(const Git& git) {
-  return git.run({"rev-parse", "--show-toplevel"}).and_then([&git](const std::string& top) {
-    return git.run({"rev-parse", "--git-dir"}).transform([&](const std::string& dir) {
-      return Repo{Git{git.program, one_line(top)}, one_line(dir)};
-    });
-  });
+constexpr std::string_view between{"\n--//\n"};
+
+Error no_top_level(const Git& git, const Error& error) {
+  if (error.message.starts_with("git rev-parse failed: fatal: not a git repository")) {
+    return Error{Exit::usage, "not inside a git repository"};
+  }
+  const Result<std::string> bare = git.run({"rev-parse", "--is-bare-repository"});
+  return bare == "true\n" ? Error{Exit::usage, "the repository is bare"} : error;
 }
 
 Result<Repo> settled(const Repo& repo) {
@@ -58,20 +61,18 @@ std::string utf8_text(const std::filesystem::path& path) {
 }
 
 Result<Repo> find_repo(const Git& git) {
-  return git.run({"rev-parse", "--is-bare-repository"})
-      .transform_error([](const Error& error) {
-        if (error.message.starts_with("git rev-parse failed: fatal: not a git repository")) {
-          return Error{Exit::usage, "not inside a git repository"};
+  return git.run({"rev-parse", "--show-toplevel", "--//", "--git-dir"})
+      .transform_error([&git](const Error& error) { return no_top_level(git, error); })
+      .and_then([&git](const std::string& out) -> Result<Repo> {
+        const std::size_t end = out.find(between);
+        const std::string dir =
+            end == std::string::npos ? "" : one_line(out.substr(end + between.size()));
+        if (dir.empty()) {
+          return refuse("git rev-parse failed: unexpected answer '" +
+                        out.substr(0, out.find('\n')) + "'");
         }
-        return error;
-      })
-      .and_then([&git](const std::string& bare) -> Result<Repo> {
-        if (bare == "true\n") {
-          return refuse("the repository is bare");
-        }
-        return top_level(git);
-      })
-      .and_then([](const Repo& repo) { return settled(repo); });
+        return settled(Repo{Git{git.program, out.substr(0, end)}, dir});
+      });
 }
 
 std::filesystem::path git_path(const Repo& repo, std::string_view name) {

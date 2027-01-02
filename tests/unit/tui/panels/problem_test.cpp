@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -47,20 +48,20 @@ Lines follow(KeySession& session) {
 }
 
 TEST_CASE("following the key each problem names ends with no problem") {
-  KeySession later = session_of({one("a.ts", {"b.ts"}), one("b.ts")}, placed({0, 1}));
+  KeySession later = linked_session({one("a.ts", {"b.ts"}), one("b.ts")}, placed({0, 1}));
   CHECK(later.state.plan[0].problem == "needs #2 first · move it up: ctrl+k");
   CHECK(follow(later) == Lines{"move it up: ctrl+k"});
   CHECK(laid_out(later) == Lines{"#1 b.ts:1", "#2 a.ts:1"});
 
   KeySession apart =
-      session_of({one("a.ts", {"b.ts"}), one("b.ts", {"a.ts"}), one("c.ts"), one("d.ts")},
-                 placed({0, 3, 1, 2}));
+      linked_session({one("a.ts", {"b.ts"}), one("b.ts", {"a.ts"}), one("c.ts"), one("d.ts")},
+                     placed({0, 3, 1, 2}));
   CHECK(apart.state.plan[0].problem == "needs #4, which needs it too · move #4 down: ctrl+j");
   CHECK(follow(apart) ==
         Lines{"move #4 down: ctrl+j", "move #3 down: ctrl+j", "squash them: s on #2"});
   CHECK(laid_out(apart) == Lines{"#1 a.ts:1 b.ts:1", "#2 c.ts:1", "#3 d.ts:1"});
 
-  KeySession ring = session_of(
+  KeySession ring = linked_session(
       {one("a.ts", {"b.ts"}), one("b.ts", {"c.ts"}), one("c.ts", {"a.ts"})}, placed({0, 1, 2}));
   CHECK(follow(ring) == Lines{"squash them: s on #2", "squash them: s on #2"});
   CHECK(laid_out(ring) == Lines{"#1 a.ts:1 b.ts:1 c.ts:1"});
@@ -68,7 +69,7 @@ TEST_CASE("following the key each problem names ends with no problem") {
 
 TEST_CASE("a commit with a problem gets a red cross, and one with no changed line a 0") {
   KeySession session =
-      session_of({one("a.ts", {"b.ts"}), one("b.ts"), Change("c.ts")}, placed({0, 1, 2}));
+      linked_session({one("a.ts", {"b.ts"}), one("b.ts"), Change("c.ts")}, placed({0, 1, 2}));
   press(session, {"k"});
   const Lines text = left_side(session.state);
   const auto red =
@@ -82,14 +83,14 @@ TEST_CASE("a commit with a problem gets a red cross, and one with no changed lin
 }
 
 TEST_CASE("a commit that needs two others of its ring is squashed with both") {
-  const std::vector<ChangedFile> files{one("a.ts", {"b.ts", "c.ts"}), one("b.ts", {"a.ts"}),
-                                       one("c.ts", {"a.ts"}), one("d.ts")};
-  KeySession session = session_of({files[0], files[1], files[2]}, placed({0, 1, 2}));
+  const std::vector<Change> files{one("a.ts", {"b.ts", "c.ts"}), one("b.ts", {"a.ts"}),
+                                  one("c.ts", {"a.ts"}), one("d.ts")};
+  KeySession session = linked_session({files[0], files[1], files[2]}, placed({0, 1, 2}));
   CHECK(session.state.plan[0].problem == "needs #2, which needs it too · squash them: s on #2");
   CHECK(follow(session) == Lines{"squash them: s on #2", "squash them: s on #2"});
   CHECK(laid_out(session) == Lines{"#1 a.ts:1 b.ts:1 c.ts:1"});
 
-  KeySession apart = session_of(files, placed({0, 2, 3, 1}));
+  KeySession apart = linked_session(files, placed({0, 2, 3, 1}));
   CHECK(apart.state.plan[0].problem == "needs #3, which needs it too · move #3 down: ctrl+j");
   CHECK(follow(apart) == Lines{"move #3 down: ctrl+j", "squash them: s on #2",
                                "move #3 down: ctrl+j", "squash them: s on #2"});
@@ -97,15 +98,15 @@ TEST_CASE("a commit that needs two others of its ring is squashed with both") {
 }
 
 TEST_CASE("a commit fixes its ring first and then moves above the commit outside it") {
-  KeySession session =
-      session_of({one("a.ts", {"b.ts"}), one("b.ts", {"a.ts", "c.ts"}), one("c.ts"), one("d.ts")},
-                 placed({0, 3, 1, 2}));
+  KeySession session = linked_session(
+      {one("a.ts", {"b.ts"}), one("b.ts", {"a.ts", "c.ts"}), one("c.ts"), one("d.ts")},
+      placed({0, 3, 1, 2}));
   CHECK(session.state.plan[0].problem == "needs #4, which needs it too · move #4 down: ctrl+j");
   CHECK(follow(session) == Lines{"move #4 down: ctrl+j", "move #3 down: ctrl+j",
                                  "squash them: s on #2", "move it up: ctrl+k"});
   CHECK(laid_out(session) == Lines{"#1 c.ts:1", "#2 a.ts:1 b.ts:1", "#3 d.ts:1"});
 
-  KeySession outside = session_of(
+  KeySession outside = linked_session(
       {one("a.ts", {"b.ts", "c.ts"}), one("b.ts", {"a.ts"}), one("c.ts")}, placed({0, 1, 2}));
   CHECK(outside.state.plan[0].problem == "needs #2, which needs it too · squash them: s on #2");
   CHECK(follow(outside) == Lines{"squash them: s on #2", "move it up: ctrl+k"});
@@ -117,8 +118,8 @@ TEST_CASE(
   const auto note = [](const std::string& path) {
     Plan planned = placed({0, 0});
     planned.spots[0] = {Spot{.held = Held::left_out}};
-    const KeySession session =
-        session_of({added(path).hunk(0, 1, {"+a"}), one("apps/web/render.ts", {path})}, planned);
+    const KeySession session = linked_session(
+        {added(path).hunk(0, 1, {"+a"}), one("apps/web/render.ts", {path})}, planned);
     const Lines rows = rows_of(render(session.state, {60, 16}));
     const std::string edge = "│";
     Lines shown{};
@@ -154,5 +155,20 @@ TEST_CASE("files with unplaced lines come first, and the cursor stays on its fil
   CHECK(session.state.files[session.state.open].new_path == "lib/c.ts");
   press(session, {"z"});
   CHECK(session.state.at[files_panel] == 3);
+}
+
+TEST_CASE("waits that no order can keep are counted as warnings, not as problems") {
+  std::vector<Change> loop;
+  std::vector<std::uint32_t> commits;
+  for (const std::uint32_t at : plan_detail::indexes(17)) {
+    loop.push_back(one("f" + std::to_string(at), {"f" + std::to_string((at + 1) % 17)}));
+    commits.push_back(at);
+  }
+  const KeySession session = linked_session(loop, placed(commits));
+  CHECK(session.state.problems == 0);
+  CHECK(session.state.warnings == 16);
+  CHECK(session.state.plan[0].facts.lines.back() == "may not run before #2");
+  CHECK(rows_of(render(session.state, {124, 36}))[2].contains(
+      "17 planned · 0 reviewed · 16 warnings"));
 }
 }

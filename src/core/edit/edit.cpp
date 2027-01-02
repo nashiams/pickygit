@@ -41,49 +41,6 @@ void renumber(Plan& plan, const auto& to) {
   }
 }
 
-void drop_empty(Plan& plan) {
-  std::vector<bool> holds(plan.commits.size());
-  for (const std::vector<Spot>& lines : plan.spots) {
-    for (const Spot& spot : lines) {
-      if (spot.held == Held::commit) {
-        holds[spot.commit] = true;
-      }
-    }
-  }
-  std::vector<std::uint32_t> to(holds.size());
-  std::uint32_t kept = 0;
-  for (const std::uint32_t at : indexes(holds.size())) {
-    to[at] = kept;
-    kept += holds[at] ? 1U : 0U;
-    if (to[at] != at) {
-      plan.commits[to[at]] = std::move(plan.commits[at]);
-    }
-  }
-  plan.commits.resize(kept);
-  renumber(plan, [&to](std::uint32_t at) { return to[at]; });
-}
-
-void move_pieces(std::span<const Slot> slots, Plan& plan, std::span<const Piece> pieces,
-                 const Spot& to) {
-  for (const Piece& piece : pieces) {
-    std::vector<Spot>& lines = plan.spots[piece.slot];
-    lines.resize(std::max(lines.size(), slots[piece.slot].signs.size()), Spot(lines[0]));
-    const auto place = [&plan, &to](Spot& spot) {
-      if (spot != to) {
-        unreview(plan, spot);
-        unreview(plan, to);
-        spot = to;
-      }
-    };
-    if (piece.lines.empty()) {
-      std::ranges::for_each(lines, place);
-    }
-    for (const std::uint32_t line : piece.lines) {
-      place(lines[line]);
-    }
-  }
-}
-
 std::string joined(std::initializer_list<std::string_view> texts) {
   std::string text;
   for (const std::string_view part : texts) {
@@ -253,8 +210,46 @@ void follow_comments(Plan& plan, const std::map<Anchor, Anchor>& anchors) {
 
 void carry_out(std::span<const Slot> slots, Plan& plan, const Edit& edit) {
   std::visit([&slots, &plan](const auto& each) { perform(slots, plan, each); }, edit);
-  drop_empty(plan);
+  tidy(plan);
 }
+}
+
+void tidy(Plan& plan) {
+  std::vector<bool> holds(plan.commits.size());
+  renumber(plan, [&holds](std::uint32_t at) {
+    holds[at] = true;
+    return at;
+  });
+  std::vector<std::uint32_t> to;
+  std::vector<Commit> kept;
+  for (const std::uint32_t at : indexes(holds.size())) {
+    to.push_back(static_cast<std::uint32_t>(kept.size()));
+    if (holds[at]) {
+      kept.push_back(std::move(plan.commits[at]));
+    }
+  }
+  plan.commits = std::move(kept);
+  renumber(plan, [&to](std::uint32_t at) { return to[at]; });
+}
+
+void move_pieces(std::span<const Slot> slots, Plan& plan, std::span<const Piece> pieces, Spot to) {
+  for (const Piece& piece : pieces) {
+    std::vector<Spot>& lines = plan.spots[piece.slot];
+    lines.resize(std::max(lines.size(), slots[piece.slot].signs.size()), Spot(lines[0]));
+    const auto place = [&plan, &to](Spot& spot) {
+      if (spot != to) {
+        unreview(plan, spot);
+        unreview(plan, to);
+        spot = to;
+      }
+    };
+    if (piece.lines.empty()) {
+      std::ranges::for_each(lines, place);
+    }
+    for (const std::uint32_t line : piece.lines) {
+      place(lines[line]);
+    }
+  }
 }
 
 Plan replayed(std::span<const Slot> slots, Plan plan, std::span<const Edit> edits) {
@@ -362,7 +357,7 @@ Plan carried(std::span<const ChangedFile> old_files, const Plan& old_plan,
     }
   }
   follow_comments(next, anchors);
-  drop_empty(next);
+  tidy(next);
   return next;
 }
 }

@@ -140,7 +140,8 @@ TEST_CASE("a commit of binary files alone shows their size instead of a line cou
   const std::vector<ChangedFile> files{asset("logo.png").bytes(2'097'152),
                                        asset("icon.png").bytes(2'097'152),
                                        Change("a.ts").hunk(1, 1, {"-a", "+b"})};
-  const std::vector<std::string> text = left_side(opened(files, placed({0, 1, 1}), Style{}));
+  const std::vector<std::string> text =
+      left_side(opened(files, no_links(files), placed({0, 1, 1}), Style{}));
   CHECK(text[18].ends_with(" 2│"));
   CHECK(text[19].ends_with(" 2.0 MB│"));
 }
@@ -161,7 +162,8 @@ TEST_CASE("the files panel says what happened to each file and where its hunks w
       Move{.pieces = named(files, {"src/index.ts:40", "src/types.ts:1"}), .to = unplaced},
       Move{.pieces = named(files, {"src/index.ts:60", "src/url.ts:1"}), .to = left_out}};
   const State state =
-      opened(files, replayed(slots_of(files), placed({0, 1, 0, 2, 2, 2, 1, 1, 1}), edits), Style{});
+      opened(files, no_links(files),
+             replayed(slots_of(files), placed({0, 1, 0, 2, 2, 2, 1, 1, 1}), edits), Style{});
   const std::vector<std::string> text = left_side(state);
   CHECK(text[7] == boxed("▼ src"));
   CHECK(text[8] == boxed("  M index.ts", "? #1 #3 left out"));

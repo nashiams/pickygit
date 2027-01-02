@@ -1,7 +1,6 @@
 #include <doctest/doctest.h>
 
 #include <cstddef>
-#include <cstdint>
 #include <map>
 #include <span>
 #include <string>
@@ -14,8 +13,8 @@
 
 namespace pickygit {
 namespace {
-using Types = std::map<std::string, std::string>;
-using Scopes = std::map<std::string, std::pair<std::uint32_t, std::string>>;
+using Types = decltype(Style::types);
+using Scopes = std::map<std::string, std::string>;
 
 History logged(const std::vector<std::pair<std::size_t, std::string>>& runs) {
   History history{};
@@ -108,7 +107,7 @@ TEST_CASE("commitlint or a commit.template with the shape makes titles conventio
   CHECK(!style_of(History{.commits = {}, .commitlint = true, .template_line = ""}).scoped);
 }
 
-TEST_CASE("the newest code commit that touched a file teaches its type, any shaped one a scope") {
+TEST_CASE("a shaped commit teaches each ending in it one type, and the newest one a scope") {
   const History history{
       .commits = {{.subject = "docs(guide): a", .files = {"src/a.ts", "guide.md"}},
                   {.subject = "fix(core): b (#7)", .files = {"src/a.ts"}},
@@ -120,22 +119,22 @@ TEST_CASE("the newest code commit that touched a file teaches its type, any shap
       .commitlint = false,
       .template_line = ""};
   const Style style = style_of(history);
-  CHECK(style.types == Types{{"src/a.ts", "fix"},
-                             {"lib/b.ts", "feat"},
-                             {"lib/e.ts", "refactor"},
-                             {"lib/c.ts", "perf"}});
-  CHECK(style.scopes == Scopes{{"src/a.ts", {0, "guide"}},
-                               {"guide.md", {0, "guide"}},
-                               {"src/", {0, "guide"}},
-                               {"", {0, "guide"}},
-                               {"lib/b.ts", {2, "api"}},
-                               {"lib/", {2, "api"}},
-                               {"lib/c.ts", {4, "x"}},
-                               {"lib/d/f.ts", {5, "y"}},
-                               {"lib/d/", {5, "y"}}});
+  CHECK(style.types ==
+        Types{{"ts",
+               {{"chore", 1}, {"docs", 1}, {"feat", 1}, {"fix", 1}, {"perf", 1}, {"refactor", 1}}},
+              {"md", {{"docs", 1}}}});
+  CHECK(style.scopes == Scopes{{"src/a.ts", "guide"},
+                               {"guide.md", "guide"},
+                               {"src/", "guide"},
+                               {"", "guide"},
+                               {"lib/b.ts", "api"},
+                               {"lib/", "api"},
+                               {"lib/c.ts", "x"},
+                               {"lib/d/f.ts", "y"},
+                               {"lib/d/", "y"}});
 }
 
-TEST_CASE("three real subjects in a row teach their files' types and scopes, breaking ones too") {
+TEST_CASE("three real subjects in a row teach types and scopes, breaking ones too") {
   const std::vector<Logged> commits =
       real_history("hono", "92a154668f..e5918fd32b", corpus_folder() + "/hono.git").commits;
   REQUIRE(commits.size() == 300);
@@ -149,41 +148,37 @@ TEST_CASE("three real subjects in a row teach their files' types and scopes, bre
   CHECK(newest.conventional);
   CHECK(newest.scoped);
   CHECK(!newest.capital);
-  CHECK(newest.types == Types{{"src/helper/ssg/ssg.test.tsx", "fix"},
-                              {"src/helper/ssg/ssg.ts", "fix"},
-                              {"src/helper/ssg/utils.ts", "fix"}});
-  CHECK(newest.scopes == Scopes{{"", {1, "deps"}},
-                                {"docs/", {1, "deps"}},
-                                {"docs/MIGRATION.md", {1, "deps"}},
-                                {"package.json", {1, "deps"}},
-                                {"pnpm-lock.yaml", {1, "deps"}},
-                                {"src/helper/ssg/", {0, "ssg"}},
-                                {"src/helper/ssg/ssg.test.tsx", {0, "ssg"}},
-                                {"src/helper/ssg/ssg.ts", {0, "ssg"}},
-                                {"src/helper/ssg/utils.ts", {0, "ssg"}},
-                                {"src/jsx/", {1, "deps"}},
-                                {"src/jsx/utils.ts", {1, "deps"}}});
+  CHECK(newest.types == Types{{"json", {{"chore", 1}}},
+                              {"md", {{"chore", 1}, {"docs", 1}}},
+                              {"ts", {{"chore", 1}, {"docs", 1}, {"fix", 1}}},
+                              {"tsx", {{"fix", 1}}},
+                              {"yaml", {{"chore", 1}}}});
+  CHECK(newest.scopes == Scopes{{"", "deps"},
+                                {"docs/", "deps"},
+                                {"docs/MIGRATION.md", "deps"},
+                                {"package.json", "deps"},
+                                {"pnpm-lock.yaml", "deps"},
+                                {"src/helper/ssg/", "ssg"},
+                                {"src/helper/ssg/ssg.test.tsx", "ssg"},
+                                {"src/helper/ssg/ssg.ts", "ssg"},
+                                {"src/helper/ssg/utils.ts", "ssg"},
+                                {"src/jsx/", "deps"},
+                                {"src/jsx/utils.ts", "deps"}});
   const Style breaking = taught(204);
   CHECK(breaking.conventional);
   CHECK(breaking.scoped);
   CHECK(!breaking.capital);
-  CHECK(breaking.types == Types{{"docs/MIGRATION.md", "feat"},
-                                {"src/context.test.ts", "feat"},
-                                {"src/context.ts", "feat"},
-                                {"src/hono.test.ts", "feat"},
-                                {"src/request.test.ts", "feat"},
-                                {"src/request.ts", "feat"},
-                                {"src/validator/validator.ts", "feat"}});
-  CHECK(breaking.scopes == Scopes{{"docs/", {0, "context"}},
-                                  {"docs/MIGRATION.md", {0, "context"}},
-                                  {"src/", {0, "context"}},
-                                  {"src/context.test.ts", {0, "context"}},
-                                  {"src/context.ts", {0, "context"}},
-                                  {"src/hono.test.ts", {2, "request"}},
-                                  {"src/request.test.ts", {1, "request"}},
-                                  {"src/request.ts", {1, "request"}},
-                                  {"src/validator/", {2, "request"}},
-                                  {"src/validator/validator.ts", {2, "request"}}});
+  CHECK(breaking.types == Types{{"md", {{"feat", 3}}}, {"ts", {{"feat", 3}}}});
+  CHECK(breaking.scopes == Scopes{{"docs/", "context"},
+                                  {"docs/MIGRATION.md", "context"},
+                                  {"src/", "context"},
+                                  {"src/context.test.ts", "context"},
+                                  {"src/context.ts", "context"},
+                                  {"src/hono.test.ts", "request"},
+                                  {"src/request.test.ts", "request"},
+                                  {"src/request.ts", "request"},
+                                  {"src/validator/", "request"},
+                                  {"src/validator/validator.ts", "request"}});
 }
 
 TEST_CASE("each real repo's last 300 subjects say whether its titles are conventional") {
@@ -215,9 +210,8 @@ TEST_CASE("a commit that touched more than 100 files teaches no type and no scop
   const Style hundred = style_of(History{.commits = {{.subject = "fix(a): b", .files = files(100)}},
                                          .commitlint = false,
                                          .template_line = ""});
-  CHECK(hundred.types.size() == 100);
   CHECK(hundred.scopes.size() == 101);
-  CHECK(hundred.types.at("f99.ts") == "fix");
+  CHECK(hundred.types == Types{{"ts", {{"fix", 1}}}});
   const Style over = style_of(History{.commits = {{.subject = "fix(a): b", .files = files(101)}},
                                       .commitlint = false,
                                       .template_line = ""});

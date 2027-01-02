@@ -21,8 +21,8 @@ using Lines = std::vector<std::string>;
 
 void from_outside(KeySession& session, const Edit& edit) {
   REQUIRE(take_step(slots_of(session.files), session.history, Step{edit}));
-  session.state = reopened(std::move(session.state), session.files, slots_of(session.files),
-                           session.history.now.plan, session.style);
+  session.state = reopened(std::move(session.state), session.files, session.links,
+                           slots_of(session.files), session.history.now.plan, session.style);
 }
 
 std::string row(const KeySession& session, std::size_t at) { return left_side(session.state)[at]; }
@@ -118,14 +118,14 @@ TEST_CASE("a plan that shrank keeps the cursor on a commit") {
   KeySession session = four();
   press(session, {"k", "k"});
   CHECK(session.state.at[plan_panel] == 3);
-  const State state = reopened(session.state, session.files, slots_of(session.files),
+  const State state = reopened(session.state, session.files, session.links, slots_of(session.files),
                                placed({1, 1, 0, 1, 1}), Style{});
   CHECK(state.at[plan_panel] == 1);
   CHECK(state.plan.size() == 2);
   std::vector<ChangedFile> files = session.files;
   files[3].diff.hunks[0].lines[0] = "+other";
-  const State other =
-      reopened(session.state, files, slots_of(files), placed({1, 1, 0, 1, 1}), Style{});
+  const State other = reopened(session.state, files, no_links(files), slots_of(files),
+                               placed({1, 1, 0, 1, 1}), Style{});
   CHECK(other.at[plan_panel] == 1);
 }
 

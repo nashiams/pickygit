@@ -1,21 +1,26 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <map>
 #include <optional>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/diff/diff.hpp"
-#include "core/imports/imports.hpp"
+#include "core/group/group.hpp"
+#include "core/names/names.hpp"
 #include "core/order/order.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/problems.hpp"
-#include "lang/lang.hpp"
+#include "core/plan/test_files.hpp"
+#include "core/title/opening.hpp"
 
 namespace pickygit {
 inline std::string times(const std::string& unit, int count) {
@@ -34,14 +39,6 @@ inline std::optional<FileDiff> one_file(std::string_view text) {
   return files->front();
 }
 
-inline Candidate full(const std::string& text) {
-  return Candidate{.match = Match::path, .text = text};
-}
-
-inline Candidate tail(const std::string& text) {
-  return Candidate{.match = Match::suffix, .text = text};
-}
-
 inline Hunk hunk(std::uint32_t old_start, std::uint32_t old_count, std::uint32_t new_start,
                  std::uint32_t new_count, const std::vector<std::string>& lines) {
   return Hunk{.old_start = old_start,
@@ -58,13 +55,10 @@ class Change {
             .diff =
                 FileDiff{
                     .old_path = path, .new_path = path, .old_mode = "100644", .new_mode = "100644"},
-            .code = true,
-            .language = languages().language_of(path),
-            .old_language = languages().language_of(path)} {}
+            .test = names_test(path, {"test", "tests", "spec"})} {}
 
   Change& from(const std::string& path) {
     file_.diff.old_path = path;
-    file_.old_language = languages().language_of(path);
     return *this;
   }
 
@@ -78,11 +72,6 @@ class Change {
     return *this;
   }
 
-  Change& code(bool on) {
-    file_.code = on;
-    return *this;
-  }
-
   Change& binary(bool on) {
     file_.binary = on;
     return *this;
@@ -90,6 +79,16 @@ class Change {
 
   Change& link(bool on) {
     file_.link = on;
+    return *this;
+  }
+
+  Change& large(bool on) {
+    file_.large = on;
+    return *this;
+  }
+
+  Change& whole(bool on) {
+    file_.whole = on;
     return *this;
   }
 
@@ -107,35 +106,32 @@ class Change {
     return *this;
   }
 
-  Change& uses(const std::vector<std::string>& paths) {
+  Change& uses(const std::vector<std::string>& paths, std::uint32_t step = 0) {
     for (const std::string& path : paths) {
-      file_.imports.push_back({Candidate{.match = Match::path, .text = path}});
+      uses_.emplace_back(step, path);
     }
-    return *this;
-  }
-
-  Change& tails(const std::vector<std::string>& suffixes) {
-    Import import;
-    for (const std::string& suffix : suffixes) {
-      import.push_back(Candidate{.match = Match::suffix, .text = suffix});
-    }
-    file_.imports.push_back(import);
     return *this;
   }
 
   Change& used(const std::vector<std::string>& paths) {
-    for (const std::string& path : paths) {
-      file_.old_imports.push_back({Candidate{.match = Match::path, .text = path}});
-    }
+    std::ranges::copy(paths, std::back_inserter(used_));
     return *this;
   }
 
-  Change& used_tails(const std::vector<std::string>& suffixes) {
-    Import import;
-    for (const std::string& suffix : suffixes) {
-      import.push_back(Candidate{.match = Match::suffix, .text = suffix});
-    }
-    file_.old_imports.push_back(import);
+  Change& beside(const std::string& path) {
+    beside_ = path;
+    return *this;
+  }
+
+  Change& named() {
+    file_.name = name_without(file_.diff.new_path, {"test", "tests", "spec"});
+    return *this;
+  }
+
+  Change& over(std::string_view old_text, const std::vector<std::string>& sampled = {}) {
+    const Sample sample{.paths = {}, .picked = {}, .texts = sampled};
+    const std::array texts{Texts{.before = std::string(old_text), .after = {}}};
+    file_.names = with_names({file_}, texts, sample).front().names;
     return *this;
   }
 
@@ -146,21 +142,71 @@ class Change {
 
   operator ChangedFile() const { return file_; }
 
+  void tie(Links& links, const std::map<std::string, std::uint32_t>& present,
+           const std::map<std::string, std::uint32_t>& gone, std::uint32_t at) const {
+    for (const auto& [step, path] : uses_) {
+      if (present.contains(path)) {
+        links.waits[step][at].push_back(present.at(path));
+      }
+    }
+    for (const std::string& path : used_) {
+      if (gone.contains(path)) {
+        links.waits[0][gone.at(path)].push_back(at);
+      }
+    }
+    links.beside[at] = beside_ ? present.at(*beside_) : at;
+  }
+
  private:
   ChangedFile file_;
+  std::vector<std::pair<std::uint32_t, std::string>> uses_;
+  std::vector<std::string> used_;
+  std::optional<std::string> beside_;
 };
 
 inline Change added(const std::string& path) { return Change(path).old_mode(""); }
 
 inline Change deleted(const std::string& path) { return Change(path).new_mode(""); }
 
-inline Change config(const std::string& path) { return Change(path).code(false); }
+inline Change config(const std::string& path) { return Change(path); }
 
-inline Change asset(const std::string& path) { return Change(path).code(false).binary(true); }
+inline Change asset(const std::string& path) { return Change(path).binary(true); }
+
+inline std::vector<ChangedFile> files_of(const std::vector<Change>& changes) {
+  return {changes.begin(), changes.end()};
+}
+
+inline Links links_of(const std::vector<Change>& changes) {
+  std::map<std::string, std::uint32_t> present;
+  std::map<std::string, std::uint32_t> gone;
+  const std::vector<ChangedFile> files = files_of(changes);
+  for (const std::uint32_t at : plan_detail::indexes(files.size())) {
+    (plan_detail::deleted(files[at].diff) ? gone : present).emplace(files[at].diff.new_path, at);
+  }
+  Links links{.waits = std::vector<plan_detail::Graph>(3, plan_detail::Graph(files.size())),
+              .beside = std::vector<std::uint32_t>(files.size())};
+  for (const std::uint32_t at : plan_detail::indexes(files.size())) {
+    changes[at].tie(links, present, gone, at);
+  }
+  return links;
+}
+
+inline Plan plan(const std::vector<Change>& changes, std::span<const std::string> sample = {}) {
+  const std::vector<ChangedFile> files = files_of(changes);
+  return plan(files, changed_words(files, sample), links_of(changes));
+}
+
+inline Links no_links(std::span<const ChangedFile> files) {
+  return Links{.waits = {plan_detail::Graph(files.size())}};
+}
+
+inline Plan plan(std::span<const ChangedFile> files, std::span<const std::string> sample = {}) {
+  return plan(files, changed_words(files, sample), no_links(files));
+}
 
 using Shown = std::vector<std::string>;
 
-inline Shown shown(const std::vector<ChangedFile>& files, const Plan& planned) {
+inline Shown shown(std::span<const ChangedFile> files, const Plan& planned) {
   Shown commits;
   for (const bool assets : mechanical(files, planned)) {
     commits.emplace_back(assets ? "mechanical:" : "");
@@ -180,7 +226,11 @@ inline Shown shown(const std::vector<ChangedFile>& files, const Plan& planned) {
   return commits;
 }
 
-inline Shown shown(const std::vector<ChangedFile>& files) { return shown(files, plan(files)); }
+inline Shown shown(std::span<const ChangedFile> files) { return shown(files, plan(files)); }
+
+inline Shown shown(const std::vector<Change>& changes) {
+  return shown(files_of(changes), plan(changes));
+}
 
 inline Plan placed(const std::vector<std::uint32_t>& commit_of_slot) {
   Plan planned;
@@ -191,33 +241,8 @@ inline Plan placed(const std::vector<std::uint32_t>& commit_of_slot) {
   return planned;
 }
 
-inline Problems problems_of(const std::vector<ChangedFile>& files, const Plan& planned) {
-  return problems(files, slots_of(files), planned, links_of(files));
-}
-
-inline std::vector<std::string> matched(std::vector<std::string> changed,
-                                        const std::string& importer, const std::string& text) {
-  changed.push_back(importer);
-  std::vector<bool> packaged;
-  for (const std::string& path : changed) {
-    packaged.push_back(languages().language_of(path).transform([](const Language& language) {
-      return language.modules;
-    }) == Modules::folder);
-  }
-  const PathIndex index = index_paths(changed, packaged);
-  std::set<std::uint32_t> found;
-  for (const Import& import :
-       candidates(languages().language_of(importer).value_or(Language{}), importer, text)) {
-    for (const std::span<const PathKey> range : ranges_of(index, import)) {
-      for (const PathKey& key : range) {
-        found.insert(key.path);
-      }
-    }
-  }
-  std::vector<std::string> names;
-  for (const std::uint32_t at : found) {
-    names.push_back(changed[at]);
-  }
-  return names;
+inline Problems problems_of(const std::vector<Change>& changes, const Plan& planned) {
+  const std::vector<ChangedFile> files = files_of(changes);
+  return problems(files, slots_of(files), planned, links_of(changes));
 }
 }

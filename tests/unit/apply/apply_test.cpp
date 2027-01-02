@@ -94,9 +94,10 @@ TEST_CASE("an apply writes each planned commit on the branch and leaves every fi
   CHECK(apply(session, prepared(session)) == "refs/pickygit/backup/1");
   CHECK((written_changes(repo.path(), from) == planned));
   CHECK(said(repo.path(), {"log", "--reverse", "--format=%s", from + "..HEAD"}) ==
-        "fix: one\nUpdate .golangci\nUpdate completions_test\nUpdate completions\nUpdate md_docs\n"
-        "Update yaml_docs");
-  CHECK(said(repo.path(), {"log", "-1", "--format=%B", "HEAD~5"}) == "fix: one\n\nwhy\nit matters");
+        "fix: one\nUpdate unused in .golangci\n"
+        "Update flagErr in completions\nAdd Fprintf to md_docs\n"
+        "Update ShorthandDeprecated in yaml_docs");
+  CHECK(said(repo.path(), {"log", "-1", "--format=%B", "HEAD~4"}) == "fix: one\n\nwhy\nit matters");
   CHECK(said(repo.path(), {"symbolic-ref", "HEAD"}) == "refs/heads/topic");
   CHECK(said(repo.path(), {"rev-parse", "refs/pickygit/backup/1"}) == from);
   CHECK(said(repo.path(), {"rev-parse", "HEAD^{tree}"}) == tree);
@@ -130,7 +131,6 @@ TEST_CASE("the part of a file that is left out stays in it, unstaged, and is the
   CHECK(run_git(repo.path(), {"status", "--porcelain"}).out == " M .golangci.yml\n");
   REQUIRE(session.changes().files.size() == 1);
   CHECK(session.changes().files[0].diff.hunks.size() == 1);
-  CHECK(session.saved().plan.commits.size() == 1);
   CHECK(opened(repo.path()).saved() == session.saved());
   applied(session);
   CHECK(status_of(repo.path()).empty());
@@ -213,7 +213,7 @@ TEST_CASE("a split that git's answer does not prove is a bug, and nothing is wri
   const Folder programs = temp_folder();
   const std::string real = "'" + git_in(repo.path()).program + "' \"$@\"";
   make_script(programs.path() + "/git",
-              "#!/bin/sh\ncase \" $* \" in *\" cat-file --batch \"*)\n  " + real +
+              "#!/bin/sh\ncase \" $* \" in *\" cat-file --batch-command \"*)\n  " + real +
                   " | sed 's/^ONE$/ODD/'\n  exit ;;\nesac\nexec " + real + "\n");
   const Variables path({{"PATH", joined({programs.path(), environment("PATH").value_or("")})}});
   Session session = opened(repo.path());
@@ -262,7 +262,7 @@ TEST_CASE("a detached head moves, and no branch does") {
   Session session = opened(repo.path());
   applied(session);
   CHECK(run_git(repo.path(), {"symbolic-ref", "-q", "HEAD"}).status == 1);
-  CHECK(said(repo.path(), {"rev-parse", "HEAD~6", "other"}) == from + "\n" + from);
+  CHECK(said(repo.path(), {"rev-parse", "HEAD~5", "other"}) == from + "\n" + from);
   CHECK(status_of(repo.path()).empty());
 }
 

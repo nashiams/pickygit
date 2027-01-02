@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -19,10 +20,20 @@ struct Frame {
 };
 
 struct Search {
+  const Graph& next;
+  std::size_t steps;
   std::vector<bool> entered;
-  std::vector<Frame> path;
-  std::vector<std::uint32_t> done;
+  std::vector<Frame> path{};
+  std::vector<std::uint32_t> done{};
 };
+
+Search search_of(const Graph& next) {
+  std::size_t steps = next.size();
+  for (const std::vector<std::uint32_t>& out : next) {
+    steps += out.size();
+  }
+  return Search{.next = next, .steps = steps, .entered = std::vector<bool>(next.size())};
+}
 
 void enter(Search& search, std::uint32_t node) {
   if (!search.entered[node]) {
@@ -31,67 +42,75 @@ void enter(Search& search, std::uint32_t node) {
   }
 }
 
-void finish_from(const Graph& after, Search& search, std::size_t steps) {
-  for ([[maybe_unused]] const std::size_t step : std::views::iota(std::size_t{}, steps)) {
-    if (search.path.empty()) {
-      return;
-    }
+std::span<const std::uint32_t> finish_from(Search& search, std::uint32_t start) {
+  const std::size_t first = search.done.size();
+  enter(search, start);
+  for (std::size_t step = 0; step < search.steps && !search.path.empty(); ++step) {
     Frame& frame = search.path.back();
-    if (frame.edge == after[frame.node].size()) {
+    if (frame.edge == search.next[frame.node].size()) {
       search.done.push_back(frame.node);
       search.path.pop_back();
     } else {
-      const std::uint32_t to = after[frame.node][frame.edge];
+      const std::uint32_t to = search.next[frame.node][frame.edge];
       ++frame.edge;
       enter(search, to);
     }
   }
-}
-
-void take(std::vector<bool>& merged, std::vector<std::uint32_t>& work, std::uint32_t node) {
-  if (!merged[node]) {
-    merged[node] = true;
-    work.push_back(node);
-  }
+  return std::span(search.done).subspan(first);
 }
 }
 
-std::vector<std::uint32_t> finish_order(const Graph& after) {
-  std::size_t edges{};
-  for (const std::vector<std::uint32_t>& out : after) {
-    edges += out.size();
+Graph all_of(std::span<const Graph> steps) {
+  Graph all;
+  for (const Graph& step : steps) {
+    all.resize(step.size());
+    for (const std::uint32_t from : indexes(step.size())) {
+      std::ranges::copy(step[from], std::back_inserter(all[from]));
+    }
   }
-  Search search{.entered = std::vector<bool>(after.size()), .path = {}, .done = {}};
-  for (const std::uint32_t start : indexes(after.size())) {
-    enter(search, start);
-    finish_from(after, search, after.size() + edges);
+  return all;
+}
+
+Graph between(const Graph& waits, std::span<const std::uint32_t> group) {
+  Graph next(group.size());
+  for (const std::uint32_t from : indexes(group.size())) {
+    for (const std::uint32_t to : waits[from]) {
+      if (group[from] != group[to]) {
+        next[group[from]].push_back(group[to]);
+      }
+    }
+  }
+  for (std::vector<std::uint32_t>& out : next) {
+    sort_once(out);
+  }
+  return next;
+}
+
+Graph reversed(const Graph& next) {
+  Graph back(next.size());
+  for (const std::uint32_t from : indexes(next.size())) {
+    for (const std::uint32_t to : next[from]) {
+      back[to].push_back(from);
+    }
+  }
+  return back;
+}
+
+std::vector<std::uint32_t> finish_order(const Graph& next) {
+  Search search = search_of(next);
+  for (const std::uint32_t start : indexes(next.size())) {
+    finish_from(search, start);
   }
   return search.done;
 }
 
-std::vector<std::uint32_t> loops_of(const Graph& next, std::span<const std::uint32_t> group) {
-  Graph after(group.size());
-  Graph before(group.size());
-  for (const std::uint32_t from : indexes(group.size())) {
-    for (const std::uint32_t to : next[from]) {
-      after[group[from]].push_back(group[to]);
-      before[group[to]].push_back(group[from]);
-    }
-  }
+std::vector<std::uint32_t> loops_of(const Graph& waits, std::span<const std::uint32_t> group) {
+  const Graph next = between(waits, group);
+  const Graph back = reversed(next);
+  Search search = search_of(back);
   std::vector<std::uint32_t> loop(group.begin(), group.end());
-  std::vector<bool> merged(group.size());
-  for (const std::uint32_t head : finish_order(after) | std::views::reverse) {
-    std::vector<std::uint32_t> work;
-    take(merged, work, head);
-    for (const std::uint32_t step : indexes(group.size())) {
-      if (step == work.size()) {
-        break;
-      }
-      for (const std::uint32_t from : before[work[step]]) {
-        take(merged, work, from);
-      }
-    }
-    for (const std::uint32_t member : work) {
+  for (const std::uint32_t head : finish_order(next) | std::views::reverse) {
+    for (const std::uint32_t member : finish_from(search, head)) {
       plan_detail::unite(loop, member, head);
     }
   }
@@ -99,17 +118,22 @@ std::vector<std::uint32_t> loops_of(const Graph& next, std::span<const std::uint
   return loop;
 }
 
-Graph settled(const Links& links, std::span<const std::uint32_t> group) {
-  Graph all = links.firm;
-  Graph held = links.firm;
-  for (const std::uint32_t from : indexes(links.yields.size())) {
-    std::ranges::copy(links.yields[from], std::back_inserter(all[from]));
+Graph kept_of(std::span<const Graph> steps, std::span<const std::uint32_t> group) {
+  Graph kept(group.size());
+  for (const Graph& step : steps) {
+    const std::vector<std::uint32_t> loop = loops_of(all_of(std::array{kept, step}), group);
+    std::vector<std::size_t> files(loop.size());
+    for (const std::uint32_t head : loop) {
+      ++files[head];
+    }
+    for (const std::uint32_t from : indexes(step.size())) {
+      for (const std::uint32_t to : step[from]) {
+        if (loop[from] != loop[to] || files[loop[from]] <= largest_loop) {
+          kept[from].push_back(to);
+        }
+      }
+    }
   }
-  const std::vector<std::uint32_t> loop = loops_of(all, group);
-  for (const std::uint32_t from : indexes(links.yields.size())) {
-    std::ranges::copy_if(links.yields[from], std::back_inserter(held[from]),
-                         [&](std::uint32_t to) { return loop[to] != loop[from]; });
-  }
-  return held;
+  return kept;
 }
 }

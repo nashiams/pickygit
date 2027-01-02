@@ -26,11 +26,14 @@ std::string halves(std::string_view old_side, std::string_view new_side) {
          std::string(new_side) + std::string(58 - new_side.size(), ' ') + "│";
 }
 
-std::vector<std::string> side_rows(const std::vector<std::string>& lines) {
-  std::vector<std::string> rows =
-      rows_of(render({{made_up("a.txt", lines)}, 0, View::full}, {120, 16}));
+std::vector<std::string> sixteen(std::string_view text) {
+  std::vector<std::string> rows = rows_of(text);
   REQUIRE(rows.size() == 16);
   return rows;
+}
+
+std::vector<std::string> side_rows(const std::vector<std::string>& lines) {
+  return sixteen(render({{made_up("a.txt", lines)}, 0, View::full}, {120, 16}));
 }
 }
 
@@ -59,8 +62,7 @@ TEST_CASE("side by side starts at 120 columns, and only in full") {
 TEST_CASE("a line as wide as the patch takes one row, one more cell takes two") {
   const State state{
       {made_up("a.txt", {"+" + std::string(57, 'a'), "+" + std::string(58, 'b')})}, 0, View::full};
-  const std::vector<std::string> rows = rows_of(render(state, {60, 16}));
-  REQUIRE(rows.size() == 16);
+  const std::vector<std::string> rows = sixteen(render(state, {60, 16}));
   CHECK(rows[3] == "│+" + std::string(57, 'a') + "│");
   CHECK(rows[4] == "│+" + std::string(57, 'b') + "│");
   CHECK(rows[5] == "│ b" + std::string(56, ' ') + "│");
@@ -79,8 +81,7 @@ TEST_CASE("a mark joins the letter before it, and nothing lands past the last ro
   const std::string line = "+" + std::string(57, 'a') + "e" + utf8(0x301) + std::string(510, 'b') +
                            utf8(0x202E) + utf8(0x301);
   const State state{{made_up("a.txt", {line})}, 0, View::full};
-  const std::vector<std::string> rows = rows_of(render(state, {60, 16}));
-  REQUIRE(rows.size() == 16);
+  const std::vector<std::string> rows = sixteen(render(state, {60, 16}));
   CHECK(rows[3] == "│+" + std::string(57, 'a') + "│");
   CHECK(rows[4] == "│ e" + utf8(0x301) + std::string(56, 'b') + "│");
   CHECK(rows[12] == "│ " + std::string(55, 'b') + "<2│");
@@ -90,8 +91,7 @@ TEST_CASE("a mark joins the letter before it, and nothing lands past the last ro
 TEST_CASE("a mark whose letter no longer fits is not drawn on the last letter that does") {
   const std::string path = std::string(683, 'a') + '\x01' + utf8(0x301);
   const State state{{made_up(path, {"+b"})}, 0, View::full};
-  const std::vector<std::string> rows = rows_of(render(state, {60, 16}));
-  REQUIRE(rows.size() == 16);
+  const std::vector<std::string> rows = sixteen(render(state, {60, 16}));
   CHECK(rows[1] == "│ " + std::string(57, 'a') + "│");
   CHECK(rows[12] == "│ " + std::string(56, 'a') + "^│");
   CHECK(rows[13] == "╰" + repeated("─", 58) + "╯");
@@ -100,14 +100,12 @@ TEST_CASE("a mark whose letter no longer fits is not drawn on the last letter th
 TEST_CASE("the message and the bar take the last two rows") {
   State state = one_file(View::full);
   state.message = "✓ #3 reviewed · undo: z";
-  const std::vector<std::string> rows = rows_of(render(state, {80, 16}));
-  REQUIRE(rows.size() == 16);
+  const std::vector<std::string> rows = sixteen(render(state, {80, 16}));
   CHECK(rows[13] == "╰" + repeated("─", 78) + "╯");
   CHECK(rows[14] == "✓ #3 reviewed · undo: z");
   CHECK(rows[15] ==
         "Looks right: x | Hunk in the wrong place: enter | Comment: c | Apply: m | All: ?");
-  const std::vector<std::string> marks = rows_of(looks(state, {80, 16}));
-  REQUIRE(marks.size() == 16);
+  const std::vector<std::string> marks = sixteen(looks(state, {80, 16}));
   CHECK(marks[14].empty());
   CHECK(marks[15] == std::string(13, ' ') + "hmmm" + std::string(25, ' ') + "hhhhhmmm" +
                          std::string(9, ' ') + "hmmm" + std::string(7, ' ') + "hmmm" +
@@ -146,13 +144,11 @@ TEST_CASE("a mode change shows both modes, and only when both sides have one") {
   file.hunks.clear();
   file.old_mode = "100644";
   file.new_mode = "100755";
-  const std::vector<std::string> unified = rows_of(render({{file}, 0, View::full}, {60, 16}));
-  REQUIRE(unified.size() == 16);
+  const std::vector<std::string> unified = sixteen(render({{file}, 0, View::full}, {60, 16}));
   CHECK(unified[2] == "│ mode 100644 → 100755" + std::string(37, ' ') + "│");
   CHECK(rows_of(looks({{file}, 0, View::full}, {60, 16}))[2] ==
         "m " + std::string(20, 'm') + std::string(37, ' ') + "m");
-  const std::vector<std::string> side = rows_of(render({{file}, 0, View::full}, {120, 16}));
-  REQUIRE(side.size() == 16);
+  const std::vector<std::string> side = sixteen(render({{file}, 0, View::full}, {120, 16}));
   CHECK(side[2] == halves(" mode 100644", " mode 100755"));
   const std::string half = "m " + std::string(11, 'm') + std::string(46, ' ') + "m";
   CHECK(rows_of(looks({{file}, 0, View::full}, {120, 16}))[2] == half + half);
@@ -168,19 +164,16 @@ TEST_CASE("a mode change shows both modes, and only when both sides have one") {
 TEST_CASE("words changed next to a missing newline mark are marked in both views") {
   const std::string mark = "\\ No newline at end of file";
   const State state{{made_up("a.txt", {"-x = 1", mark, "+x = 2", mark})}, 0, View::full};
-  const std::vector<std::string> side = rows_of(looks(state, {120, 16}));
-  REQUIRE(side.size() == 16);
+  const std::vector<std::string> side = sixteen(looks(state, {120, 16}));
   CHECK(side[3] == "mrrrrrR" + std::string(52, ' ') + "mmaaaaaA" + std::string(52, ' ') + "m");
-  const std::vector<std::string> unified = rows_of(looks(state, {119, 16}));
-  REQUIRE(unified.size() == 16);
+  const std::vector<std::string> unified = sixteen(looks(state, {119, 16}));
   CHECK(unified[3] == "mrrrrrR" + std::string(111, ' ') + "m");
   CHECK(unified[5] == "maaaaaA" + std::string(111, ' ') + "m");
 }
 
 TEST_CASE("a carriage return ends a word, so an unchanged last word stays unmarked") {
   const State state{{made_up("a.txt", {"-return foo\r", "+return foo bar\r"})}, 0, View::full};
-  const std::vector<std::string> rows = rows_of(looks(state, {120, 16}));
-  REQUIRE(rows.size() == 16);
+  const std::vector<std::string> rows = sixteen(looks(state, {120, 16}));
   CHECK(rows[3] == "m" + std::string(13, 'r') + std::string(45, ' ') + "mm" + std::string(11, 'a') +
                        "AAAAaa" + std::string(41, ' ') + "m");
 }

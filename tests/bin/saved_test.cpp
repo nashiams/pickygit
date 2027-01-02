@@ -80,14 +80,14 @@ std::string commit_of(std::string_view message) {
          std::to_string(message.size()) + "\n" + std::string(message) + "\n";
 }
 
-Folder imports_fixture() {
+Folder names_fixture() {
   return fixture_from(commit_of("base") + file_of("a.ts", "export const a = 1;\n") +
                       file_of("c.ts", "import { d } from \"./d\";\nexport const c = d;\n") +
                       file_of("d.ts", "export const d = 1;\n") + commit_of("change") +
                       file_of("a.ts", "import { b } from \"./b\";\nexport const a = b;\n") +
                       file_of("b.ts", "export const b = 1;\n") +
-                      file_of("c.ts", "import { d } from \"./d\";\nexport const c = d + 1;\n") +
-                      file_of("d.ts", "export const d = 2;\n"));
+                      file_of("c.ts", "import { far } from \"./d\";\nexport const c = far;\n") +
+                      file_of("d.ts", "export const far = 2;\n"));
 }
 
 nlohmann::ordered_json rearranged(nlohmann::ordered_json saved) {
@@ -158,7 +158,7 @@ TEST_CASE("a start that finishes a broken-off apply says so on stderr and prints
 }
 
 TEST_CASE("plan with problems") {
-  const Folder repo = imports_fixture();
+  const Folder repo = names_fixture();
   nlohmann::ordered_json saved = fresh_plan(repo, {"a.ts:1", "b.ts:0", "c.ts:1", "d.ts:1"});
   saved["commits"] = nlohmann::ordered_json::array(
       {nlohmann::ordered_json::object(

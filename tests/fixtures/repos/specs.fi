@@ -1,0 +1,37 @@
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000000 +0000
+data 5
+base
+M 100644 inline lib/cart.rb
+data 2
+x
+M 100644 inline spec/cart_spec.rb
+data 2
+x
+M 100644 inline lib/order.rb
+data 2
+x
+M 100644 inline spec/order_spec.rb
+data 2
+x
+M 100644 inline lib/user.rb
+data 2
+x
+M 100644 inline spec/user_spec.rb
+data 2
+x
+
+commit refs/heads/main
+committer Pickygit <pickygit@example.com> 1700000100 +0000
+data 7
+change
+M 100644 inline lib/cart.rb
+data 6
+total
+M 100644 inline lib/user.rb
+data 10
+full_name
+M 100644 inline spec/user_spec.rb
+data 9
+greeting
+

@@ -8,7 +8,8 @@
 #include "tui/tui.hpp"
 namespace pickygit {
 Result<int> open_screen(Session session, bool applies) {
-  State state = opened(session.changes().files, session.saved().plan, session.changes().style);
+  const Changeset& changes = session.changes();
+  State state = opened(changes.files, changes.links, session.saved().plan, changes.style);
   if (applies) {
     state = pressed(std::move(state), "m").state;
   }

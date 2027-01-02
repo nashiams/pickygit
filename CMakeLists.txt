@@ -7,7 +7,7 @@ if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
     set(VCPKG_TARGET_TRIPLET x64-windows-static-md-asan)
   endif()
 endif()
-project(pickygit VERSION 0.3.0 LANGUAGES CXX)
+project(pickygit VERSION 0.3.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -27,12 +27,6 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
 find_package(ftxui CONFIG REQUIRED)
 find_package(reproc++ CONFIG REQUIRED)
-find_package(unofficial-tree-sitter CONFIG REQUIRED)
-find_package(unofficial-tree-sitter-cpp CONFIG REQUIRED)
-find_package(unofficial-tree-sitter-go CONFIG REQUIRED)
-find_package(unofficial-tree-sitter-python CONFIG REQUIRED)
-find_package(unofficial-tree-sitter-rust CONFIG REQUIRED)
-find_package(unofficial-tree-sitter-typescript CONFIG REQUIRED)
 
 function(pickygit_layer name)
   cmake_parse_arguments(arg "" "" "PUBLIC;PRIVATE" ${ARGN})
@@ -48,16 +42,9 @@ configure_file(src/core/version.cpp.in version.cpp @ONLY)
 add_library(pickygit_core STATIC ${core_sources} ${CMAKE_CURRENT_BINARY_DIR}/version.cpp)
 target_include_directories(pickygit_core PUBLIC src/core/include)
 target_link_libraries(pickygit_core PRIVATE nlohmann_json::nlohmann_json)
-pickygit_layer(lang PUBLIC pickygit_core PRIVATE unofficial::tree-sitter::tree-sitter
-  unofficial::tree-sitter-typescript::tree-sitter-typescript
-  unofficial::tree-sitter-typescript::tree-sitter-tsx
-  unofficial::tree-sitter-cpp::tree-sitter-cpp
-  unofficial::tree-sitter-rust::tree-sitter-rust
-  unofficial::tree-sitter-python::tree-sitter-python
-  unofficial::tree-sitter-go::tree-sitter-go)
 pickygit_layer(git PUBLIC pickygit_core PRIVATE reproc++)
 pickygit_layer(check PUBLIC pickygit_core PRIVATE reproc++)
-pickygit_layer(app PUBLIC pickygit_core PRIVATE pickygit_lang pickygit_git)
+pickygit_layer(app PUBLIC pickygit_core PRIVATE pickygit_git)
 pickygit_layer(apply PUBLIC pickygit_core PRIVATE pickygit_app pickygit_git pickygit_check)
 if(WIN32)
   target_sources(pickygit_git PRIVATE src/git/env_windows.cpp)
@@ -110,7 +97,7 @@ set_source_files_properties(tests/unit/main.cpp PROPERTIES
   COMPILE_DEFINITIONS DOCTEST_CONFIG_IMPLEMENT)
 target_include_directories(pickygit_unit PRIVATE tests/unit)
 target_compile_definitions(pickygit_unit PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
-target_link_libraries(pickygit_unit PRIVATE pickygit_core pickygit_lang pickygit_git pickygit_check
+target_link_libraries(pickygit_unit PRIVATE pickygit_core pickygit_git pickygit_check
   pickygit_app pickygit_apply pickygit_tui reproc++ doctest::doctest nlohmann_json::nlohmann_json)
 if(WIN32)
   file(TO_CMAKE_PATH "$ENV{USERPROFILE}/.cache/pickygit-corpus" corpus)

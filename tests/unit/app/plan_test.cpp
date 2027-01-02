@@ -56,12 +56,15 @@ void set_user_diff_settings(const std::string& folder) {
 }
 
 TEST_CASE("rules/mixed plans assets, config, code that shares words, a deletion and a migration") {
-  const Folder repo = fixture("rules/mixed");
-  CHECK(shown_in(repo.path()) ==
-        Shown{"mechanical: assets/icon.png assets/logo.png assets/notes.txt",
-              "mechanical: fonts/b.woff", "settings.json", "src/latest.ts", "src/helper.ts",
-              "src/tools.ts", "src/app.ts src/helper.test.ts src/old.ts",
-              "db/migrations/002_add_users.sql"});
+  CHECK(shown_in(fixture("rules/mixed").path()) ==
+        Shown{"mechanical: assets/icon.png assets/logo.png", "assets/notes.txt",
+              "mechanical: fonts/b.woff", "settings.json",
+              "src/app.ts src/helper.test.ts src/helper.ts src/old.ts src/tools.ts",
+              "src/latest.ts", "db/migrations/002_add_users.sql"});
+}
+
+TEST_CASE("a repository that calls its tests specs gets each one beside the file it tests") {
+  CHECK(shown_in(fixture("specs").path()) == Shown{"lib/cart.rb", "lib/user.rb spec/user_spec.rb"});
 }
 
 TEST_CASE("two runs give the same plan and leave git status as it was") {
@@ -112,6 +115,16 @@ TEST_CASE(
   }
 }
 
+TEST_CASE("two functions changed for different reasons open as two commits, the second time too") {
+  const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
+  const std::string file = repo.path() + "/tools.py";
+  write_file(file, "def load(path):\n    opened = path\n\ndef total(items):\n    amount = 1\n");
+  commit_all(repo.path());
+  write_file(file, "def load(path):\n    opened = 5\n\ndef total(items):\n    amount = 2\n");
+  CHECK(shown_in(repo.path()) == Shown{"tools.py", "tools.py"});
+  CHECK(shown_in(repo.path()) == Shown{"tools.py", "tools.py"});
+}
+
 TEST_CASE("nothing uncommitted gives a plan with no commits") {
   const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
   const Session planned = opened(repo.path());
@@ -133,7 +146,7 @@ TEST_CASE("git lfs files are binary assets that count their pointers' bytes") {
   write_file(repo.path() + "/in/data.json", pointer('4'));
   const Session planned = opened(repo.path());
   CHECK(shown(planned.changes().files, planned.saved().plan) ==
-        Shown{"mechanical: .gitattributes icon.svg logo.png old.png", "mechanical: in/data.json",
+        Shown{".gitattributes", "mechanical: icon.svg logo.png old.png", "mechanical: in/data.json",
               "out/notes.txt"});
   const Counts counts = count(planned.changes().files, planned.saved().plan);
   CHECK(counts.binary_files == 4);
@@ -227,15 +240,13 @@ TEST_CASE("renames pair as git's diff pairs them, up to a thousand files and pas
   }
 }
 
-TEST_CASE("a binary file named like code is not code and imports nothing") {
+TEST_CASE("a binary file named like code is not code and names nothing") {
   const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
   write_file(repo.path() + "/util.py", "x = 1\n");
   write_file(repo.path() + "/app.py", "import util\n" + std::string(1, '\0'));
   const Session planned = opened(repo.path());
   REQUIRE(planned.changes().files.size() == 2);
   CHECK(planned.changes().files[0].diff.new_path == "app.py");
-  CHECK(!planned.changes().files[0].code);
-  CHECK(planned.changes().files[0].imports.empty());
   CHECK(shown(planned.changes().files, planned.saved().plan) ==
         Shown{"mechanical: app.py", "util.py"});
 }
@@ -258,10 +269,10 @@ TEST_CASE("a submodule is config, new, moved or deleted, even when it is named l
             .status == 0);
   write_file(repo.path() + "/z.ts", "export const z = 1;\n");
   set_user_diff_settings(repo.path());
-  CHECK(shown_in(repo.path()) == Shown{"vendor.ts", "gone.ts", "moved.ts", "z.ts"});
+  CHECK(shown_in(repo.path()) == Shown{"vendor.ts", "z.ts", "gone.ts", "moved.ts"});
 }
 
-TEST_CASE("a deleted file goes after the files that imported it, from where they were") {
+TEST_CASE("a deleted file goes after the files that named it, from where they were") {
   const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
   const std::string shared =
       "export const one = 1;\nexport const two = 2;\nexport const three = 3;\n";
@@ -274,14 +285,15 @@ TEST_CASE("a deleted file goes after the files that imported it, from where they
   CHECK(shown_in(repo.path()) == Shown{"src/user.ts", "src/lib/gone.ts"});
 }
 
-TEST_CASE("a moved file's imports are read from where it moved to") {
+TEST_CASE("the paths in a moved file are read from where it moved to") {
   const Folder repo = real_tip("cobra", "db3ddb5cf4..c8289c1030");
-  write_file(repo.path() + "/old/app.ts",
-             "import { two } from \"./util\";\nexport const one = 1;\n");
+  const std::string one = "export const one = 1;\nexport const four = 4;\nexport const five = 5;\n";
+  write_file(repo.path() + "/old/app.ts", one);
   commit_all(repo.path());
   write_file(repo.path() + "/new/util.ts",
              "import { one } from \"./app\";\nexport const two = 2;\n");
   move_file(repo.path() + "/old/app.ts", repo.path() + "/new/app.ts");
+  write_file(repo.path() + "/new/app.ts", "import { two } from \"./util\";\n" + one);
   CHECK(shown_in(repo.path()) == Shown{"new/app.ts new/util.ts"});
 }
 
@@ -289,18 +301,17 @@ TEST_CASE("diff text that can't be read, or a path that isn't UTF-8, is refused"
   const Folder folder = real_tip("cobra", "db3ddb5cf4..c8289c1030");
   const Repo repo = find_repo(git_in(folder.path())).value_or(Repo{});
   const std::string base = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-  CHECK(usage_error(files_of(
-            repo,
-            Uncommitted{.base = base, .tree = base, .diff = "not a diff\n", .branch = "main"})) ==
-        "cannot read git's diff output");
+  CHECK(usage_error(changes_in(
+            repo, Uncommitted{.base = base, .tree = base, .diff = "not a diff\n", .branch = "main"},
+            {})) == "cannot read git's diff output");
   const std::string diff =
       "diff --git a/caf\xFF"
       "e.txt b/caf\xFF"
       "e.txt\n"
       "new file mode 100644\n"
       "index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\n";
-  CHECK(usage_error(files_of(
-            repo, Uncommitted{.base = base, .tree = base, .diff = diff, .branch = "main"})) ==
+  CHECK(usage_error(changes_in(
+            repo, Uncommitted{.base = base, .tree = base, .diff = diff, .branch = "main"}, {})) ==
         "path is not UTF-8: caf\\xFFe.txt");
   const std::string bad = std::string("caf") + '\xFF' + "e.txt";
   const std::string good = "cafe.txt";
@@ -308,9 +319,9 @@ TEST_CASE("diff text that can't be read, or a path that isn't UTF-8, is refused"
     const std::string renamed = "diff --git a/" + from + " b/" + to +
                                 "\nsimilarity index 100%\nrename from " + from + "\nrename to " +
                                 to + "\n";
-    CHECK(usage_error(files_of(
-              repo, Uncommitted{.base = base, .tree = base, .diff = renamed, .branch = "main"})) ==
-          "path is not UTF-8: caf\\xFFe.txt");
+    CHECK(usage_error(changes_in(
+              repo, Uncommitted{.base = base, .tree = base, .diff = renamed, .branch = "main"},
+              {})) == "path is not UTF-8: caf\\xFFe.txt");
   }
 }
 

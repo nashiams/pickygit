@@ -27,7 +27,7 @@ def asked():
     terminal = command(folder, "dumb")
     same("a dumb terminal: exit code", terminal.ended(), 0)
     same("a dumb terminal: the dry run", terminal.screen.text().replace("\n", ""),
-         f'ready{{"schema":2,"dry_run":true,"writes":{planned},"tree_matches":true,"problems":[],"check":null,'
+         f'ready{{"schema":2,"dry_run":true,"writes":{planned},"tree_matches":true,"problems":[],"warnings":[],"check":null,'
          '"next":"a person applies it from the terminal UI"}')
     same("a dumb terminal: the alternate screen", 1049 in terminal.screen.modes, False)
     same("HEAD", corpus.git(folder, "rev-parse", "HEAD"), before)
