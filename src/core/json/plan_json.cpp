@@ -32,9 +32,7 @@ Reading reading_of(std::span<const ChangedFile> files) {
   Reading reading{.slots = slots_of(files), .slot_of = {}, .places = {}};
   for (const std::uint32_t slot : plan_detail::indexes(reading.slots.size())) {
     reading.slot_of.emplace(id_of(files, reading.slots, Piece{.slot = slot}), slot);
-    std::vector<std::optional<Spot>> lines{std::nullopt};
-    lines.resize(std::max<std::size_t>(lines.size(), reading.slots[slot].signs.size()));
-    reading.places.push_back(std::move(lines));
+    reading.places.emplace_back(std::max<std::size_t>(reading.slots[slot].signs.size(), 1));
   }
   return reading;
 }
@@ -46,6 +44,18 @@ const nlohmann::json& field(const nlohmann::json& object, const std::string& key
   }
   const auto found = object.find(key);
   return found == object.end() ? none : *found;
+}
+
+std::optional<SavedPlan> start_of(const nlohmann::json& json) {
+  const nlohmann::json& base = field(json, "base");
+  const nlohmann::json& tree = field(json, "tree");
+  const nlohmann::json& version = field(json, "version");
+  if (!base.is_string() || !tree.is_string() || !version.is_number_unsigned()) {
+    return std::nullopt;
+  }
+  return SavedPlan{.base = base.get<std::string>(),
+                   .tree = tree.get<std::string>(),
+                   .version = version.get<std::uint64_t>()};
 }
 
 std::optional<std::vector<Piece>> pieces_named(const Reading& reading, const nlohmann::json& ids) {
@@ -297,32 +307,25 @@ std::string write_plan_json(std::span<const ChangedFile> files, std::span<const 
 
 std::optional<SavedPlan> read_plan_json(std::string_view text, std::span<const ChangedFile> files) {
   const nlohmann::json json = nlohmann::json::parse(text, nullptr, false);
-  const nlohmann::json& base = field(json, "base");
-  const nlohmann::json& tree = field(json, "tree");
-  const nlohmann::json& version = field(json, "version");
   const nlohmann::json& commits = field(json, "commits");
-  if (field(json, "schema") != 2 || !base.is_string() || !tree.is_string() ||
-      !version.is_number_unsigned() || !commits.is_array()) {
+  std::optional<SavedPlan> saved = start_of(json);
+  if (field(json, "schema") != 2 || !saved || !commits.is_array()) {
     return std::nullopt;
   }
   Reading reading = reading_of(files);
-  SavedPlan saved{.base = base.get<std::string>(),
-                  .tree = tree.get<std::string>(),
-                  .version = version.get<std::uint64_t>(),
-                  .plan = {}};
   for (const nlohmann::json& each : commits) {
     const nlohmann::json& hunks = field(each, "hunks");
-    const auto number = static_cast<std::uint32_t>(saved.plan.commits.size());
+    const auto number = static_cast<std::uint32_t>(saved->plan.commits.size());
     std::optional<Commit> commit = read_commit(reading, each);
     if (!commit || hunks.empty() ||
         !place_all(reading, hunks, Spot{.held = Held::commit, .commit = number})) {
       return std::nullopt;
     }
-    saved.plan.commits.push_back(std::move(*commit));
+    saved->plan.commits.push_back(std::move(*commit));
   }
   if (!place_all(reading, field(json, "unplaced"), Spot{.held = Held::unplaced}) ||
       !place_all(reading, field(json, "left_out"), Spot{.held = Held::left_out}) ||
-      !settle(saved.plan, reading.places)) {
+      !settle(saved->plan, reading.places)) {
     return std::nullopt;
   }
   return saved;
@@ -361,16 +364,6 @@ std::optional<Log> read_log(std::string_view text, std::span<const ChangedFile> 
 }
 
 std::optional<SavedPlan> log_start(std::string_view text) {
-  const nlohmann::json json =
-      nlohmann::json::parse(text.substr(0, text.find('\n')), nullptr, false);
-  const nlohmann::json& base = field(json, "base");
-  const nlohmann::json& tree = field(json, "tree");
-  const nlohmann::json& version = field(json, "version");
-  if (!base.is_string() || !tree.is_string() || !version.is_number_unsigned()) {
-    return std::nullopt;
-  }
-  return SavedPlan{.base = base.get<std::string>(),
-                   .tree = tree.get<std::string>(),
-                   .version = version.get<std::uint64_t>()};
+  return start_of(nlohmann::json::parse(text.substr(0, text.find('\n')), nullptr, false));
 }
 }
