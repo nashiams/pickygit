@@ -11,6 +11,7 @@
 #include "actions.hpp"
 #include "app/changeset.hpp"
 #include "app/editor.hpp"
+#include "app/folder.hpp"
 #include "app/hints.hpp"
 #include "app/session.hpp"
 #include "apply/preparation.hpp"
@@ -53,6 +54,19 @@ Result<void> shown(const Session& session, State& state, const Result<void>& tak
   return taken ? taken : show_repo(session, state).and_then([&taken] { return taken; });
 }
 
+bool overtaken(const Session& session) {
+  const Result<std::string> text = saved_folder(session.repo()).read("plan.json");
+  return text && *text != snapshot(session.changes(), session.saved());
+}
+
+Result<void> caught_up(Session& session, State& state) {
+  const Result<void> read = session.read_again();
+  show_plan(session, state);
+  state.message = "the plan changed in another pickygit; try again";
+  state.popup = std::monostate{};
+  return read.and_then([&] { return show_repo(session, state); });
+}
+
 Result<void> perform(Session&, Prepared&, State&, const std::monostate&) { return {}; }
 
 Result<void> perform(Session&, Prepared&, State& state, const Quit&) {
@@ -88,7 +102,7 @@ Result<void> perform(Session& session, Prepared&, State& state, const EditMessag
   if (session.saved().version == version) {
     state.message = "title unchanged";
   }
-  return shown(session, state, reworded);
+  return overtaken(session) ? caught_up(session, state) : shown(session, state, reworded);
 }
 
 Result<void> perform(Session& session, Prepared&, State& state, const ReadText& wanted) {
@@ -137,8 +151,14 @@ Result<void> show_repo(const Session& session, State& state) {
 }
 
 State carry_out(Session& session, Prepared& prepared, State state, const Action& action) {
-  const Result<void> done = std::visit(
-      [&](const auto& asked) { return perform(session, prepared, state, asked); }, action);
+  const bool checks_itself = std::holds_alternative<Quit>(action) ||
+                             std::holds_alternative<PrepareApply>(action) ||
+                             std::holds_alternative<WriteCommits>(action);
+  const Result<void> done =
+      !checks_itself && overtaken(session)
+          ? caught_up(session, state)
+          : std::visit([&](const auto& asked) { return perform(session, prepared, state, asked); },
+                       action);
   if (!done) {
     state.message = done.error().message;
     state.popup = std::monostate{};

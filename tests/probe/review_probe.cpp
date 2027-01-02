@@ -71,7 +71,8 @@ int main(int argc, char* argv[]) {
                             if (std::holds_alternative<pickygit::WriteCommits>(action)) {
                               return written(std::move(state), command);
                             }
-                            if (!std::holds_alternative<pickygit::CancelApply>(action)) {
+                            if (!std::holds_alternative<pickygit::CancelApply>(action) &&
+                                !std::holds_alternative<std::monostate>(action)) {
                               PICKYGIT_ASSERT(state.plan.size() == 1);
                             }
                             return state;

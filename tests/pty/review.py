@@ -140,12 +140,15 @@ def overtaken():
     first, second = opened(folder), opened(folder)
     second.send("x")
     second.shows("planned · 1 reviewed")
-    closed(second)
     corpus.git(folder, "-c", "user.name=Pickygit", "-c", "user.email=pickygit@example.com", "-c",
                "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "fix: outside")
     first.send("x")
     first.shows("the plan changed in another pickygit", "fix: outside", "planned · 0 reviewed")
     closed(first)
+    second.send("?")
+    second.shows("the plan changed in another pickygit", "fix: outside")
+    second.lacks("─Keys─")
+    closed(second)
 
 
 def editing(folder, act, keys):

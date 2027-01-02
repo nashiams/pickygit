@@ -23,7 +23,7 @@ void follow(ftxui::App& app, Turn& now, const Respond& respond) {
   if (signs || std::holds_alternative<OpenFile>(now.action) ||
       std::holds_alternative<EditMessage>(now.action)) {
     app.WithRestoredIO(ask)();
-  } else if (!std::holds_alternative<std::monostate>(now.action)) {
+  } else {
     ask();
   }
   if (std::holds_alternative<Quit>(now.action)) {
