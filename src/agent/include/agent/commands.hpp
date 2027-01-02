@@ -14,5 +14,6 @@ struct AgentCommand {
   std::vector<std::string> words{};
 };
 std::optional<AgentCommand> command_of(std::span<const std::string> args);
+Result<void> looked(const Session& session);
 Result<std::string> run_command(Session& session, const AgentCommand& command);
 }

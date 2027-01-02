@@ -13,6 +13,7 @@
 #include "agent/answers.hpp"
 #include "agent/commands.hpp"
 #include "app/changeset.hpp"
+#include "app/folder.hpp"
 #include "app/session.hpp"
 #include "core/base.hpp"
 #include "core/diff/utf8.hpp"
@@ -45,8 +46,14 @@ Result<std::vector<Piece>> pieces_called(std::span<const ChangedFile> files,
   return pieces;
 }
 
-Result<std::string> taken(Session& session, const Step& step, const Json& told) {
-  return session.take(step, true).transform([&] { return step_json(session, told); });
+Result<std::string> taken(Session& session, const Step& step, Json told) {
+  const std::size_t commits = session.saved().plan.commits.size();
+  return session.take(step, true).transform([&] {
+    if (session.saved().plan.commits.size() != commits) {
+      told["renumbered"] = true;
+    }
+    return step_json(session, told);
+  });
 }
 
 bool titled_by_person(const Commit& commit) {
@@ -129,6 +136,16 @@ Result<std::string> take_back(Session& session) {
   }
   return taken(session, Undo{}, Json::object({{"undone", last}}));
 }
+
+Result<void> last_shown(const Session& session) {
+  const SavedFolder folder = saved_folder(session.repo());
+  return folder.locked([&]() -> Result<void> {
+    if (folder.read("seen") == snapshot(session.changes(), session.saved())) {
+      return {};
+    }
+    return refusal("the plan is not the one last shown; run `pickygit show` first");
+  });
+}
 }
 
 std::optional<AgentCommand> command_of(std::span<const std::string> args) {
@@ -148,7 +165,17 @@ std::optional<AgentCommand> command_of(std::span<const std::string> args) {
   });
 }
 
+Result<void> looked(const Session& session) {
+  const SavedFolder folder = saved_folder(session.repo());
+  return folder.locked(
+      [&] { return folder.replace("seen", snapshot(session.changes(), session.saved())); });
+}
+
 Result<std::string> run_command(Session& session, const AgentCommand& command) {
+  const Result<void> known = command.verb == "show" ? Result<void>() : last_shown(session);
+  if (!known) {
+    return std::unexpected(known.error());
+  }
   if (command.verb == "undo") {
     return take_back(session);
   }

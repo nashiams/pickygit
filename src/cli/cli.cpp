@@ -76,6 +76,7 @@ int run_cli(const std::vector<std::string>& args) {
     const Result<std::string> answer = run_command(*session, *command);
     return answer ? to_stdout(*answer) : refused(answer.error());
   }
-  return print_json(*session, applies);
+  const Result<void> seen = shows ? looked(*session) : Result<void>();
+  return seen ? print_json(*session, applies) : refused(seen.error());
 }
 }
