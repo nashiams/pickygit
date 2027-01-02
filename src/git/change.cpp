@@ -106,10 +106,10 @@ Asked ask(std::span<const FileDiff> files, std::map<std::string_view, Listed> li
   return asked;
 }
 
-void keep_body(std::string& answer) {
+constexpr auto keep_body = [](std::string& answer) {
   answer.erase(0, answer.find('\n') + 1);
   answer.resize(std::min(answer.size(), answer.rfind('\n')));
-}
+};
 }
 
 Result<std::string> diff_trees(const Repo& repo, const Uncommitted& change, int context) {

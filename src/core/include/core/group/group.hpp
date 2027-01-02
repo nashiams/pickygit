@@ -71,7 +71,9 @@ Interned interned(std::span<const Weights> files);
 std::uint64_t dot_of(const Entries& one, const Entries& other);
 std::vector<std::uint32_t> groups_of(std::span<const Weights> files);
 std::string only_in(const std::set<std::string>& words, const std::set<std::string>& others);
-bool content_file(const ChangedFile& file);
+constexpr auto content_file = [](const ChangedFile& file) {
+  return !file.binary && !file.link && !file.large && !file.diff.hunks.empty();
+};
 Documents changed_words(std::span<const ChangedFile> files, std::span<const std::string> sample);
 std::vector<std::uint32_t> content_groups(std::span<const ChangedFile> files,
                                           const Documents& documents);

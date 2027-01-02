@@ -213,7 +213,7 @@ bool look(Turn& turn, std::string_view key) {
   return true;
 }
 
-bool within_letter(char byte) { return (static_cast<unsigned char>(byte) & 0xC0U) == 0x80U; }
+constexpr auto within_letter = [](unsigned char byte) { return (byte & 0xC0U) == 0x80U; };
 
 void type(Turn& turn, Prompt prompt, std::string_view key) {
   std::string& text = prompt.text;

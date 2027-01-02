@@ -31,7 +31,7 @@ struct Git {
 inline std::unexpected<Error> refuse(std::string_view message) {
   return std::unexpected(Error{Exit::usage, std::string(message)});
 }
-std::string one_line(const std::string& out);
+constexpr auto one_line = [](const std::string& out) { return out.substr(0, out.size() - 1); };
 Result<void> check_version(std::string_view out);
 Result<Git> find_git(const std::string& folder);
 }
