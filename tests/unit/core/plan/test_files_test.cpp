@@ -145,6 +145,18 @@ TEST_CASE("a test goes with the one changed file that has its name, in any langu
         Shown{"test/parser_test.zig", "test/parser_tests.zig"});
 }
 
+TEST_CASE("a test and its file go with one of the groups they share words with, not with both") {
+  const auto said = [](const std::string& path, const std::string& words) {
+    return Change(path).named().hunk(1, 1, {"+" + words});
+  };
+  CHECK(shown({said("check/a.zig", "popup only1"), said("check/b.zig", "popup only2"),
+               said("check/c.zig", "popup only3"), said("lib/f.zig", "parser only4"),
+               said("lib/g.zig", "parser only5"), said("lib/h.zig", "parser only6"),
+               said("lib/z.zig", "parser only7"), said("check/z_test.zig", "popup only8")}) ==
+        Shown{"check/a.zig check/b.zig check/c.zig check/z_test.zig lib/z.zig",
+              "lib/f.zig lib/g.zig lib/h.zig"});
+}
+
 TEST_CASE("a test that shares a path with a non-test file stays in that file's commit") {
   CHECK(shown({added("tests/x_test.py").uses({"src/a.py"}), deleted("tests"),
                Change("src/a.py")}) == Shown{"src/a.py", "tests tests/x_test.py"});
