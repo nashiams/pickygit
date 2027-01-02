@@ -14,11 +14,11 @@ constexpr std::uint64_t root_bits = 32;
 constexpr std::uint64_t folder_percent = 10;
 constexpr std::uint64_t edits_percent = 50;
 constexpr std::uint64_t log2_of_e_inverse = 45426;
-}
 
 std::uint64_t holding_of(const Documents& documents, std::string_view word) {
   const auto found = documents.holding.find(word);
   return found == documents.holding.end() ? 0 : found->second;
+}
 }
 
 bool common(const Documents& documents, std::string_view word, std::uint64_t limit) {

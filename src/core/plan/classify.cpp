@@ -15,6 +15,7 @@
 #include "core/plan/plan.hpp"
 
 namespace pickygit::plan_detail {
+namespace {
 std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile> files) {
   std::map<std::string, std::uint32_t> asset_folders;
   for (const std::uint32_t at : indexes(files.size())) {
@@ -33,12 +34,23 @@ std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile>
   return assets;
 }
 
-namespace {
 std::vector<std::uint32_t> asset_groups(std::span<const ChangedFile> files) {
   std::vector<std::uint32_t> group;
   for (const std::optional<std::uint32_t>& asset : assets_of(files)) {
     group.push_back(asset.value_or(static_cast<std::uint32_t>(group.size())));
   }
+  return group;
+}
+
+std::vector<std::uint32_t> groups_of(std::span<const std::vector<std::uint32_t>> together,
+                                     std::size_t files) {
+  std::vector<std::uint32_t> group = index_list(files);
+  for (const std::vector<std::uint32_t>& leaders : together) {
+    for (const std::uint32_t at : indexes(leaders.size())) {
+      unite(group, at, leaders[at]);
+    }
+  }
+  flatten(group);
   return group;
 }
 }
@@ -55,18 +67,6 @@ Wants wants_of(std::span<const ChangedFile> files, const Documents& documents, c
   return Wants{.together = {path_groups(files), asset_groups(files),
                             content_groups(files, documents), links.beside, test_groups(files)},
                .waits = links.waits};
-}
-
-std::vector<std::uint32_t> groups_of(std::span<const std::vector<std::uint32_t>> together,
-                                     std::size_t files) {
-  std::vector<std::uint32_t> group = index_list(files);
-  for (const std::vector<std::uint32_t>& leaders : together) {
-    for (const std::uint32_t at : indexes(leaders.size())) {
-      unite(group, at, leaders[at]);
-    }
-  }
-  flatten(group);
-  return group;
 }
 
 std::vector<std::uint32_t> commit_numbers(std::span<const ChangedFile> files, const Wants& wants) {
