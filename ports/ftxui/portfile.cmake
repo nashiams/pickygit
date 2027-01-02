@@ -7,6 +7,7 @@ vcpkg_from_github(
   HEAD_REF main
   PATCHES
     keep-enter.patch
+    esc-then-key.patch
     windows-console.patch
 )
 vcpkg_cmake_configure(

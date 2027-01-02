@@ -53,7 +53,7 @@ def keys():
         terminal.lacks(shown)
         terminal.send(sent)
         terminal.shows(shown)
-    closed(terminal)
+    closed(terminal, "\x1bq")
     terminal = opened(folder)
     terminal.send("c")
     terminal.shows("─Comment on #1─")

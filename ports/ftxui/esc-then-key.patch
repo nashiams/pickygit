@@ -1,0 +1,14 @@
+diff --git a/src/ftxui/component/terminal_input_parser.cpp b/src/ftxui/component/terminal_input_parser.cpp
+index d2bb25c..f17ea33 100644
+--- a/src/ftxui/component/terminal_input_parser.cpp
++++ b/src/ftxui/component/terminal_input_parser.cpp
+@@ -110,6 +110,9 @@ void TerminalInputParser::Timeout(int time) {
+ }
+ 
+ void TerminalInputParser::Add(char c) {
++  if (pending_ == "\x1B" && c != '[' && c != ']' && c != 'O' && c != 'P') {
++    Send(SPECIAL);
++  }
+   pending_ += c;
+   timeout_ = 0;
+   position_ = -1;
