@@ -14,7 +14,7 @@
 
 namespace pickygit {
 namespace {
-constexpr std::string_view none = " \u00B7 nothing later depends on it";
+constexpr std::string_view none = " \u00B7 nothing later needs it";
 
 Spot in(std::uint32_t commit) { return Spot{.held = Held::commit, .commit = commit}; }
 
@@ -139,11 +139,11 @@ TEST_CASE("later commits that wait for a commit, directly or not, depend on it")
                                   Change("c.ts").uses({"b.ts"}).hunk(1, 1, {"-a", "+b"})};
   CHECK(noted(chain, placed({0, 1, 2})) ==
         std::vector<Facts>{
-            Facts{.lines = {"changes 1 existing line \u00B7 2 later commits depend on it"},
+            Facts{.lines = {"changes 1 existing line \u00B7 2 later commits need it"},
                   .flag = true,
                   .reading = ReadingLevel::closely,
                   .needs = {}},
-            Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it", "needs #1"},
+            Facts{.lines = {"only adds lines \u00B7 1 later commit needs it", "needs #1"},
                   .flag = false,
                   .reading = ReadingLevel::read,
                   .needs = {0}},
@@ -158,15 +158,15 @@ TEST_CASE("later commits that wait for a commit, directly or not, depend on it")
       Change("d.ts").uses({"c.ts", "b.ts", "a.ts"}).hunk(1, 1, {"+a"})};
   CHECK(noted(diamond, placed({0, 1, 2, 3})) ==
         std::vector<Facts>{
-            Facts{.lines = {"only adds lines \u00B7 3 later commits depend on it"},
+            Facts{.lines = {"only adds lines \u00B7 3 later commits need it"},
                   .flag = false,
                   .reading = ReadingLevel::read,
                   .needs = {}},
-            Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it", "needs #1"},
+            Facts{.lines = {"only adds lines \u00B7 1 later commit needs it", "needs #1"},
                   .flag = false,
                   .reading = ReadingLevel::read,
                   .needs = {0}},
-            Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it", "needs #1"},
+            Facts{.lines = {"only adds lines \u00B7 1 later commit needs it", "needs #1"},
                   .flag = false,
                   .reading = ReadingLevel::read,
                   .needs = {0}},
@@ -205,11 +205,11 @@ TEST_CASE("a file cut across commits is needed from each earlier commit that hol
       Change("a.ts").hunk(1, 1, {"+a"}).hunk(9, 9, {"+b"}).hunk(20, 20, {"+c"}),
       Change("b.ts").uses({"a.ts"}).hunk(1, 1, {"+a"})};
   CHECK(noted(files, placed({1, 0, 2, 2})) ==
-        std::vector<Facts>{Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it"},
+        std::vector<Facts>{Facts{.lines = {"only adds lines \u00B7 1 later commit needs it"},
                                  .flag = false,
                                  .reading = ReadingLevel::read,
                                  .needs = {}},
-                           Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it"},
+                           Facts{.lines = {"only adds lines \u00B7 1 later commit needs it"},
                                  .flag = false,
                                  .reading = ReadingLevel::read,
                                  .needs = {}},
@@ -234,7 +234,7 @@ TEST_CASE("a file that needs several files needs every earlier commit holding on
               .reading = ReadingLevel::skim,
               .needs = {0}});
   CHECK(noted(files, placed({2, 0, 1})) ==
-        std::vector<Facts>{Facts{.lines = {"only adds lines \u00B7 1 later commit depends on it"},
+        std::vector<Facts>{Facts{.lines = {"only adds lines \u00B7 1 later commit needs it"},
                                  .flag = false,
                                  .reading = ReadingLevel::read,
                                  .needs = {}},

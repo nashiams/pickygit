@@ -2,7 +2,7 @@
   "text": [
     "╭─[1]-Status────────────────────────────────────╮╭─Note #1─────────────────────────────────────────────────────────────────╮",
     "│hono → main                                    ││  title     chore: update pnpm-lock · draft                              │",
-    "│23 planned · 0 reviewed · no problems          ││  pickygit  changes 7 existing lines · nothing later depends on it       │",
+    "│23 planned · 0 reviewed · no problems          ││  pickygit  changes 7 existing lines · nothing later needs it            │",
     "│start with the 13 that change existing code    ││  you       not reviewed yet · x marks it reviewed                       │",
     "│nothing written yet · apply: m                 │╰─────────────────────────────────────────────────────────────────────────╯",
     "╰───────────────────────────────────────────────╯╭─Patch───────────────────────────────────────────────────────────────────╮",

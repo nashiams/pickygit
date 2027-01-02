@@ -19,7 +19,7 @@ def expected(size):
     return ('{"schema":2,"plan":1,"branch":"main","base":"' + EMPTY_TREE + '","files":1,"lines":0,'
             '"binary":{"files":1,"bytes":' + str(size) + '},"problems":[],"warnings":[],"left_out":[],'
             '"commits":[{"n":1,"title":"add data","draft":true,"files":1,"lines":0,'
-            f'"facts":["1 binary file, {size / 1024 / 1024:.1f} MB \u00b7 nothing later depends on it"],'
+            f'"facts":["1 binary file, {size / 1024 / 1024:.1f} MB \u00b7 nothing later needs it"],'
             '"flag":true,"kind":"mechanical"}]}\n')
 
 

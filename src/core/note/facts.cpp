@@ -88,8 +88,8 @@ Facts stated(const Tally& tally, std::uint64_t later, std::span<const std::uint3
   const std::string binaries =
       size.empty() ? size : many(tally.binaries, "binary file") + ", " + size;
   const std::string depended =
-      later == 0 ? "nothing later depends on it"
-                 : many(later, "later commit") + (later == 1 ? " depends on it" : " depend on it");
+      later == 0 ? "nothing later needs it"
+                 : many(later, "later commit") + (later == 1 ? " needs it" : " need it");
   std::string first;
   for (const std::string& part : {tally.new_migration ? std::string("new migration") : removal,
                                   changed(tally), binaries, depended}) {
