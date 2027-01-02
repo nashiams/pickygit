@@ -53,11 +53,27 @@ When stdin or stdout is not a terminal, or `TERM` is `dumb`, `pickygit` prints t
 with the titles, notes and problems. It exits with 1 when there are problems, such as a commit
 that uses a name a later commit brings, and with 0 otherwise.
 
+### What a plan can't tell
+
+The plan is a proposal made from the text of your change, so read it before you apply it.
+
+- A draft title says what changed and where, not why. Press `r` to write the reason yourself.
+- In a large change, a commit may use something that a later commit brings. `[1] Status` counts the
+  waits that the plan gave up, and a build command in `pickygit.check` builds every commit before
+  any is written.
+- A file that changed for two reasons stays whole when the two parts share words or a section. Move
+  lines between commits yourself then.
+- A cut can separate two places that only a very common word ties together, such as a function's new
+  parameter and the line that calls it, when the function's name stands all over the file. The plan
+  can't see that, so nothing counts it. The same build command finds it.
+- A test whose path doesn't say so, such as a fuzz file beside the code, counts as code.
+
 ## Apply
 
-`m` on the review screen opens the apply popup, and `enter` there writes the planned commits. In a
-terminal, `pickygit apply` opens the review screen with that popup already open. Anywhere else it is
-a dry run, for scripts and agents: it says what an apply would do and never applies.
+`m` on the review screen opens the apply popup. Once it is ready, `enter` there writes the planned
+commits. In a terminal, `pickygit apply` opens the review screen with that popup already open.
+Anywhere else it is a dry run, for scripts and agents: it says what an apply would do and never
+applies.
 
 A dry run gives every title to the repository's `commit-msg` hook, builds the tree of every commit
 and checks that the last one is the same as your files. If you set a build command with
@@ -193,8 +209,11 @@ word on its changed lines is new in the other file, and its text names that file
 a new file that its changed lines name. A path such as `../lib/date` or `lib::date` names a file most
 clearly, then the file's name without its ending, then the name of a folder it lies in. Only the
 files named most clearly count, and a file named in turn just as clearly only if both are named by a
-path. Three kinds of names tie nothing: a word of fewer than three letters, a word that more than one
-in sixteen sampled files of the old tree hold, and a name that more than 32 changed files go by.
+path. Four kinds of names tie nothing: a word of fewer than three letters, a word that more than one
+in sixteen sampled files of the old tree hold, a word that more than 256 changed files gain, and a
+name that more than 32 changed files go by. When a file's changed lines come to more than 1 MiB,
+nothing on them is compared, not even a path, and the file is never cut. Only its own path counts:
+files that name it come after it when it is new, and before it when it is deleted.
 
 A migration that stays waits for nothing. Among the commits that could come next, migrations go last,
 by file name. Then the folder of the commit before, the number of files that depend on it, new files
@@ -206,15 +225,17 @@ the same in every language. A section is a line with the deeper-indented lines u
 places stay together when one section holds both, when they carry the same edit, when their changed
 lines share a word, or when a changed word of one stands in the other's section. A part that shares
 a word or an edit with another file of its commit stays in that commit; if no part does, the first
-one stays. A word that more than half of the sampled files hold, or that stands on more than a tenth
-of the old file's lines and on more than three, ties nothing.
+one stays. Three kinds of words tie nothing here: a word of one letter, a word that more than half of
+the sampled files hold, and a word that stands on more than a tenth of the old file's lines and on
+more than three. A longer word that is new to the file always ties.
 
 The file stays whole when it isn't clear: when a part changes nothing inside a section, only a
 section's first line, or only space, case or punctuation. It also stays whole when more than six
-parts would leave it, or when it changed in more than 64 places. A wait that a plan can't keep holds
-files together too: from the commit of the file that waits up to the commit of the file it waits
-for, no file is cut. So a cut never adds a problem to a plan. After this step only you or your agent
-move lines between commits.
+parts would leave it, or when it changed in more than 64 places. A wait holds files together too:
+when one file of a commit waits for another, no file of that commit is cut. When a plan can't keep a
+wait, no file is cut from the commit of the file that waits up to the commit of the file it waits
+for. So a cut never adds a problem to a plan. After this step only you or your agent move lines
+between commits.
 
 ### Calls of git that can run a hook
 
