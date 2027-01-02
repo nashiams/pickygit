@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 
@@ -46,6 +47,30 @@ TEST_CASE("a plan whose edit was undone is planned anew when the files change") 
   took(session, Undo{});
   const SavedPlan anew = after_a_change(repo);
   CHECK(anew == on_a_first_run(repo));
+}
+
+TEST_CASE("a plan nobody edited costs no more git starts after a change than a first run" *
+          doctest::skip(!posix())) {
+  const Folder repo = real_change("cobra", "4f9ef8cdbb..ceb39aba25");
+  const Folder fake = temp_folder();
+  const std::string program = git_in(repo.path()).program;
+  const std::string log = fake.path() + "/log";
+  make_script(fake.path() + "/git",
+              "#!/bin/sh\necho start >> '" + log + "'\nexec '" + program + "' \"$@\"\n");
+  const Variables path(
+      {{"PATH", joined({fake.path(), program.substr(0, program.find_last_of('/'))})}});
+  const auto starts = [&](const std::string& text) {
+    write_file(repo.path() + "/doc/new.md", text);
+    write_file(log, "");
+    opened(repo.path());
+    return std::ranges::count(file_text(log), '\n');
+  };
+  const auto first = starts("one\n");
+  CHECK(first > 10);
+  CHECK(starts("two\n") == first);
+  Session session = opened(repo.path());
+  took(session, Edit{Reword{.commit = 0, .title = "feat: one"}});
+  CHECK(starts("three\n") == first + 5);
 }
 
 TEST_CASE("a plan carried over keeps its edits when the files change a second time") {

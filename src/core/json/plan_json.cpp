@@ -360,14 +360,17 @@ std::optional<Log> read_log(std::string_view text, std::span<const ChangedFile> 
   return log;
 }
 
-std::optional<std::array<std::string, 2>> log_start(std::string_view text) {
+std::optional<SavedPlan> log_start(std::string_view text) {
   const nlohmann::json json =
       nlohmann::json::parse(text.substr(0, text.find('\n')), nullptr, false);
   const nlohmann::json& base = field(json, "base");
   const nlohmann::json& tree = field(json, "tree");
-  if (!base.is_string() || !tree.is_string()) {
+  const nlohmann::json& version = field(json, "version");
+  if (!base.is_string() || !tree.is_string() || !version.is_number_unsigned()) {
     return std::nullopt;
   }
-  return std::array{base.get<std::string>(), tree.get<std::string>()};
+  return SavedPlan{.base = base.get<std::string>(),
+                   .tree = tree.get<std::string>(),
+                   .version = version.get<std::uint64_t>()};
 }
 }

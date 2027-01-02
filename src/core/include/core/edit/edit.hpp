@@ -1,5 +1,4 @@
 #pragma once
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -71,5 +70,5 @@ Plan carried(std::span<const ChangedFile> old_files, const Plan& old_plan,
 std::string log_line(std::span<const ChangedFile> files, std::span<const Slot> slots,
                      std::uint64_t version, const Step& step);
 std::optional<Log> read_log(std::string_view text, std::span<const ChangedFile> files);
-std::optional<std::array<std::string, 2>> log_start(std::string_view text);
+std::optional<SavedPlan> log_start(std::string_view text);
 }

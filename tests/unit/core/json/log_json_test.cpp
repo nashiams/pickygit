@@ -1,6 +1,5 @@
 #include <doctest/doctest.h>
 
-#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -103,7 +102,8 @@ TEST_CASE("the log replays to the plan, its version, and what can be undone or r
     CHECK(take_step(slots, again, step) == take_step(slots, taken, step));
     CHECK(again.now == taken.now);
   }
-  CHECK(log_start(log.text) == std::array{saved.base, saved.tree});
+  CHECK(log_start(log.text) ==
+        SavedPlan{.base = saved.base, .tree = saved.tree, .version = saved.version});
   const Written fixed = written({Edit{Reword{.commit = 0, .title = "feat: a", .body = "why a"}},
                                  Edit{Reword{.commit = 1, .title = "fix: b", .body = "why b"}},
                                  Edit{Squash{.commit = 1, .keep_lower = true}}});
@@ -177,8 +177,10 @@ TEST_CASE("a log with no start plan, or a start that can't be read, is no log") 
   CHECK_FALSE(read_log(start.substr(0, start.size() - 1), files));
   CHECK_FALSE(log_start(""));
   CHECK_FALSE(log_start(R"({"base":"a"})"));
-  CHECK_FALSE(log_start(R"({"base":1,"tree":"b"})"));
-  CHECK(log_start(R"({"base":"a","tree":"b"})"
-                  "\nrest") == std::array<std::string, 2>{"a", "b"});
+  CHECK_FALSE(log_start(R"({"base":1,"tree":"b","version":7})"));
+  CHECK_FALSE(log_start(R"({"base":"a","tree":1,"version":7})"));
+  CHECK_FALSE(log_start(R"({"base":"a","tree":"b"})"));
+  CHECK(log_start(R"({"base":"a","tree":"b","version":7})"
+                  "\nrest") == SavedPlan{.base = "a", .tree = "b", .version = 7});
 }
 }

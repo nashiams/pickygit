@@ -1,4 +1,4 @@
-#include <array>
+#include <algorithm>
 #include <cstdint>
 #include <expected>
 #include <memory>
@@ -57,8 +57,7 @@ std::optional<EditHistory> carry(const Repo& repo, const Changeset& now, std::st
   Plan kept = carried(old->changes.files, log->history.now.plan, *moves, now.files);
   const bool empty =
       kept.commits.empty() && !pieces_of(kept).contains(Spot{.held = Held::left_out});
-  if (empty || log->history.now.version == 1 ||
-      log->history.now.plan == planned(old->changes, *old)) {
+  if (empty || log->history.now.plan == planned(old->changes, *old)) {
     return std::nullopt;
   }
   return begun(now, log->history.now.version + 1, std::move(kept));
@@ -107,15 +106,16 @@ Result<void> Session::load() {
   if (!text) {
     return std::unexpected(text.error());
   }
-  const std::array<std::string, 2> start = log_start(*text).value_or(std::array<std::string, 2>{});
-  const bool same_base = start[0] == changes_.base;
+  const SavedPlan start = log_start(*text).value_or(SavedPlan{});
+  const bool same_base = start.base == changes_.base;
+  const bool touched = same_base && (start.version != 1 || std::ranges::count(*text, '\n') > 1);
   std::optional<Log> log =
-      same_base && start[1] == changes_.tree ? read_log(*text, changes_.files) : std::nullopt;
+      same_base && start.tree == changes_.tree ? read_log(*text, changes_.files) : std::nullopt;
   if (log) {
     return resume(std::move(*log), *text);
   }
   std::optional<EditHistory> moved =
-      same_base ? carry(*repo_, changes_, *text, start[1], read->sample) : std::nullopt;
+      touched ? carry(*repo_, changes_, *text, start.tree, read->sample) : std::nullopt;
   history_ = moved ? std::move(*moved) : begun(changes_, 1, planned(changes_, *read));
   log_ = snapshot(changes_, history_.now);
   return folder_.replace("ops.jsonl", log_).and_then([this] {
