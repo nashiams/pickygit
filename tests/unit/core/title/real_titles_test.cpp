@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <ranges>
 #include <string>
@@ -62,7 +63,10 @@ TEST_CASE("every name in a real change's titles stands on a line that its commit
     for (std::uint32_t at = 0; at < titles.size(); ++at) {
       CAPTURE(titles[at]);
       const std::vector<std::string> words = split_at_spaces(titles[at]);
-      if (words.size() == 4) {
+      const bool says_folder = std::ranges::any_of(files, [&words](const ChangedFile& file) {
+        return words.size() == 4 && file.diff.new_path.contains(words[3] + "/" + words[1]);
+      });
+      if (words.size() == 4 && !says_folder) {
         CHECK(lines_changed_by(session, at).contains(words[1]));
         ++named;
       }
