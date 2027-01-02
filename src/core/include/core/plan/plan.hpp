@@ -79,10 +79,9 @@ struct Counts {
 Counts count(std::span<const ChangedFile> files, const Plan& planned);
 namespace plan_detail {
 using Graph = std::vector<std::vector<std::uint32_t>>;
-inline auto indexes(std::size_t first, std::size_t end) {
-  return std::views::iota(static_cast<std::uint32_t>(first), static_cast<std::uint32_t>(end));
+inline auto indexes(std::size_t count) {
+  return std::views::iota(std::uint32_t{}, static_cast<std::uint32_t>(count));
 }
-inline auto indexes(std::size_t count) { return indexes(0, count); }
 inline std::vector<std::uint32_t> index_list(std::size_t count) {
   const auto all = indexes(count);
   return {all.begin(), all.end()};
@@ -97,6 +96,5 @@ auto inside(auto& paths, const std::string& folder) {
 bool migration(const ChangedFile& file);
 void unite(std::span<std::uint32_t> group, std::uint32_t one, std::uint32_t other);
 void flatten(std::span<std::uint32_t> group);
-std::vector<std::optional<std::uint32_t>> assets_of(std::span<const ChangedFile> files);
 }
 }

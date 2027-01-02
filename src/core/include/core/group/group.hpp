@@ -59,7 +59,6 @@ std::vector<std::size_t> sample_within(std::span<const std::uint64_t> sizes);
 Documents documents_of(std::span<const std::string_view> texts, std::span<const std::string> asked,
                        Letters letters);
 std::uint64_t isqrt(std::uint64_t value);
-std::uint64_t holding_of(const Documents& documents, std::string_view word);
 bool common(const Documents& documents, std::string_view word, std::uint64_t limit);
 std::uint64_t idf(std::uint64_t count, std::uint64_t holding);
 Weights weights_of(std::string_view path, const Said& said, const Documents& documents);
