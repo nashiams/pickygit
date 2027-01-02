@@ -57,7 +57,8 @@ std::optional<EditHistory> carry(const Repo& repo, const Changeset& now, std::st
   Plan kept = carried(old->changes.files, log->history.now.plan, *moves, now.files);
   const bool empty =
       kept.commits.empty() && !pieces_of(kept).contains(Spot{.held = Held::left_out});
-  if (empty || log->history.now.plan == planned(old->changes, *old)) {
+  if (empty || log->history.now.version == 1 ||
+      log->history.now.plan == planned(old->changes, *old)) {
     return std::nullopt;
   }
   return begun(now, log->history.now.version + 1, std::move(kept));
