@@ -144,7 +144,7 @@ bool read_comments(std::vector<Comment>& into, const nlohmann::json& comments,
 
 std::optional<Commit> read_commit(const Reading& reading, const nlohmann::json& json) {
   const nlohmann::json& reviewed = field(json, "reviewed");
-  Commit commit{.reviewed = reviewed == true};
+  Commit commit{.agent_titled = field(json, "title_by") == "agent", .reviewed = reviewed == true};
   if (!read_text(commit.title, field(json, "title")) ||
       !read_text(commit.body, field(json, "body")) ||
       !read_text(commit.note, field(json, "note")) ||
@@ -157,15 +157,15 @@ std::optional<Commit> read_commit(const Reading& reading, const nlohmann::json& 
 
 nlohmann::ordered_json write_commit(std::span<const ChangedFile> files, std::span<const Slot> slots,
                                     const Commit& commit, nlohmann::ordered_json json) {
-  if (!commit.title.empty()) {
-    json["title"] = commit.title;
-  }
-  if (!commit.body.empty()) {
-    json["body"] = commit.body;
-  }
-  if (!commit.note.empty()) {
-    json["note"] = commit.note;
-  }
+  const auto write = [&json](const std::string& key, const std::string& text) {
+    if (!text.empty()) {
+      json[key] = text;
+    }
+  };
+  write("title", commit.title);
+  write("title_by", commit.agent_titled ? "agent" : "");
+  write("body", commit.body);
+  write("note", commit.note);
   for (const Comment& comment : commit.comments) {
     nlohmann::ordered_json entry = {{"text", comment.text}};
     if (comment.on) {
@@ -231,6 +231,7 @@ struct Words {
 std::optional<Step> step_of(const Reading& reading, const nlohmann::json& line) {
   const nlohmann::json& kind = field(line, "edit");
   const nlohmann::json& n = field(line, "n");
+  const bool agent = field(line, "who") == "agent";
   const std::uint32_t commit = (n.is_number_unsigned() ? n.get<std::uint32_t>() : 0U) - 1U;
   const std::optional<Commit> read = read_commit(reading, line);
   const std::optional<std::vector<Piece>> pieces = pieces_named(reading, field(line, "hunks"));
@@ -256,7 +257,7 @@ std::optional<Step> step_of(const Reading& reading, const nlohmann::json& line) 
     return Edit{Swap{.lower = commit}};
   }
   if (kind == "reword") {
-    return Edit{Reword{.commit = commit, .title = read->title, .body = read->body}};
+    return Edit{Reword{.commit = commit, .title = read->title, .body = read->body, .agent = agent}};
   }
   if (kind == "note") {
     return Edit{SetNote{.commit = commit, .note = read->note}};
@@ -332,8 +333,8 @@ std::optional<SavedPlan> read_plan_json(std::string_view text, std::span<const C
 }
 
 std::string log_line(std::span<const ChangedFile> files, std::span<const Slot> slots,
-                     std::uint64_t version, const Step& step) {
-  Json line = {{"who", "user"}, {"before", version}, {"after", version + 1}};
+                     std::uint64_t version, const Step& step, bool agent) {
+  Json line = {{"who", agent ? "agent" : "user"}, {"before", version}, {"after", version + 1}};
   line.update(std::visit(Words{.files = files, .slots = slots}, step));
   return line.dump() + "\n";
 }

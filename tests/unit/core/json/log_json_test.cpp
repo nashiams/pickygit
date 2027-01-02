@@ -89,6 +89,20 @@ TEST_CASE("each edit, undo and redo is one line: who, versions, and what") {
   CHECK(line(steps[14]) == R"("edit":"fixup","n":2)");
 }
 
+TEST_CASE("the log keeps who made a step, and with it whose title it is") {
+  CHECK(log_line(files, slots, 3, Undo{}, true) ==
+        R"({"who":"agent","before":3,"after":4,"edit":"undo"})"
+        "\n");
+  for (const bool agent : {true, false}) {
+    const Edit reword = Reword{.commit = 0, .title = "fix: a", .agent = agent};
+    const std::string text =
+        write_plan_json(files, slots, saved) + log_line(files, slots, saved.version, reword, agent);
+    CHECK(text.ends_with(R"("edit":"reword","n":1,"title":"fix: a"})"
+                         "\n"));
+    CHECK(read_plan(text) == edited(slots, saved.plan, reword));
+  }
+}
+
 TEST_CASE("the log replays to the plan, its version, and what can be undone or redone") {
   const Written log = written(steps);
   const std::optional<Log> read = read_log(log.text, files);

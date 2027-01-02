@@ -40,6 +40,7 @@ Plan cut_plan() {
   planned.spots[0] = {second, first, second, second, second, unplaced};
   planned.spots[1] = {Spot{.held = Held::left_out}};
   planned.commits[0] = Commit{.title = "feat: \"x\"",
+                              .agent_titled = true,
                               .body = "why\nand how",
                               .note = "ask \xC3\xA9",
                               .comments = {{.text = "all of it"},
@@ -50,7 +51,8 @@ Plan cut_plan() {
 }
 
 const std::string cut_text = saved_text(
-    R"([{"hunks":["a-b:1/2.cpp:3/2","c.cpp:0"],"title":"feat: \"x\"","body":"why\nand how",)"
+    R"([{"hunks":["a-b:1/2.cpp:3/2","c.cpp:0"],"title":"feat: \"x\"","title_by":"agent",)"
+    R"("body":"why\nand how",)"
     "\"note\":\"ask \xC3\xA9\","
     R"("comments":[{"text":"all of it"},{"text":"","on":"a-b:1/2.cpp:3/2"},)"
     R"({"text":"one","on":"b.cpp:7/1"}],"reviewed":true},)"

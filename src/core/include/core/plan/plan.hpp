@@ -49,6 +49,7 @@ struct Comment {
 };
 struct Commit {
   std::string title{};
+  bool agent_titled{};
   std::string body{};
   std::string note{};
   std::vector<Comment> comments{};

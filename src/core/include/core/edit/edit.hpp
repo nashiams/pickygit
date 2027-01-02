@@ -32,6 +32,7 @@ struct Reword {
   std::uint32_t commit{};
   std::string title{};
   std::string body{};
+  bool agent{};
 };
 struct SetNote {
   std::uint32_t commit{};
@@ -68,7 +69,7 @@ Plan replayed(std::span<const Slot> slots, Plan plan, std::span<const Edit> edit
 Plan carried(std::span<const ChangedFile> old_files, const Plan& old_plan,
              std::span<const FileDiff> moved, std::span<const ChangedFile> new_files);
 std::string log_line(std::span<const ChangedFile> files, std::span<const Slot> slots,
-                     std::uint64_t version, const Step& step);
+                     std::uint64_t version, const Step& step, bool agent = false);
 std::optional<Log> read_log(std::string_view text, std::span<const ChangedFile> files);
 std::optional<SavedPlan> log_start(std::string_view text);
 }

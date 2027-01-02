@@ -102,6 +102,7 @@ void perform(std::span<const Slot>, Plan& plan, const Swap& swap) {
 void perform(std::span<const Slot>, Plan& plan, const Reword& reword) {
   change(plan, reword.commit, [&reword](Commit& commit) {
     commit.title = reword.title;
+    commit.agent_titled = reword.agent;
     commit.body = reword.body;
   });
 }

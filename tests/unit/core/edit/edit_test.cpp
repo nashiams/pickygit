@@ -164,6 +164,23 @@ TEST_CASE("reword, note, comment and mark change one commit's words") {
   CHECK_FALSE(after(MarkReviewed{.commit = 2, .reviewed = false}));
 }
 
+TEST_CASE("a title belongs to who wrote it last, and a squash keeps the lower one's") {
+  const auto agents = [](const Edit& edit, const Plan& planned) {
+    std::vector<bool> titled;
+    for (const Commit& commit : after(edit, planned).value_or(Plan{}).commits) {
+      titled.push_back(commit.agent_titled);
+    }
+    return titled;
+  };
+  const Edit told = Reword{.commit = 0, .title = lower.title, .body = lower.body, .agent = true};
+  CHECK(agents(told, start()) == std::vector<bool>{true, false});
+  const Plan agent = after(told).value_or(Plan{});
+  CHECK(agents(SetNote{.commit = 1, .note = "x"}, agent) == std::vector<bool>{true, false});
+  CHECK(agents(Swap{.lower = 0}, agent) == std::vector<bool>{false, true});
+  CHECK(agents(Squash{.commit = 1}, agent) == std::vector<bool>{true});
+  CHECK(agents(Reword{.commit = 0, .title = "x"}, agent) == std::vector<bool>{false, false});
+}
+
 TEST_CASE("an edit to a commit's pieces clears its mark; words and order keep it") {
   CHECK(marks(moving({"a.cpp:20"}, in(1))) == std::vector<bool>{false, false});
   CHECK(marks(moving({"a.cpp:20"}, unplaced)) == std::vector<bool>{false, true});
