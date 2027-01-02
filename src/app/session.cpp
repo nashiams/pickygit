@@ -137,7 +137,7 @@ Result<void> Session::resume(Log log, const std::string& text) {
   return written ? Result<void>() : folder_.replace("plan.json", now);
 }
 
-Result<void> Session::take(const Step& step, bool agent) {
+Result<void> Session::take(const Step& step, bool agent, bool renumbers) {
   const std::vector<Slot> slots = slots_of(changes_.files);
   EditHistory next = history_;
   if (!take_step(slots, next, step)) {
@@ -155,7 +155,8 @@ Result<void> Session::take(const Step& step, bool agent) {
       return {};
     }
     const std::string plan = snapshot(changes_, next.now);
-    const bool seen = agent && next.now.plan.commits.size() == history_.now.plan.commits.size();
+    const bool seen =
+        agent && !renumbers && next.now.plan.commits.size() == history_.now.plan.commits.size();
     const Result<void> written =
         folder_.append("ops.jsonl", line)
             .and_then([&] { return seen ? folder_.replace("seen", plan) : Result<void>(); })
