@@ -65,7 +65,7 @@ TEST_CASE("a merge or rebase marker it can't read gives the path and the reason"
 
 TEST_CASE("a plan.json it can't write gives the path and the system's reason") {
   const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
-  write_file(repo.path() + "/.git/pickygit/plan.json/keep", "x");
+  write_file(repo.path() + "/.git/pickygit/plan.json.tmp/keep", "x");
   const std::string prefix = "pickygit: cannot write .git/pickygit/plan.json: ";
   const Ran ran = pickygit_in(repo.path());
   CHECK(ran.status == 2);

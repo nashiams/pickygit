@@ -235,14 +235,14 @@ TEST_CASE("a log or plan file that can't be written gives the path and the syste
 
 TEST_CASE("from a subfolder, the message names the git dir as git prints it there") {
   const Folder repo = real_change("cobra", "4f9ef8cdbb..ceb39aba25");
-  write_file(repo.path() + "/.git/pickygit/plan.json/keep", "x");
+  write_file(repo.path() + "/.git/pickygit/plan.json.tmp/keep", "x");
   const std::string folder = repo.path() + "/doc";
   const std::string git_dir = run_git(folder, {"rev-parse", "--git-dir"}).out;
   REQUIRE(git_dir.ends_with("/.git\n"));
   REQUIRE(git_dir != ".git\n");
   CHECK(usage_error(Session::open(folder)) == "cannot write " +
                                                   git_dir.substr(0, git_dir.size() - 1) +
-                                                  "/pickygit/plan.json: " + is_folder);
+                                                  "/pickygit/plan.json: " + not_empty);
 }
 
 TEST_CASE(
