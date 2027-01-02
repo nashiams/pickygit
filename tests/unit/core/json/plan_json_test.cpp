@@ -132,6 +132,8 @@ TEST_CASE("parts of one hunk that sit in one place are the whole hunk again") {
   CHECK(read_hunks(R"("a.cpp:3")", R"("link:0")") == whole);
   CHECK(read_hunks(R"("a.cpp:3/2","a.cpp:3/1,3")", R"("link:0")") == whole);
   CHECK(read_hunks(R"("a.cpp:3/1,2-3")", R"("link:0")") == whole);
+  const SavedPlan saved{.base = sha1, .tree = sha256, .plan = cut_plan()};
+  CHECK(read_plan_json(replaced(cut_text, R"("b.cpp:7",)", R"("b.cpp:7/1",)"), cut_files) == saved);
 }
 
 TEST_CASE("a line in two places, in none, or that isn't there reads as no plan") {
