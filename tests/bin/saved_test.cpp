@@ -5,6 +5,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/apply/record.hpp"
 #include "fixture.hpp"
@@ -152,6 +153,29 @@ TEST_CASE(
   CHECK(second["problems"] == nlohmann::json::array());
   CHECK(pickygit_in(repo.path(), {"msg", "1", "fix: mine"}) ==
         Ran{2, "", "pickygit: a person wrote the title of commit 1, so it stays\n"});
+}
+
+TEST_CASE("the commands take a folder, a file and words that are not ascii") {
+  const Folder folder = temp_folder();
+  const Folder change = cobra_change();
+  const std::string repo = folder.path() + "/caf\xC3\xA9 and tea";
+  const std::string hunk = "na\xC3\xAFve.txt:0";
+  move_file(change.path(), repo);
+  write_file(repo + "/na\xC3\xAFve.txt", "one\n");
+  const auto answer = [&repo](const std::vector<std::string>& words) {
+    const Ran ran = pickygit_in(repo, words);
+    CHECK(ran.status == 0);
+    CHECK(ran.err == "");
+    return nlohmann::json::parse(ran.out, nullptr, false);
+  };
+  CHECK(answer({"show"})["schema"] == 2);
+  CHECK(answer({"move", hunk, "--to", "1"})["moved"] == nlohmann::json::array({hunk}));
+  CHECK(answer({"show"})["schema"] == 2);
+  CHECK(answer({"msg", "1", "docs: na\xC3\xAFve"})["n"] == 1);
+  const nlohmann::json shown = answer({"show", "1"});
+  CHECK(shown["title"] == "docs: na\xC3\xAFve");
+  CHECK(shown["hunks"].back() ==
+        nlohmann::json{{"id", hunk}, {"removed", 0}, {"added", 1}, {"text", "+one"}});
 }
 
 TEST_CASE("stale plan") {
