@@ -35,8 +35,6 @@ struct Shape {
   std::string scope;
 };
 
-constexpr auto upper = [](char letter) { return letter >= 'A' && letter <= 'Z'; };
-
 std::string_view without_number(std::string_view subject) {
   const std::size_t open = std::min(subject.rfind(" (#"), subject.size());
   const std::string_view digits = subject.substr(std::min(open + 3, subject.size()));
@@ -144,7 +142,7 @@ Style style_of(const History& history) {
   std::size_t capital = 0;
   for (const Logged& commit : history.commits) {
     const std::string_view subject = without_number(commit.subject);
-    capital += std::ranges::any_of(subject | std::views::take(1), upper) ? 1U : 0U;
+    capital += std::ranges::any_of(subject | std::views::take(1), is_capital) ? 1U : 0U;
     const Shape shape = shape_of(subject).value_or(Shape{});
     shaped += shape.type.empty() ? 0U : 1U;
     scoped += shape.scope.empty() ? 0U : 1U;

@@ -22,7 +22,6 @@ constexpr std::size_t window = 8;
 constexpr std::size_t rarest = 32;
 constexpr double joining_percent = 54.0;
 constexpr double fewest_bits = 3.0;
-constexpr std::uint64_t common_above_one_in = 16;
 
 struct Group {
   Entries entries{};

@@ -30,11 +30,13 @@ struct Said {
   std::set<std::string> words{};
   std::set<std::string> edits{};
 };
+inline constexpr std::uint64_t common_above_one_in = 16;
 using Weights = std::map<std::string, std::uint64_t, std::less<>>;
 constexpr auto in_word = [](char letter) {
   return letter == '_' || (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
          (letter >= '0' && letter <= '9');
 };
+constexpr auto is_capital = [](char letter) { return letter >= 'A' && letter <= 'Z'; };
 std::string folded(std::string_view text);
 std::string lines_of(const FileDiff& diff, char sign);
 template <typename Letters, typename Visit>

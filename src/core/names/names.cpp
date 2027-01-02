@@ -28,7 +28,6 @@ using plan_detail::indexes;
 namespace {
 constexpr std::size_t shortest_word = 3;
 constexpr std::size_t largest_text = std::size_t{1} << 22;
-constexpr std::uint64_t common_above_one_in = 16;
 
 using Ties = std::map<std::pair<std::uint32_t, std::uint32_t>, Clarity>;
 struct Part {

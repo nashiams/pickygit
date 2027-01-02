@@ -22,7 +22,7 @@ constexpr std::uint64_t sampled_bytes_at_most = std::uint64_t{16} << 20;
 std::string folded(std::string_view text) {
   std::string lower(text);
   std::ranges::transform(lower, lower.begin(), [](char letter) {
-    return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
+    return is_capital(letter) ? static_cast<char>(letter - 'A' + 'a') : letter;
   });
   return lower;
 }

@@ -23,8 +23,6 @@ using names_detail::stem_of;
 namespace {
 constexpr std::ptrdiff_t enough = 3;
 
-bool capital(char letter) { return letter >= 'A' && letter <= 'Z'; }
-
 bool sign(char letter) {
   return letter == '_' || (!in_word(letter) && static_cast<unsigned char>(letter) < 0x80);
 }
@@ -35,7 +33,7 @@ std::vector<std::string> name_words(std::string_view name) {
   const auto joined = [name](std::uint32_t one, std::uint32_t next) {
     const std::string_view after = name.substr(next + 1, 1);
     const bool last = after >= "a" && after <= "z";
-    const bool begins = capital(name[next]) && (last || !capital(name[one]));
+    const bool begins = is_capital(name[next]) && (last || !is_capital(name[one]));
     return sign(name[one]) == sign(name[next]) && !begins;
   };
   for (const auto run : plan_detail::indexes(name.size()) | std::views::chunk_by(joined)) {
