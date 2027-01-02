@@ -96,6 +96,17 @@ TEST_CASE("the rules of a phase can answer in any order and give the same plan")
   }
 }
 
+TEST_CASE("files that two rules tie together share a commit with a file in a loop with them") {
+  const std::vector<ChangedFile> files = files_of({Change("a.py"), Change("b.py"), Change("c.py"),
+                                                   Change("d.py"), Change("e.py"), Change("f.py")});
+  plan_detail::Graph waits(files.size());
+  waits[2].push_back(4);
+  waits[4].push_back(0);
+  const plan_detail::Wants wants{.together = {{0, 1, 1, 1, 4, 5}, {0, 1, 2, 0, 4, 5}},
+                                 .waits = {waits}};
+  CHECK(plan_detail::commit_numbers(files, wants) == std::vector<std::uint32_t>{0, 0, 0, 0, 0, 1});
+}
+
 TEST_CASE("every hunk of a random change is in one commit, and every commit holds one") {
   for (const std::uint32_t seed : indexes(random_changes)) {
     CAPTURE(seed);
