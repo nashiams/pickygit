@@ -1,4 +1,6 @@
 nvim/a.txt 151
+src/agent/a.txt 400
+src/agent/b.txt 1
 src/app/a.txt 400
 src/app/b.txt 400
 src/app/x/a.txt 51
