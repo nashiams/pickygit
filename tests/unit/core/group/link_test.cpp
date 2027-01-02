@@ -17,6 +17,10 @@ namespace {
 using Paths = std::vector<std::string>;
 using Leaders = std::vector<std::uint32_t>;
 
+Leaders groups_of(const std::vector<Weights>& files) {
+  return pickygit::groups_of(files, plan_detail::index_list(files.size()));
+}
+
 Paths grouped(const Documents& documents,
               const std::vector<std::pair<std::string, std::set<std::string>>>& files) {
   std::vector<Weights> weights;
@@ -117,6 +121,17 @@ TEST_CASE("a file joins a group by its average score with the group's files") {
   const std::vector<Weights> shared_first{
       one("z", 65536), {{"x", 65536}, {"y", 17700}}, one("x", 65536), one("y", 65536)};
   CHECK(groups_of(shared_first) == Leaders{0, 1, 1, 3});
+}
+
+TEST_CASE("files that are one unit from the start join others by the average of all its files") {
+  const auto with = [](std::uint64_t third, const Leaders& units) {
+    return pickygit::groups_of(
+        std::vector<Weights>{one("same", 65536), one("other", 65536), one("same", third)}, units);
+  };
+  CHECK(with(23592, {0, 1, 2}) == Leaders{0, 1, 0});
+  CHECK(with(23592, {0, 0, 2}) == Leaders{0, 0, 2});
+  CHECK(with(23593, {0, 0, 2}) == Leaders{0, 0, 0});
+  CHECK(with(65536, {0, 1, 1}) == Leaders{0, 0, 0});
 }
 
 TEST_CASE("a group proposes the next 8 groups holding an entry, not the 9th") {

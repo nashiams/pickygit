@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "core/group/group.hpp"
+#include "core/plan/phases.hpp"
 #include "core/plan/plan.hpp"
 
 namespace pickygit {
@@ -158,14 +159,18 @@ std::uint64_t dot_of(const Entries& one, const Entries& other) {
   return sum;
 }
 
-std::vector<std::uint32_t> groups_of(std::span<const Weights> files) {
-  Interned found = interned(files);
-  std::vector<Group> groups;
-  for (Entries& entries : found.files) {
-    groups.push_back(Group{.entries = std::move(entries), .files = 1});
+std::vector<std::uint32_t> groups_of(std::span<const Weights> files,
+                                     std::vector<std::uint32_t> leader) {
+  const Interned found = interned(files);
+  std::vector<Group> groups(files.size());
+  std::vector<std::uint32_t> live = plan_detail::index_list(files.size());
+  for (const std::uint32_t at : live) {
+    Group& unit = groups[leader[at]];
+    ++unit.files;
+    for (const auto& [key, value] : found.files[at]) {
+      unit.entries[key] += value;
+    }
   }
-  std::vector<std::uint32_t> leader = plan_detail::index_list(files.size());
-  std::vector<std::uint32_t> live = leader;
   const auto rounds = 2 * static_cast<std::size_t>(std::bit_width(files.size()));
   for ([[maybe_unused]] const std::size_t step : std::views::iota(std::size_t{}, rounds)) {
     live = merged(groups, leader, live, scored(groups, live, found.keys));
@@ -207,15 +212,19 @@ std::vector<std::uint32_t> content_groups(std::span<const ChangedFile> files,
     return files[at].diff.new_path;
   });
   std::vector<Weights> weights;
+  std::vector<std::uint32_t> group = plan_detail::test_groups(files);
+  std::map<std::uint32_t, std::uint32_t> first;
+  std::vector<std::uint32_t> leaders;
   for (const std::uint32_t at : changed) {
+    const auto next = static_cast<std::uint32_t>(leaders.size());
+    leaders.push_back(first.try_emplace(group[at], next).first->second);
     Said said = said_in(files[at]);
     std::erase_if(said.words, [&documents](const std::string& word) {
       return common(documents, word, documents.count / common_above_one_in);
     });
     weights.push_back(weights_of(files[at].diff.new_path, said, documents));
   }
-  std::vector<std::uint32_t> group = plan_detail::index_list(files.size());
-  const std::vector<std::uint32_t> leaders = groups_of(weights);
+  leaders = groups_of(weights, std::move(leaders));
   for (const std::size_t at : std::views::iota(std::size_t{}, changed.size())) {
     group[changed[at]] = changed[leaders[at]];
   }
