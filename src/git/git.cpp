@@ -186,8 +186,6 @@ std::vector<std::string> edit_args(const std::string& editor, const std::string&
 }
 }
 
-std::string one_line(const std::string& out) { return out.substr(0, out.size() - 1); }
-
 GitCommand Git::command(const std::vector<std::string>& args, const std::string& index) const {
   PICKYGIT_ASSERT(std::ranges::none_of(args, [](const std::string& arg) { return arg.empty(); }));
   GitCommand command{

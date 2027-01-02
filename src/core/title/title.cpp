@@ -35,7 +35,7 @@ struct Shape {
   std::string scope;
 };
 
-bool upper(char letter) { return letter >= 'A' && letter <= 'Z'; }
+constexpr auto upper = [](char letter) { return letter >= 'A' && letter <= 'Z'; };
 
 std::string_view without_number(std::string_view subject) {
   const std::size_t open = std::min(subject.rfind(" (#"), subject.size());

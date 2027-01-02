@@ -85,7 +85,7 @@ Result<void> still_planned(const Session& planned) {
     return std::unexpected(Error{Exit::repo_changed, "the plan changed in another pickygit"});
   }
   return find_repo(planned.repo().git)
-      .and_then(read_change)
+      .and_then([](const Repo& repo) { return read_change(repo); })
       .and_then([&then](const Uncommitted& now) -> Result<void> {
         if (now.base == then.base && now.tree == then.tree && now.branch == then.branch) {
           return {};
