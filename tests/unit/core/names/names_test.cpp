@@ -80,11 +80,19 @@ TEST_CASE("two files that name each other by path wait for each other, by word n
                   rewritten("second.txt", "", "first alpha\n")}) == Shown{});
 }
 
+TEST_CASE("of two files that name each other by path, the one that uses a new word waits") {
+  CHECK(waits_in({rewritten("a/one.ts", "import './two'\nrender\n", "import './two'\nrender(1)\n"),
+                  rewritten("a/two.ts", "import './one'\n",
+                            "import './one'\nexport function render() {}\n")}) ==
+        Shown{"a/one.ts > a/two.ts"});
+}
+
 TEST_CASE("of the files that gained a word, only those the user names best are waited for") {
   const Written button = rewritten("ui/button.ts", "", "export const render = 1\n");
   const Written list = rewritten("ui/list.ts", "", "export const render = 2\n");
-  CHECK(waits_in({rewritten("app.ts", "", "import { render } from './ui/button' // list\n"), button,
-                  list}) == Shown{"app.ts > ui/button.ts"});
+  const Written app = rewritten("app.ts", "", "import { render } from './ui/button' // list\n");
+  CHECK(waits_in({app, button, list}) == Shown{"app.ts > ui/button.ts"});
+  CHECK(waits_in({button, list, app}) == Shown{"app.ts > ui/button.ts"});
   CHECK(waits_in({rewritten("app.ts", "", "render // button or list\n"), button, list}) ==
         Shown{"app.ts > ui/button.ts", "app.ts > ui/list.ts"});
 }
