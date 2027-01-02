@@ -124,6 +124,18 @@ TEST_CASE("saved plan") {
       ApprovalTests::Approvals::verify(ran.out.substr(0, ran.out.size() - 1), approved_json()));
 }
 
+TEST_CASE("show prints the whole plan, and one commit of it exits 0 even with problems") {
+  const Folder repo = cobra_change();
+  write_start(repo, rearranged(fresh_plan(repo, change_ids())));
+  const Ran plan = pickygit_in(repo.path());
+  CHECK(plan.status == 1);
+  CHECK(pickygit_in(repo.path(), {"show"}) == plan);
+  const Ran shown = pickygit_in(repo.path(), {"show", "2"});
+  CHECK(shown.status == 0);
+  CHECK(shown.err == "");
+  CHECK(nlohmann::json::parse(shown.out, nullptr, false)["problems"] == nlohmann::json::array());
+}
+
 TEST_CASE("stale plan") {
   const Folder repo = cobra_change();
   const Ran first = run_program({programs().pickygit}, repo.path());
@@ -173,5 +185,9 @@ TEST_CASE("plan with problems") {
   CHECK(ran.out.ends_with("}\n"));
   CHECK_NOTHROW(
       ApprovalTests::Approvals::verify(ran.out.substr(0, ran.out.size() - 1), approved_json()));
+  const nlohmann::json all = nlohmann::json::parse(ran.out, nullptr, false)["problems"];
+  const Ran first = pickygit_in(repo.path(), {"show", "1"});
+  CHECK(first.status == 0);
+  CHECK(nlohmann::json::parse(first.out, nullptr, false)["problems"] == all);
 }
 }

@@ -15,6 +15,7 @@ struct Programs {
   std::string missing_handle;
 };
 const Programs& programs(const std::vector<std::string>& given = {});
+Ran pickygit_in(const std::string& folder, const std::vector<std::string>& args = {});
 std::string bug_line(const std::string& expr, const std::string& file, int line);
 Ran cut_file(Ran ran, const std::string& file);
 std::string hex(std::string_view bytes);

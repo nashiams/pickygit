@@ -27,6 +27,12 @@ const Programs& programs(const std::vector<std::string>& given) {
   return saved;
 }
 
+Ran pickygit_in(const std::string& folder, const std::vector<std::string>& args) {
+  std::vector<std::string> command{programs().pickygit};
+  command.insert(command.end(), args.begin(), args.end());
+  return run_program(command, folder);
+}
+
 std::string bug_line(const std::string& expr, const std::string& file, int line) {
   const nlohmann::ordered_json json = {
       {"error", "bug"}, {"expr", expr}, {"file", file}, {"line", line}};
