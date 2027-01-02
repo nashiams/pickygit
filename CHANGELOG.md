@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.3.1
+
+Better plans, in any language.
+
+- pickygit no longer knows any programming language. It used to read the imports of TypeScript, C++,
+  Rust, Python and Go files and called everything else "not code". Now a file waits for the one that
+  brings a name it uses, and a file that loses a name waits for those that stop using it. The names
+  come from the text, so the order follows the same rule in every language.
+- Files are grouped by every word in their changed lines, with no list of keywords, and files that
+  carry the same edit go together.
+- A test goes with the file it is named after. Tests are found by the word `test` in their path, or
+  by the word the repository uses itself, such as `spec`.
+- A file whose changes have nothing to do with each other is cut into several commits. It stays
+  whole when that isn't clear.
+- A draft title says what the changed lines say most, not only which file changed. A file name that
+  stands in four or more folders says little, so the title takes the folder's name instead. Such
+  names are learned from your last commits; the fixed list (`index`, `mod`, `lib`, `main`,
+  `__init__`) is gone.
+- Up to 16 files that wait for each other in a loop share one commit. In a larger loop pickygit
+  gives up the waits that name a file least clearly, where it used to put all of them into one
+  commit. `[1] Status` counts these as warnings, and the JSON lists them in `warnings`. They don't
+  change the exit code and don't stop an apply, but such a commit may not build by itself.
+- Small changes open faster, because nothing is parsed any more. Very large ones take longer,
+  because every word is compared: about a second more for a thousand files.
+
+Changed in the order of commits:
+
+- Config files and assets no longer come first. They take their place like any other file, and still
+  come before code that names them. Commits that only add files come before those that edit when
+  nothing else decides.
+- In an asset folder only binary files and links share a commit. A text file there gets its own.
+- A commit's place follows its first file that isn't a test.
+- A file that only a new migration uses no longer moves forward. It still comes before that
+  migration.
+- A deleted migration goes by its file name, like the others.
+- A test that only moved or changed its mode goes with the changed file its text names best.
+- The note says "needs #1" instead of "imports #1", and "2 later commits need it" counts the commits
+  that must come after this one.
+
 ## 0.3.0
 
 Apply: `m` on the review screen now writes the planned commits to your branch.
