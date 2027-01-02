@@ -22,8 +22,8 @@ namespace pickygit {
 namespace {
 std::vector<Slot> slots_in(const Session& planned) { return slots_of(planned.changes().files); }
 
-Result<std::map<std::uint32_t, BothTexts>> texts_of(const Session& planned,
-                                                    const std::vector<std::uint32_t>& split) {
+Result<std::map<std::uint32_t, Texts>> texts_of(const Session& planned,
+                                                const std::vector<std::uint32_t>& split) {
   const Changeset& changes = planned.changes();
   std::vector<FileDiff> files{};
   for (const std::uint32_t file : split) {
@@ -31,9 +31,9 @@ Result<std::map<std::uint32_t, BothTexts>> texts_of(const Session& planned,
   }
   return read_files(planned.repo(), Uncommitted{.base = changes.base, .tree = changes.tree}, files)
       .transform([&split](const std::vector<FileText>& read) {
-        std::map<std::uint32_t, BothTexts> texts{};
+        std::map<std::uint32_t, Texts> texts{};
         for (std::size_t at = 0; at < split.size(); ++at) {
-          texts[split[at]] = {.old_text = read[at].old_text, .new_text = read[at].new_text};
+          texts[split[at]] = {.before = read[at].old_text, .after = read[at].new_text};
         }
         return texts;
       });
@@ -100,7 +100,7 @@ Result<std::vector<Draft>> write_drafts(const Session& planned) {
   const Plan& plan = planned.saved().plan;
   const std::vector<Slot> slots = slots_in(planned);
   return texts_of(planned, split_files(slots, plan))
-      .and_then([&](const std::map<std::uint32_t, BothTexts>& texts) -> Result<std::vector<Draft>> {
+      .and_then([&](const std::map<std::uint32_t, Texts>& texts) -> Result<std::vector<Draft>> {
         const TreeSteps made = tree_steps(changes.files, slots, plan, texts);
         if (!made.cannot_split.empty()) {
           return std::unexpected(

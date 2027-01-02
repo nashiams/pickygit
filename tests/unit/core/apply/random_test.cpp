@@ -23,14 +23,14 @@
 namespace pickygit {
 namespace {
 using Tree = std::map<std::string, std::pair<std::string, std::string>>;
-using Texts = std::map<std::uint32_t, BothTexts>;
+using Sides = std::map<std::uint32_t, Texts>;
 
 constexpr std::string_view id_head = "id of ";
 
 struct RandomChange {
   std::vector<ChangedFile> files{};
   std::vector<Script> scripts{};
-  Texts texts{};
+  Sides texts{};
   Tree before{};
   Tree after{};
 };
@@ -68,21 +68,20 @@ void change_file(RandomChange& change, Chance& chance, const std::string& old_pa
   const bool binary = chance.one_in(8);
   Script script = chance.one_in(8) ? Script{} : random_script(chance, signs);
   const std::size_t changes = changes_in(script);
-  const BothTexts texts =
-      binary ? BothTexts{.old_text = "old", .new_text = "new"}
-             : BothTexts{.old_text = text_of(script, std::vector<bool>(changes, false)),
-                         .new_text = text_of(script, std::vector<bool>(changes, true))};
+  const Texts texts = binary ? Texts{.before = "old", .after = "new"}
+                             : Texts{.before = text_of(script, std::vector<bool>(changes, false)),
+                                     .after = text_of(script, std::vector<bool>(changes, true))};
   ChangedFile file{.diff = FileDiff{.old_path = old_path.empty() ? new_path : old_path,
                                     .new_path = new_path.empty() ? old_path : new_path},
                    .binary = binary};
   if (!old_path.empty()) {
     file.diff.old_mode = random_mode(chance);
-    change.before[old_path] = {file.diff.old_mode, texts.old_text};
+    change.before[old_path] = {file.diff.old_mode, texts.before};
   }
   if (!new_path.empty()) {
     file.diff.new_mode = random_mode(chance);
-    file.diff.new_id = std::string(id_head) + texts.new_text;
-    change.after[new_path] = {file.diff.new_mode, texts.new_text};
+    file.diff.new_id = std::string(id_head) + texts.after;
+    change.after[new_path] = {file.diff.new_mode, texts.after};
   }
   if (!binary) {
     file.diff.hunks = hunks_of(script, chance.below(4));
@@ -168,7 +167,7 @@ Tree tree_after(const RandomChange& change, const std::vector<std::vector<std::u
       placed_lines.push_back(each <= step);
     }
     const std::string text =
-        file.binary ? change.texts.at(at).new_text : text_of(change.scripts[at], placed_lines);
+        file.binary ? change.texts.at(at).after : text_of(change.scripts[at], placed_lines);
     tree.erase(diff.old_path);
     if (!diff.new_mode.empty()) {
       tree[diff.new_path] = {diff.new_mode, text};
@@ -190,7 +189,7 @@ void check(const RandomChange& change, const Plan& planned, Seen& seen) {
   const std::vector<Slot> slots = slots_of(change.files);
   const std::vector<std::vector<std::uint32_t>> steps =
       steps_of(slots, planned, change.files.size());
-  Texts texts;
+  Sides texts;
   std::vector<std::uint32_t> split;
   bool rest = false;
   for (std::uint32_t file = 0; file < change.files.size(); ++file) {

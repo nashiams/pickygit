@@ -33,6 +33,10 @@ struct ChangedFile {
   std::vector<std::string> name{};
   NameCounts names{};
 };
+struct Texts {
+  std::string before{};
+  std::string after{};
+};
 struct Piece {
   std::uint32_t slot{};
   std::vector<std::uint32_t> lines{};

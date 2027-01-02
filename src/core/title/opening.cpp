@@ -12,7 +12,6 @@
 
 #include "core/diff/diff.hpp"
 #include "core/group/group.hpp"
-#include "core/names/names.hpp"
 #include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/test_files.hpp"

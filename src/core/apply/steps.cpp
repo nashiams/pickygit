@@ -89,7 +89,7 @@ std::vector<std::uint32_t> split_files(std::span<const Slot> slots, const Plan& 
 }
 
 TreeSteps tree_steps(std::span<const ChangedFile> files, std::span<const Slot> slots,
-                     const Plan& planned, const std::map<std::uint32_t, BothTexts>& texts) {
+                     const Plan& planned, const std::map<std::uint32_t, Texts>& texts) {
   const std::vector<LineSteps> steps = line_steps(slots, planned);
   const PathSteps left = removals(files, steps);
   std::vector<TreeStep> trees(planned.commits.size());
@@ -102,7 +102,7 @@ TreeSteps tree_steps(std::span<const ChangedFile> files, std::span<const Slot> s
     const bool proven =
         taken.size() == 1 ||
         (texts.contains(file) &&
-         text_after(last, diff, steps[file], texts.at(file).old_text) == texts.at(file).new_text);
+         text_after(last, diff, steps[file], texts.at(file).before) == texts.at(file).after);
     if (!named || !proven) {
       return TreeSteps{.steps = {}, .cannot_split = diff.new_path};
     }
@@ -116,7 +116,7 @@ TreeSteps tree_steps(std::span<const ChangedFile> files, std::span<const Slot> s
             Entry{.path = diff.new_path,
                   .mode = gone ? diff.old_mode : diff.new_mode,
                   .id = {},
-                  .text = text_after(step, diff, steps[file], texts.at(file).old_text)});
+                  .text = text_after(step, diff, steps[file], texts.at(file).before)});
       }
     }
   }

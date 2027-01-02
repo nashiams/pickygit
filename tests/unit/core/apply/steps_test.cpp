@@ -14,7 +14,7 @@
 
 namespace pickygit {
 namespace {
-using Sides = std::map<std::uint32_t, BothTexts>;
+using Sides = std::map<std::uint32_t, Texts>;
 using StepLines = std::vector<std::vector<std::string>>;
 
 ChangedFile with_id(ChangedFile file) {
@@ -51,7 +51,7 @@ Plan by_line(const std::vector<Spot>& spots, std::uint32_t commits) {
   return Plan{.commits = std::vector<Commit>(commits), .spots = {spots}};
 }
 
-const Sides swapped{{0, {.old_text = "a\nb\n", .new_text = "a\nc\n"}}};
+const Sides swapped{{0, {.before = "a\nb\n", .after = "a\nc\n"}}};
 
 Change swap_in(const std::string& path) { return Change(path).hunk(1, 1, {" a", "-b", "+c"}); }
 }
@@ -83,12 +83,12 @@ TEST_CASE("a renamed file moves and takes its mode with its first piece") {
 TEST_CASE("a new file is there from its first piece, a deleted one until its last") {
   const std::vector<ChangedFile> fresh{
       with_id(added("a.sh").new_mode("100755").hunk(0, 1, {"+a", "+b"}))};
-  CHECK(listed(fresh, by_line({in(1), in(0)}, 2), {{0, {.old_text = "", .new_text = "a\nb\n"}}}) ==
+  CHECK(listed(fresh, by_line({in(1), in(0)}, 2), {{0, {.before = "", .after = "a\nb\n"}}}) ==
         StepLines{{"+a.sh 100755 'b\n'"}, {"+a.sh 100755 id"}});
   const std::vector<ChangedFile> gone{
       deleted("a.sh").old_mode("100755").hunk(1, 0, {"-a", "-b", "-c"})};
   CHECK(listed(gone, by_line({in(0), in(2), in(1)}, 3),
-               {{0, {.old_text = "a\nb\nc\n", .new_text = ""}}}) ==
+               {{0, {.before = "a\nb\nc\n", .after = ""}}}) ==
         StepLines{{"+a.sh 100755 'b\nc\n'"}, {"+a.sh 100755 'b\n'"}, {"-a.sh"}});
 }
 
@@ -109,7 +109,7 @@ TEST_CASE("what no commit holds makes one more step, and only then") {
 TEST_CASE("a new path wins over the old one it can't live beside, as soon as it is in") {
   const std::vector<ChangedFile> folder{deleted("a").hunk(1, 0, {"-a", "-b"}),
                                         with_id(added("a/x.cpp")), with_id(added("a/y.cpp"))};
-  const Sides text{{0, {.old_text = "a\nb\n", .new_text = ""}}};
+  const Sides text{{0, {.before = "a\nb\n", .after = ""}}};
   Plan planned = placed({0, 1, 2});
   planned.commits.resize(4);
   planned.spots[0] = {in(0), in(3)};
@@ -123,7 +123,7 @@ TEST_CASE("a new path wins over the old one it can't live beside, as soon as it 
       with_id(Change("z.cpp").from("a/z.cpp")),     deleted("a.cpp"),   deleted("a0")};
   planned = placed({0, 0, 2, 2, 2, 2});
   planned.spots[0] = {in(1), in(2)};
-  CHECK(listed(file, planned, {{0, {.old_text = "", .new_text = "a\nb\n"}}}) ==
+  CHECK(listed(file, planned, {{0, {.before = "", .after = "a\nb\n"}}}) ==
         StepLines{{"-a/x.cpp"},
                   {"-a/b/y.cpp", "-a/z.cpp", "+a 100644 'a\n'"},
                   {"-a.cpp", "-a0", "+a 100644 id", "+z.cpp 100644 id"}});
@@ -133,7 +133,7 @@ TEST_CASE("a file that can't be written exactly is reported by its path") {
   const std::vector<ChangedFile> files{with_id(added("b.cpp")), with_id(swap_in("a.cpp"))};
   Plan planned = placed({0, 1});
   const auto text = [](const std::string& old_text, const std::string& new_text) {
-    return Sides{{1, {.old_text = old_text, .new_text = new_text}}};
+    return Sides{{1, {.before = old_text, .after = new_text}}};
   };
   CHECK(listed(files, planned).size() == 2);
   planned.spots[1] = {in(0), in(1)};
