@@ -4,6 +4,7 @@
 #include <map>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <utility>
@@ -95,11 +96,47 @@ Result<std::string> reword(Session& session, const AgentCommand& command) {
                      .agent = true};
   return taken(session, Edit{words}, Json::object({{"n", command.n}}));
 }
+
+Result<std::string> take_back(Session& session) {
+  std::vector<Json> steps;
+  std::size_t done{};
+  bool agents{};
+  for (const auto part : std::views::split(session.log(), '\n') | std::views::drop(1)) {
+    Json step = Json::parse(part.begin(), part.end(), nullptr, false);
+    if (!step.is_object()) {
+      break;
+    }
+    agents = step["who"] == "agent";
+    if (step["edit"] == "undo") {
+      --done;
+    } else if (step["edit"] == "redo") {
+      ++done;
+    } else {
+      steps.resize(done);
+      steps.push_back(std::move(step));
+      ++done;
+    }
+  }
+  if (done == 0) {
+    return refusal("there is nothing to undo");
+  }
+  Json& last = steps[done - 1];
+  if (!agents || last["who"] != "agent") {
+    return refusal("a person made the last step, so it stays");
+  }
+  for (const std::string key : {"who", "before", "after"}) {
+    last.erase(key);
+  }
+  return taken(session, Undo{}, Json::object({{"undone", last}}));
+}
 }
 
 std::optional<AgentCommand> command_of(std::span<const std::string> args) {
   const std::size_t size = args.size();
   const std::string verb = args.empty() ? std::string() : args[0];
+  if (verb == "undo" && size == 1) {
+    return AgentCommand{.verb = verb};
+  }
   const bool moves = verb == "move" && size >= 4 && args[size - 2] == "--to";
   if (!moves && !(verb == "show" && size == 2) && !(verb == "note" && size == 3) &&
       !(verb == "msg" && (size == 3 || size == 4))) {
@@ -112,6 +149,9 @@ std::optional<AgentCommand> command_of(std::span<const std::string> args) {
 }
 
 Result<std::string> run_command(Session& session, const AgentCommand& command) {
+  if (command.verb == "undo") {
+    return take_back(session);
+  }
   const std::size_t commits = session.saved().plan.commits.size();
   if (command.n == 0 || command.n > commits) {
     return refusal("there is no commit " + std::to_string(command.n) + ", the plan has " +

@@ -44,7 +44,7 @@ TEST_CASE("only a command with all its words is understood") {
                                   {"msg", "1", "title", "body", "more"},
                                   {"note", "1"},
                                   {"note", "1", "text", "more"},
-
+                                  {"undo", "1"},
                                   {"redo"},
                                   {"apply", "1"}};
   for (const Asking& words : wrong) {
@@ -246,6 +246,62 @@ TEST_CASE("note writes the one note of a commit; a leading ! flags it; no text r
   CHECK_FALSE(plain.contains("flag"));
   CHECK(answer(session, {"note", "2", ""})["plan"] == 4);
   CHECK(commits_in(session)[1] == before);
+}
+
+TEST_CASE("undo takes back the agent's steps, last first, and says which") {
+  const Folder repo = linter_change();
+  Session session = agent_in(repo);
+  const Plan start = session.saved().plan;
+  CHECK(refused(session, {"undo"}) == "there is nothing to undo");
+  CHECK(answer(session, {"note", "2", "why"})["plan"] == 2);
+  CHECK(answer(session, {"move", workflow, "--to", "3"})["plan"] == 3);
+  CHECK(answer(session, {"undo"}) ==
+        Json{{"schema", 2},
+             {"plan", 4},
+             {"undone", {{"edit", "move"}, {"n", 3}, {"hunks", Json::array({workflow})}}},
+             {"problems", Json::array()},
+             {"warnings", Json::array()}});
+  CHECK(answer(session, {"undo"})["undone"] == Json{{"edit", "note"}, {"n", 2}, {"note", "why"}});
+  CHECK(session.saved().plan == start);
+  CHECK(refused(session, {"undo"}) == "there is nothing to undo");
+}
+
+TEST_CASE("undo never takes back or goes past what a person did") {
+  const std::string stays = "a person made the last step, so it stays";
+  const Folder repo = linter_change();
+  Session session = agent_in(repo);
+  person_did(session, Edit{MarkReviewed{.commit = 0, .reviewed = true}});
+  CHECK(refused(session, {"undo"}) == stays);
+  CHECK(answer(session, {"note", "2", "one"})["plan"] == 3);
+  CHECK(answer(session, {"note", "2", "two"})["plan"] == 4);
+  person_did(session, Undo{});
+  CHECK(refused(session, {"undo"}) == stays);
+  CHECK(answer(session, {"note", "3", "three"})["plan"] == 6);
+  CHECK(answer(session, {"undo"})["undone"]["note"] == "three");
+  CHECK(answer(session, {"undo"})["undone"]["note"] == "one");
+  CHECK(refused(session, {"undo"}) == stays);
+  CHECK(session.saved().plan.commits[0].reviewed);
+}
+
+TEST_CASE("undo follows what a person took back and put back again") {
+  const Folder repo = linter_change();
+  Session session = agent_in(repo);
+  CHECK(answer(session, {"note", "2", "one"})["plan"] == 2);
+  person_did(session, Undo{});
+  person_did(session, Redo{});
+  CHECK(answer(session, {"note", "3", "two"})["plan"] == 5);
+  CHECK(answer(session, {"undo"})["undone"]["note"] == "two");
+  CHECK(answer(session, {"undo"})["undone"]["note"] == "one");
+  CHECK(refused(session, {"undo"}) == "there is nothing to undo");
+}
+
+TEST_CASE("undo has nothing to take back once every change is gone") {
+  const Folder repo = linter_change();
+  Session session = agent_in(repo);
+  CHECK(answer(session, {"note", "2", "why"})["plan"] == 2);
+  CHECK(run_git(repo.path(), {"reset", "-q", "--hard"}).status == 0);
+  Session clean = agent_in(repo);
+  CHECK(refused(clean, {"undo"}) == "there is nothing to undo");
 }
 
 TEST_CASE("a step the person takes while a command runs is kept, and the command can go again") {

@@ -184,6 +184,4 @@ Result<void> Session::read_again() {
 }
 
 const std::string& Session::folder() const { return repo_->git.folder; }
-
-const std::string& Session::notice() const { return notice_; }
 }

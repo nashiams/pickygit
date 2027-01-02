@@ -15,7 +15,8 @@ class Session {
   Result<void> take(const Step& step, bool agent = false);
   Result<void> read_again();
   const std::string& folder() const;
-  const std::string& notice() const;
+  const std::string& notice() const { return notice_; }
+  const std::string& log() const { return log_; }
   const Repo& repo() const { return *repo_; }
   const Changeset& changes() const { return changes_; }
   const SavedPlan& saved() const { return history_.now; }
