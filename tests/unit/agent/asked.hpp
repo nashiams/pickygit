@@ -19,11 +19,20 @@ namespace pickygit {
 using Json = nlohmann::json;
 using Asking = std::vector<std::string>;
 
+inline const std::string look = "the plan is not the one last shown; run `pickygit show` first";
+
 inline Folder linter_change() { return real_change("cobra", "db3ddb5cf4..c8289c1030"); }
 
-inline Session agent_in(const Folder& repo) { return opened(repo.path()); }
+inline Session agent_in(const Folder& repo) {
+  Session session = opened(repo.path());
+  REQUIRE(looked(session));
+  return session;
+}
 
-inline void person_did(Session& session, const Step& step) { took(session, step); }
+inline void person_did(Session& session, const Step& step) {
+  took(session, step);
+  REQUIRE(looked(session));
+}
 
 inline Result<std::string> asked(Session& session, const Asking& words) {
   const std::optional<AgentCommand> command = command_of(words);

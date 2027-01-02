@@ -62,10 +62,10 @@ std::optional<EditHistory> carry(const Repo& repo, const Changeset& now, std::st
   }
   return begun(now, log->history.now.version + 1, std::move(kept));
 }
+}
 
 std::string snapshot(const Changeset& changes, const SavedPlan& now) {
   return write_plan_json(changes.files, slots_of(changes.files), now);
-}
 }
 
 Session::Session(const Repo& found)
@@ -133,10 +133,8 @@ Result<void> Session::resume(Log log, const std::string& text) {
   history_ = std::move(log.history);
   log_ = text.substr(0, log.good);
   const std::string now = snapshot(changes_, history_.now);
-  if (folder_.read("plan.json").value_or(std::string()) == now) {
-    return {};
-  }
-  return folder_.replace("plan.json", now);
+  const bool written = folder_.read("plan.json") == now;
+  return written ? Result<void>() : folder_.replace("plan.json", now);
 }
 
 Result<void> Session::take(const Step& step, bool agent) {
@@ -156,9 +154,12 @@ Result<void> Session::take(const Step& step, bool agent) {
     if (!same) {
       return {};
     }
-    const Result<void> written = folder_.append("ops.jsonl", line).and_then([&] {
-      return folder_.replace("plan.json", snapshot(changes_, next.now));
-    });
+    const std::string plan = snapshot(changes_, next.now);
+    const bool seen = agent && next.now.plan.commits.size() == history_.now.plan.commits.size();
+    const Result<void> written =
+        folder_.append("ops.jsonl", line)
+            .and_then([&] { return seen ? folder_.replace("seen", plan) : Result<void>(); })
+            .and_then([&] { return folder_.replace("plan.json", plan); });
     if (!written) {
       return folder_.cut("ops.jsonl", log_.size())
           .and_then([&written] { return written; })

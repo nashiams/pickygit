@@ -33,4 +33,5 @@ class Session {
   std::string log_{};
   std::string notice_{};
 };
+std::string snapshot(const Changeset& changes, const SavedPlan& now);
 }

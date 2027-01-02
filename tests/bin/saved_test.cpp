@@ -130,6 +130,8 @@ TEST_CASE(
   write_start(repo, rearranged(fresh_plan(repo, change_ids())));
   const Ran plan = pickygit_in(repo.path());
   CHECK(plan.status == 1);
+  CHECK(pickygit_in(repo.path(), {"note", "2", "ask first"}) ==
+        Ran{2, "", "pickygit: the plan is not the one last shown; run `pickygit show` first\n"});
   CHECK(pickygit_in(repo.path(), {"show"}) == plan);
   const nlohmann::json problems = nlohmann::json::parse(plan.out, nullptr, false)["problems"];
   CHECK(problems.size() == 3);

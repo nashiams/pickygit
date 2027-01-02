@@ -74,6 +74,7 @@ TEST_CASE("move puts hunks in a commit and gives the number it has once an empty
                       {"plan", 2},
                       {"moved", Json::array({workflow, "doc/yaml_docs.go:153"})},
                       {"to", 3},
+                      {"renumbered", true},
                       {"problems", Json::array()},
                       {"warnings", Json::array()}});
   CHECK(laid(session).size() == 3);
@@ -257,12 +258,15 @@ TEST_CASE("undo takes back the agent's steps, last first, and says which") {
   CHECK(refused(session, {"undo"}) == "there is nothing to undo");
   CHECK(answer(session, {"note", "2", "why"})["plan"] == 2);
   CHECK(answer(session, {"move", workflow, "--to", "3"})["plan"] == 3);
+  REQUIRE(looked(session));
   CHECK(answer(session, {"undo"}) ==
         Json{{"schema", 2},
              {"plan", 4},
              {"undone", {{"edit", "move"}, {"n", 3}, {"hunks", Json::array({workflow})}}},
+             {"renumbered", true},
              {"problems", Json::array()},
              {"warnings", Json::array()}});
+  REQUIRE(looked(session));
   CHECK(answer(session, {"undo"})["undone"] == Json{{"edit", "note"}, {"n", 2}, {"note", "why"}});
   CHECK(session.saved().plan == start);
   CHECK(refused(session, {"undo"}) == "there is nothing to undo");
@@ -315,7 +319,7 @@ TEST_CASE("a step the person takes while a command runs is kept, and the command
   CHECK(refused(agent, {"note", "3", "second"}) ==
         "the plan changed in another pickygit; try again");
   CHECK(log_of(repo) == log);
-  CHECK(answer(agent, {"show", "3"})["plan"] == 2);
+  REQUIRE(looked(agent));
   CHECK(answer(agent, {"note", "3", "second"})["plan"] == 3);
   CHECK(commits_in(agent)[1]["note"] == "first");
   CHECK(commits_in(agent)[2]["note"] == "second");
