@@ -124,16 +124,32 @@ TEST_CASE("saved plan") {
       ApprovalTests::Approvals::verify(ran.out.substr(0, ran.out.size() - 1), approved_json()));
 }
 
-TEST_CASE("show prints the whole plan, and one commit of it exits 0 even with problems") {
+TEST_CASE(
+    "show prints the plan, a step with problems exits 0, and a refusal is one line on stderr") {
   const Folder repo = cobra_change();
   write_start(repo, rearranged(fresh_plan(repo, change_ids())));
   const Ran plan = pickygit_in(repo.path());
   CHECK(plan.status == 1);
   CHECK(pickygit_in(repo.path(), {"show"}) == plan);
+  const nlohmann::json problems = nlohmann::json::parse(plan.out, nullptr, false)["problems"];
+  CHECK(problems.size() == 3);
+  const Ran noted = pickygit_in(repo.path(), {"note", "2", "ask first"});
+  CHECK(noted.status == 0);
+  CHECK(noted.err == "");
+  CHECK(nlohmann::json::parse(noted.out, nullptr, false) ==
+        nlohmann::json{{"schema", 2},
+                       {"plan", 8},
+                       {"n", 2},
+                       {"problems", problems},
+                       {"warnings", nlohmann::json::array()}});
   const Ran shown = pickygit_in(repo.path(), {"show", "2"});
   CHECK(shown.status == 0);
   CHECK(shown.err == "");
-  CHECK(nlohmann::json::parse(shown.out, nullptr, false)["problems"] == nlohmann::json::array());
+  const nlohmann::json second = nlohmann::json::parse(shown.out, nullptr, false);
+  CHECK(second["note"] == "ask first");
+  CHECK(second["problems"] == nlohmann::json::array());
+  CHECK(pickygit_in(repo.path(), {"msg", "1", "fix: mine"}) ==
+        Ran{2, "", "pickygit: a person wrote the title of commit 1, so it stays\n"});
 }
 
 TEST_CASE("stale plan") {

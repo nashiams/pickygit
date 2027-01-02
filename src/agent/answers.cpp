@@ -134,4 +134,13 @@ std::string commit_json(const Session& session, std::uint32_t commit) {
   }
   return json.dump() + "\n";
 }
+
+std::string step_json(const Session& session, const nlohmann::ordered_json& told) {
+  const Problems found = problems_of(session);
+  nlohmann::ordered_json json = {{"schema", 2}, {"plan", session.saved().version}};
+  json.update(told);
+  json["problems"] = problems_json(found);
+  json["warnings"] = order_json(found.warnings);
+  return json.dump() + "\n";
+}
 }
