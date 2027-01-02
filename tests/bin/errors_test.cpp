@@ -9,14 +9,6 @@
 #include "programs.hpp"
 
 namespace pickygit {
-namespace {
-Ran pickygit_in(const std::string& folder, const std::vector<std::string>& args = {}) {
-  std::vector<std::string> command{programs().pickygit};
-  command.insert(command.end(), args.begin(), args.end());
-  return run_program(command, folder);
-}
-}
-
 TEST_CASE("with no git on PATH, pickygit says so") {
   const Folder folder = temp_folder();
   const Variables path({{"PATH", joined(path_without_git())}});
@@ -91,13 +83,14 @@ TEST_CASE("a pickygit folder it can't write gives the path and the reason") {
         Ran{2, "", "pickygit: cannot write .git/pickygit: " + directory_error(pickygit) + "\n"});
 }
 
-TEST_CASE("extra arguments, --help or a later command print the usage and plan nothing") {
+TEST_CASE("extra arguments, --help or a command short of a word print the usage and plan nothing") {
   const Folder repo = real_change("cobra", "db3ddb5cf4..c8289c1030");
   const std::vector<std::vector<std::string>> calls{
-      {"--version", "extra"}, {"apply", "extra"}, {"--help"}, {"show"}};
+      {"--version", "extra"}, {"apply", "extra"}, {"--help"}, {"show", "x"}};
   for (const std::vector<std::string>& args : calls) {
     CAPTURE(args);
-    CHECK(pickygit_in(repo.path(), args) == Ran{2, "", "usage: pickygit [apply | --version]\n"});
+    CHECK(pickygit_in(repo.path(), args) ==
+          Ran{2, "", "usage: pickygit [apply | show [N] | --version]\n"});
   }
   CHECK(!path_exists(repo.path() + "/.git/pickygit"));
 }

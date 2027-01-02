@@ -1,14 +1,18 @@
 #include <iostream>
+#include <optional>
+#include <ranges>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "agent/answers.hpp"
+#include "agent/commands.hpp"
 #include "app/editor.hpp"
 #include "app/session.hpp"
 #include "apply/preparation.hpp"
 #include "cli/cli.hpp"
 #include "core/base.hpp"
-#include "core/plan/pieces.hpp"
 #include "core/plan/problems.hpp"
 #include "core/version.hpp"
 #include "dry_run.hpp"
@@ -32,11 +36,9 @@ int to_stdout(const std::string& text, bool good = true) {
 }
 
 int print_json(const Session& session, bool applies) {
-  const Changeset& changes = session.changes();
-  const Problems found =
-      problems(changes.files, slots_of(changes.files), session.saved().plan, changes.links);
+  const Problems found = problems_of(session);
   if (!applies) {
-    return to_stdout(plan_json(changes, session.saved(), found), sound(found));
+    return to_stdout(plan_json(session, found), sound(found));
   }
   const Result<Progress> run = dry_run(session, sound(found));
   return run ? to_stdout(dry_run_json(found, *run),
@@ -46,25 +48,32 @@ int print_json(const Session& session, bool applies) {
 }
 
 int run_cli(const std::vector<std::string>& args) {
-  const std::string command = args.size() == 2 ? args[1] : std::string();
-  if (command == "--version") {
+  const std::string word = args.size() == 2 ? args[1] : std::string();
+  if (word == "--version") {
     return to_stdout("pickygit " + std::string(version()) + "\n");
   }
-  const bool applies = command == "apply";
-  if (args.size() != 1 && !applies) {
-    std::cerr << "usage: pickygit [apply | --version]\n";
+  const bool applies = word == "apply";
+  const bool shows = word == "show";
+  const std::optional<AgentCommand> command =
+      command_of(std::span<const std::string>(args | std::views::drop(1)));
+  if (args.size() != 1 && !applies && !shows && !command) {
+    std::cerr << "usage: pickygit [apply | show [N] | --version]\n";
     return static_cast<int>(Exit::usage);
   }
   Result<Session> session = Session::open(".");
   if (!session) {
     return refused(session.error());
   }
-  if (in_a_terminal() && !dumb_terminal()) {
+  if (!shows && !command && in_a_terminal() && !dumb_terminal()) {
     const Result<int> ended = open_screen(std::move(*session), applies);
     return ended ? *ended : refused(ended.error());
   }
   if (!session->notice().empty()) {
     std::cerr << "pickygit: " << session->notice() << '\n';
+  }
+  if (command) {
+    const Result<std::string> answer = run_command(*session, *command);
+    return answer ? to_stdout(*answer) : refused(answer.error());
   }
   return print_json(*session, applies);
 }

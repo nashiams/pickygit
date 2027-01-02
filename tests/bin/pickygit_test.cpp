@@ -11,7 +11,7 @@
 
 namespace pickygit {
 namespace {
-const std::string usage = "usage: pickygit [apply | --version]\n";
+const std::string usage = "usage: pickygit [apply | show [N] | --version]\n";
 const std::string version = "pickygit 0.3.1\n";
 const std::string cannot_write = "pickygit: cannot write to stdout\n";
 const std::string assert_expr = "args.size() < 2 || std::string_view(\"\\\"\\\\\").empty()";
@@ -39,7 +39,7 @@ TEST_CASE("--version needs no repo and no git, and plans nothing in a repo") {
   CHECK(!path_exists(repo.path() + "/.git/pickygit"));
 }
 
-TEST_CASE("any arguments but --version or apply alone print the usage") {
+TEST_CASE("any arguments that are no command print the usage") {
   const std::vector<std::vector<std::string>> calls{{"--help"},
                                                     {"version"},
                                                     {"--version", "extra"},
