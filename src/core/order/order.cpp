@@ -2,6 +2,7 @@
 #include <compare>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -71,10 +72,36 @@ Graph needs_of(std::span<const ChangedFile> files, const Graph& waits,
   }
   return needs;
 }
+
+Graph paths_needed(std::span<const ChangedFile> files, std::span<const Graph> steps) {
+  Graph needs(files.size());
+  for (const Graph& by_path : steps | std::views::take(1)) {
+    for (const std::uint32_t from : indexes(files.size())) {
+      const FileDiff& diff = files[from].diff;
+      const bool leaves = plan_detail::deleted(diff) || diff.old_path != diff.new_path;
+      std::ranges::copy_if(by_path[from], std::back_inserter(needs[from]), [&](std::uint32_t to) {
+        return leaves || plan_detail::brings_path(files[to].diff);
+      });
+    }
+  }
+  return needs;
 }
 
-std::vector<std::uint32_t> ordered(std::span<const ChangedFile> files, std::span<const Graph> steps,
-                                   std::span<const std::uint32_t> together) {
+std::vector<std::uint32_t> parts_of(const Graph& needs, std::span<const std::uint32_t> rank) {
+  std::vector<std::uint32_t> part = plan_detail::index_list(rank.size());
+  std::vector<std::uint32_t> starts = part;
+  std::ranges::stable_sort(starts, {}, [rank](std::uint32_t at) { return rank[at]; });
+  std::map<std::pair<std::uint32_t, std::uint32_t>, std::uint32_t> firsts;
+  for (const auto& [start, at] : finish_order(needs, starts)) {
+    const auto first = firsts.try_emplace({rank[start], rank[at]}, at).first;
+    plan_detail::unite(part, at, first->second);
+  }
+  plan_detail::flatten(part);
+  return loops_of(needs, part);
+}
+
+std::vector<std::uint32_t> placed(std::span<const ChangedFile> files, std::span<const Graph> steps,
+                                  std::span<const std::uint32_t> together) {
   const Graph waits = kept_of(steps, together);
   const std::vector<std::uint32_t> group = loops_of(waits, together);
   Graph needs = needs_of(files, waits, group);
@@ -115,5 +142,21 @@ std::vector<std::uint32_t> ordered(std::span<const ChangedFile> files, std::span
   const auto numbers =
       group | std::views::transform([&rank](std::uint32_t commit) { return rank[commit]; });
   return {numbers.begin(), numbers.end()};
+}
+}
+
+std::vector<std::uint32_t> ordered(std::span<const ChangedFile> files, std::span<const Graph> steps,
+                                   std::span<const std::uint32_t> together) {
+  const std::vector<std::uint32_t> rank = placed(files, steps, together);
+  std::vector<Graph> levels{paths_needed(files, steps)};
+  const bool in_order = std::ranges::all_of(indexes(files.size()), [&](std::uint32_t at) {
+    return std::ranges::all_of(levels.front()[at], [&](auto to) { return rank[to] <= rank[at]; });
+  });
+  if (in_order) {
+    return rank;
+  }
+  const std::vector<std::uint32_t> parts = parts_of(levels.front(), rank);
+  std::ranges::copy(steps, std::back_inserter(levels));
+  return placed(files, levels, parts);
 }
 }

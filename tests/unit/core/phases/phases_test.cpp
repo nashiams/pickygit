@@ -150,19 +150,31 @@ TEST_CASE("no file of a random change comes before what it waits for, unless it 
   CHECK(apart > 0);
 }
 
-TEST_CASE("a moved test of a random change is in the commit of its file") {
+TEST_CASE("a moved test is in the commit of its file, unless a commit between needs one of them") {
   std::uint32_t moved{};
+  std::uint32_t apart{};
   for (const std::uint32_t seed : indexes(random_changes)) {
     CAPTURE(seed);
     Chance chance{std::mt19937{seed}};
     const std::vector<Change> changes = random_change(chance);
     const std::vector<std::uint32_t> commits = commits_of(changes);
-    const std::vector<std::uint32_t> beside = links_of(changes).beside;
-    for (const std::uint32_t at : indexes(changes.size())) {
-      moved += beside[at] != at ? 1U : 0U;
-      CHECK(commits[at] == commits[beside[at]]);
+    const std::vector<ChangedFile> files = files_of(changes);
+    const Links links = links_of(changes);
+    const auto needed_before = [&](std::uint32_t file, std::uint32_t commit) {
+      return std::ranges::any_of(indexes(files.size()), [&](std::uint32_t user) {
+        return commits[user] < commit && std::ranges::contains(links.waits[0][user], file) &&
+               (plan_detail::added(files[file].diff) || plan_detail::deleted(files[user].diff));
+      });
+    };
+    for (const std::uint32_t at : indexes(files.size())) {
+      const std::uint32_t file = links.beside[at];
+      moved += file != at ? 1U : 0U;
+      const bool test_first = commits[at] < commits[file];
+      apart += commits[at] != commits[file] ? 1U : 0U;
+      CHECK((commits[at] == commits[file] ||
+             needed_before(test_first ? at : file, commits[test_first ? file : at])));
     }
   }
-  CHECK(moved > 0);
+  CHECK(moved > 20 * apart);
 }
 }

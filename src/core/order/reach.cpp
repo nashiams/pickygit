@@ -30,7 +30,7 @@ std::vector<std::int64_t> reach_counts(const Graph& next) {
   const std::vector<std::vector<std::uint32_t>> members = classes_of(next);
   const auto size = static_cast<std::uint32_t>(next.size());
   const auto classes = static_cast<std::uint32_t>(members.size());
-  const std::vector<std::uint32_t> order = finish_order(next);
+  const Visits order = finish_order(next, plan_detail::index_list(next.size()));
   std::vector<std::int64_t> count(size);
   constexpr std::uint32_t width = std::numeric_limits<std::uint64_t>::digits;
   constexpr std::uint32_t chunk = std::numeric_limits<std::uint8_t>::digits;
@@ -49,7 +49,7 @@ std::vector<std::int64_t> reach_counts(const Graph& next) {
       }
     }
     std::vector<std::uint64_t> reached(size);
-    for (const std::uint32_t at : order | std::views::reverse) {
+    for (const std::uint32_t at : order | std::views::values | std::views::reverse) {
       for (const std::uint32_t part : indexes(sums.size())) {
         count[at] += sums[part][static_cast<std::uint8_t>(reached[at] >> (part * chunk))];
       }
