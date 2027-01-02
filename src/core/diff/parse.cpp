@@ -13,7 +13,8 @@
 #include "core/base.hpp"
 #include "core/diff/diff.hpp"
 
-namespace pickygit::diff_detail {
+namespace pickygit {
+namespace {
 bool consume(std::string_view& text, std::string_view prefix) {
   if (!text.starts_with(prefix)) {
     return false;
@@ -22,7 +23,6 @@ bool consume(std::string_view& text, std::string_view prefix) {
   return true;
 }
 
-namespace {
 std::optional<char> octal_byte(std::string_view digits) {
   if (digits.size() != 3) {
     return std::nullopt;
@@ -69,7 +69,6 @@ std::optional<std::string> unquote(std::string_view text) {
   }
   return path;
 }
-}
 
 bool read_path(std::string& into, std::string_view text, std::string_view prefix) {
   const std::optional<std::string> path =
@@ -90,7 +89,6 @@ bool read_mode(std::string& into, std::string_view mode) {
   return true;
 }
 
-namespace {
 bool read_label(std::string& into, std::string_view label, std::string_view prefix) {
   if (label.ends_with('\t')) {
     label.remove_suffix(1);
@@ -145,7 +143,20 @@ bool read_header(FileDiff& file, std::string_view line) {
   if (consume(line, "index ")) {
     return read_index(file, line);
   }
-  return read_extended(file, line);
+  if (consume(line, "old mode ")) {
+    return read_mode(file.old_mode, line);
+  }
+  if (consume(line, "new mode ")) {
+    return read_mode(file.new_mode, line);
+  }
+  if (consume(line, "rename from ")) {
+    return read_path(file.old_path, line, "");
+  }
+  if (consume(line, "rename to ")) {
+    return read_path(file.new_path, line, "");
+  }
+  return consume(line, "similarity index ") && line.ends_with('%') &&
+         to_number(line.substr(0, line.size() - 1)).has_value();
 }
 
 bool read_range(std::uint32_t& start, std::uint32_t& count, std::string_view text) {
@@ -235,10 +246,15 @@ std::optional<FileDiff> read_file(std::span<const std::string> lines) {
   }
   return file;
 }
+
+void join_type_change(FileDiff& deleted, const FileDiff& added) {
+  deleted.new_mode = added.new_mode;
+  deleted.new_id = added.new_id;
+  deleted.binary = deleted.binary || added.binary;
+  deleted.hunks.insert(deleted.hunks.end(), added.hunks.begin(), added.hunks.end());
 }
 }
 
-namespace pickygit {
 std::optional<std::vector<FileDiff>> parse_diff(std::string_view text) {
   if (text.empty()) {
     return std::vector<FileDiff>{};
@@ -259,12 +275,12 @@ std::optional<std::vector<FileDiff>> parse_diff(std::string_view text) {
   };
   std::vector<FileDiff> files;
   for (const auto chunk : lines | std::views::chunk_by(same_file)) {
-    std::optional<FileDiff> file = diff_detail::read_file(chunk);
+    std::optional<FileDiff> file = read_file(chunk);
     if (!file) {
       return std::nullopt;
     }
     if (!files.empty() && files.back().new_path == file->new_path) {
-      diff_detail::join_type_change(files.back(), *file);
+      join_type_change(files.back(), *file);
     } else {
       files.push_back(std::move(*file));
     }
