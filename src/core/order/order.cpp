@@ -89,20 +89,15 @@ Graph paths_needed(std::span<const ChangedFile> files, std::span<const Graph> st
 
 std::vector<std::uint32_t> parts_of(const Graph& needs, std::span<const std::uint32_t> rank) {
   std::vector<std::uint32_t> part = plan_detail::index_list(rank.size());
-  const std::vector<std::uint32_t> loop = loops_of(needs, part);
   std::vector<std::uint32_t> starts = part;
   std::ranges::stable_sort(starts, {}, [rank](std::uint32_t at) { return rank[at]; });
-  std::map<std::uint32_t, std::uint32_t> home;
-  for (const std::uint32_t at : starts) {
-    home.try_emplace(loop[at], rank[at]);
-  }
   std::map<std::pair<std::uint32_t, std::uint32_t>, std::uint32_t> firsts;
   for (const auto& [start, at] : finish_order(needs, starts)) {
-    const auto first = firsts.try_emplace({rank[start], home[loop[at]]}, at).first;
+    const auto first = firsts.try_emplace({rank[start], rank[at]}, at).first;
     plan_detail::unite(part, at, first->second);
   }
   plan_detail::flatten(part);
-  return part;
+  return loops_of(needs, part);
 }
 
 std::vector<std::uint32_t> placed(std::span<const ChangedFile> files, std::span<const Graph> steps,
