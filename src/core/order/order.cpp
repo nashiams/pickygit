@@ -73,12 +73,6 @@ Graph needs_of(std::span<const ChangedFile> files, const Graph& waits,
   return needs;
 }
 
-std::vector<std::uint32_t> through(std::span<const std::uint32_t> group,
-                                   std::span<const std::uint32_t> number) {
-  const auto numbers = group | std::views::transform([number](auto at) { return number[at]; });
-  return {numbers.begin(), numbers.end()};
-}
-
 Graph paths_needed(std::span<const ChangedFile> files, std::span<const Graph> steps) {
   Graph needs(files.size());
   for (const Graph& by_path : steps | std::views::take(1)) {
@@ -93,33 +87,26 @@ Graph paths_needed(std::span<const ChangedFile> files, std::span<const Graph> st
   return needs;
 }
 
-std::vector<std::uint32_t> needed_first(const Graph& needs, std::span<const std::uint32_t> rank) {
-  std::vector<std::uint32_t> group = plan_detail::index_list(rank.size());
-  const std::vector<std::uint32_t> loop = loops_of(needs, group);
-  std::vector<std::uint32_t> starts = group;
+std::vector<std::uint32_t> parts_of(const Graph& needs, std::span<const std::uint32_t> rank) {
+  std::vector<std::uint32_t> part = plan_detail::index_list(rank.size());
+  const std::vector<std::uint32_t> loop = loops_of(needs, part);
+  std::vector<std::uint32_t> starts = part;
   std::ranges::stable_sort(starts, {}, [rank](std::uint32_t at) { return rank[at]; });
   std::map<std::uint32_t, std::uint32_t> home;
   for (const std::uint32_t at : starts) {
     home.try_emplace(loop[at], rank[at]);
   }
-  std::map<std::pair<std::uint32_t, std::uint32_t>, std::uint32_t> parts;
+  std::map<std::pair<std::uint32_t, std::uint32_t>, std::uint32_t> firsts;
   for (const auto& [start, at] : finish_order(needs, starts)) {
-    const auto part = parts.try_emplace({rank[start], home[loop[at]]}, at).first;
-    plan_detail::unite(group, at, part->second);
+    const auto first = firsts.try_emplace({rank[start], home[loop[at]]}, at).first;
+    plan_detail::unite(part, at, first->second);
   }
-  plan_detail::flatten(group);
-  group = loops_of(needs, group);
-  std::vector<std::uint32_t> number(rank.size());
-  for (std::uint32_t next = 0;
-       const auto& [start, part] : finish_order(between(needs, group), through(starts, group))) {
-    number[part] = next++;
-  }
-  return through(group, number);
-}
+  plan_detail::flatten(part);
+  return part;
 }
 
-std::vector<std::uint32_t> ordered(std::span<const ChangedFile> files, std::span<const Graph> steps,
-                                   std::span<const std::uint32_t> together) {
+std::vector<std::uint32_t> placed(std::span<const ChangedFile> files, std::span<const Graph> steps,
+                                  std::span<const std::uint32_t> together) {
   const Graph waits = kept_of(steps, together);
   const std::vector<std::uint32_t> group = loops_of(waits, together);
   Graph needs = needs_of(files, waits, group);
@@ -157,6 +144,24 @@ std::vector<std::uint32_t> ordered(std::span<const ChangedFile> files, std::span
       }
     }
   }
-  return needed_first(paths_needed(files, steps), through(group, rank));
+  const auto numbers =
+      group | std::views::transform([&rank](std::uint32_t commit) { return rank[commit]; });
+  return {numbers.begin(), numbers.end()};
+}
+}
+
+std::vector<std::uint32_t> ordered(std::span<const ChangedFile> files, std::span<const Graph> steps,
+                                   std::span<const std::uint32_t> together) {
+  const std::vector<std::uint32_t> rank = placed(files, steps, together);
+  std::vector<Graph> levels{paths_needed(files, steps)};
+  const bool in_order = std::ranges::all_of(indexes(files.size()), [&](std::uint32_t at) {
+    return std::ranges::all_of(levels.front()[at], [&](auto to) { return rank[to] <= rank[at]; });
+  });
+  if (in_order) {
+    return rank;
+  }
+  const std::vector<std::uint32_t> parts = parts_of(levels.front(), rank);
+  std::ranges::copy(steps, std::back_inserter(levels));
+  return placed(files, levels, parts);
 }
 }
