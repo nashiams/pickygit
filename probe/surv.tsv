@@ -1,0 +1,16 @@
+src/core/order/order.cpp:79	const bool leaves = plan_detail::deleted(diff) || diff.old_path != diff.new_path;	const bool leaves = plan_detail::deleted(diff);
+src/core/order/order.cpp:79	const bool leaves = plan_detail::deleted(diff) || diff.old_path != diff.new_path;	const bool leaves = diff.old_path != diff.new_path;
+src/core/order/order.cpp:79	const bool leaves = plan_detail::deleted(diff) || diff.old_path != diff.new_path;	const bool leaves = true;
+src/core/order/order.cpp:79	const bool leaves = plan_detail::deleted(diff) || diff.old_path != diff.new_path;	const bool leaves = false;
+src/core/order/order.cpp:81	return leaves || plan_detail::brings_path(files[to].diff);	return leaves;
+src/core/order/order.cpp:81	return leaves || plan_detail::brings_path(files[to].diff);	return plan_detail::brings_path(files[to].diff);
+src/core/order/order.cpp:81	return leaves || plan_detail::brings_path(files[to].diff);	return true;
+src/core/order/order.cpp:91	std::ranges::stable_sort(starts, {}, [rank](std::uint32_t at) { return rank[at]; });	line deleted
+src/core/order/order.cpp:94	const auto first = firsts.try_emplace({rank[start], rank[at]}, at).first;	const auto first = firsts.try_emplace({rank[at], rank[at]}, at).first;
+src/core/order/order.cpp:94	const auto first = firsts.try_emplace({rank[start], rank[at]}, at).first;	const auto first = firsts.try_emplace({rank[start], rank[start]}, at).first;
+src/core/order/order.cpp:98	return loops_of(needs, part);	return part;
+src/core/order/order.cpp:154	return std::ranges::all_of(levels.front()[at], [&](auto to) { return rank[to] <= rank[at]; });	return std::ranges::all_of(levels.front()[at], [&](auto to) { return rank[to] < rank[at]; });
+src/core/order/order.cpp:156	if (in_order) {	if (!in_order) {
+src/core/order/order.cpp:156	if (in_order) {	if (true) {
+src/core/order/order.cpp:156	if (in_order) {	if (false) {
+src/core/order/order.cpp:160	std::ranges::copy(steps, std::back_inserter(levels));	line deleted
