@@ -33,11 +33,4 @@ struct Listed {
 std::optional<std::vector<FileDiff>> parse_diff(std::string_view text);
 std::map<std::string_view, Listed> listed_of(std::string_view out);
 bool is_link(std::string_view mode);
-namespace diff_detail {
-bool consume(std::string_view& text, std::string_view prefix);
-bool read_mode(std::string& into, std::string_view mode);
-bool read_path(std::string& into, std::string_view text, std::string_view prefix);
-bool read_extended(FileDiff& file, std::string_view line);
-void join_type_change(FileDiff& deleted, const FileDiff& added);
-}
 }
