@@ -78,3 +78,4 @@ src/apply/builds.cpp	return parked.wait(std::chrono::seconds(10));	return parked
 src/core/include/core/group/group.hpp	std::array<bool, 256> kept{};	std::array<bool, 257> kept{};	no letter reaches the extra entry: a char has 256 values
 src/core/title/opening.cpp	found->second += line.starts_with('+') ? 1 : -1;	found->second += line.starts_with('+') ? 2 : -1;	a file never loses more uses of a name than it had, so one added use or two leaves some
 src/core/title/opening.cpp	said.lines[name] += names.insert(name).second ? 1 : 0;	said.lines[name] += names.insert(name).second ? 2 : 0;	every count doubles, so the order of the names stays the same
+src/app/include/app/session.hpp	Result<void> take(const Step& step, bool agent = false, bool renumbers = false);	Result<void> take(const Step& step, bool agent = false, bool renumbers = true);	renumbers is only read for an agent's step, and the one caller that takes those always passes it

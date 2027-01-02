@@ -12,7 +12,7 @@ struct Repo;
 class Session {
  public:
   static Result<Session> open(const std::string& path);
-  Result<void> take(const Step& step, bool agent = false);
+  Result<void> take(const Step& step, bool agent = false, bool renumbers = false);
   Result<void> read_again();
   const std::string& folder() const;
   const std::string& notice() const { return notice_; }

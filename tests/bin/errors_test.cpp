@@ -91,8 +91,8 @@ TEST_CASE("extra arguments, --help or a command short of a word print the usage 
     CAPTURE(args);
     CHECK(pickygit_in(repo.path(), args) ==
           Ran{2, "",
-              "usage: pickygit [apply | show [N] | move HUNK... --to N | msg N TITLE [BODY] | note "
-              "N TEXT | undo | --version]\n"});
+              "usage: pickygit [apply | show [N] | move HUNK... --to N|new | msg N TITLE [BODY] | "
+              "note N TEXT | undo | --version]\n"});
   }
   CHECK(!path_exists(repo.path() + "/.git/pickygit"));
 }
