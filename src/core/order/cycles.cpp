@@ -13,53 +13,6 @@
 namespace pickygit::order_detail {
 using plan_detail::indexes;
 
-namespace {
-struct Frame {
-  std::uint32_t node;
-  std::size_t edge;
-};
-
-struct Search {
-  const Graph& next;
-  std::size_t steps;
-  std::vector<bool> entered;
-  std::vector<Frame> path{};
-  std::vector<std::uint32_t> done{};
-};
-
-Search search_of(const Graph& next) {
-  std::size_t steps = next.size();
-  for (const std::vector<std::uint32_t>& out : next) {
-    steps += out.size();
-  }
-  return Search{.next = next, .steps = steps, .entered = std::vector<bool>(next.size())};
-}
-
-void enter(Search& search, std::uint32_t node) {
-  if (!search.entered[node]) {
-    search.entered[node] = true;
-    search.path.push_back(Frame{.node = node, .edge = 0});
-  }
-}
-
-std::span<const std::uint32_t> finish_from(Search& search, std::uint32_t start) {
-  const std::size_t first = search.done.size();
-  enter(search, start);
-  for (std::size_t step = 0; step < search.steps && !search.path.empty(); ++step) {
-    Frame& frame = search.path.back();
-    if (frame.edge == search.next[frame.node].size()) {
-      search.done.push_back(frame.node);
-      search.path.pop_back();
-    } else {
-      const std::uint32_t to = search.next[frame.node][frame.edge];
-      ++frame.edge;
-      enter(search, to);
-    }
-  }
-  return std::span(search.done).subspan(first);
-}
-}
-
 Graph all_of(std::span<const Graph> steps) {
   Graph all;
   for (const Graph& step : steps) {
@@ -96,23 +49,42 @@ Graph reversed(const Graph& next) {
   return back;
 }
 
-std::vector<std::uint32_t> finish_order(const Graph& next) {
-  Search search = search_of(next);
-  for (const std::uint32_t start : indexes(next.size())) {
-    finish_from(search, start);
+Visits finish_order(const Graph& next, std::span<const std::uint32_t> starts) {
+  const auto edges = std::ranges::distance(next | std::views::join);
+  const std::size_t steps = next.size() + static_cast<std::size_t>(edges);
+  std::vector<bool> entered(next.size());
+  std::vector<std::size_t> edge(next.size());
+  std::vector<std::uint32_t> path;
+  const auto enter = [&](std::uint32_t node) {
+    if (!entered[node]) {
+      entered[node] = true;
+      path.push_back(node);
+    }
+  };
+  Visits done;
+  for (const std::uint32_t start : starts) {
+    enter(start);
+    for (std::size_t step = 0; step < steps && !path.empty(); ++step) {
+      const std::uint32_t node = path.back();
+      if (edge[node] == next[node].size()) {
+        done.emplace_back(start, node);
+        path.pop_back();
+      } else {
+        enter(next[node][edge[node]++]);
+      }
+    }
   }
-  return search.done;
+  return done;
 }
 
 std::vector<std::uint32_t> loops_of(const Graph& waits, std::span<const std::uint32_t> group) {
   const Graph next = between(waits, group);
-  const Graph back = reversed(next);
-  Search search = search_of(back);
+  const Visits done = finish_order(next, group);
+  const auto heads = done | std::views::values | std::views::reverse;
   std::vector<std::uint32_t> loop(group.begin(), group.end());
-  for (const std::uint32_t head : finish_order(next) | std::views::reverse) {
-    for (const std::uint32_t member : finish_from(search, head)) {
-      plan_detail::unite(loop, member, head);
-    }
+  for (const auto& [head, member] :
+       finish_order(reversed(next), std::vector<std::uint32_t>(heads.begin(), heads.end()))) {
+    plan_detail::unite(loop, member, head);
   }
   plan_detail::flatten(loop);
   return loop;
