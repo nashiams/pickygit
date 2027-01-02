@@ -12,7 +12,6 @@
 
 #include "core/diff/diff.hpp"
 #include "core/group/group.hpp"
-#include "core/plan/pieces.hpp"
 #include "core/plan/plan.hpp"
 #include "core/plan/test_files.hpp"
 #include "core/title/opening.hpp"
@@ -22,8 +21,10 @@ using plan_detail::indexes;
 
 namespace {
 constexpr std::size_t shortest_name = 3;
-constexpr std::uint64_t sample_share = 16;
 constexpr std::uint64_t few_files = 2;
+constexpr std::size_t longest_line = 500;
+constexpr std::int64_t named = std::int64_t{1} << 31;
+constexpr std::int64_t defined = named << 1;
 
 using NameTable = std::unordered_map<std::string_view, std::int64_t>;
 struct LineNames {
@@ -63,6 +64,21 @@ NameCounts names_of(const ChangedFile& file, std::string_view old_text) {
   return NameCounts(names.begin(), names.end());
 }
 
+std::int64_t use_of(std::string_view line, std::string_view name) {
+  const std::size_t at = line.find(name);
+  const std::size_t end = at + name.size();
+  const char left = line[at - 1];
+  const char right = end < line.size() ? line[end] : ' ';
+  const bool whole = !in_word(left) && (left != '-' || at == 1);
+  const bool first = line.find_first_not_of("+- \t\"'") == at;
+  const bool defines = !first && left == ' ' && line.find_first_of("=(\"'") == end &&
+                       right == '(' && std::string_view("{:(").contains(line.back());
+  const bool used = (first && right == ':') || std::string_view("(=<>").contains(right) ||
+                    line.substr(end).starts_with(" =") || name.contains('_') ||
+                    std::ranges::adjacent_find(name, std::ranges::less{}, is_capital) != name.end();
+  return !whole ? 0 : defines ? named + defined : used ? named : 0;
+}
+
 void read_line(std::string_view line, bool in_main, NameTable& held, LineNames& said) {
   std::set<std::string_view> names;
   each_run(line, in_word, [&](std::string_view name) {
@@ -72,7 +88,9 @@ void read_line(std::string_view line, bool in_main, NameTable& held, LineNames& 
         said.in_main.push_back(name);
       }
       found->second += line.starts_with('+') ? 1 : -1;
-      said.lines[name] += names.insert(name).second ? 1 : 0;
+      std::int64_t& lines = said.lines[name];
+      lines += names.insert(name).second ? 1 : 0;
+      lines |= in_main && line.size() <= longest_line ? use_of(line, name) : 0;
     }
   });
 }
@@ -80,10 +98,13 @@ void read_line(std::string_view line, bool in_main, NameTable& held, LineNames& 
 std::string opening_of(const LineNames& said, const NameTable& held, std::string_view shown) {
   const std::vector<std::string> told = name_words(shown);
   std::string best;
+  std::int64_t most = named - 1;
   for (const std::string_view name : said.in_main) {
-    const bool more = best.empty() || said.lines.at(name) > said.lines.at(best);
-    if (more && name_words(name) != told) {
+    const bool kept = said.before.at(name) != 0 && held.at(name) != 0;
+    const std::int64_t weight = kept ? said.lines.at(name) % defined : said.lines.at(name);
+    if (weight > most && name_words(name) != told) {
       best = name;
+      most = weight;
     }
   }
   return best.empty()                ? best
@@ -102,7 +123,7 @@ std::vector<ChangedFile> with_names(std::vector<ChangedFile> files, std::span<co
   }
   const std::vector<std::string_view> sampled(sample.texts.begin(), sample.texts.end());
   const Documents documents = documents_of(sampled, names, Letters::kept);
-  const std::uint64_t limit = std::max(few_files, documents.count / sample_share);
+  const std::uint64_t limit = std::max(few_files, documents.count / common_above_one_in);
   for (ChangedFile& file : files) {
     std::erase_if(file.names, [&](const auto& one) { return common(documents, one.first, limit); });
   }
