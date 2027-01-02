@@ -220,7 +220,7 @@ TEST_CASE("R keeps no message when the editor leaves it as it was or fails") {
 
 TEST_CASE("R gives the path and the system's reason when COMMIT_EDITMSG can't be written") {
   const Editing editing;
-  write_file(editing.repo.path() + "/.git/pickygit/COMMIT_EDITMSG/keep", "x");
+  write_file(editing.repo.path() + "/.git/pickygit/COMMIT_EDITMSG.tmp/keep", "x");
   constexpr std::string_view prefix = "cannot write .git/pickygit/COMMIT_EDITMSG: ";
   const std::string message = usage_error(edit_message(editing.found, "fix: title"));
   CHECK(message.starts_with(prefix));

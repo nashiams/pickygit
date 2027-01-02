@@ -28,8 +28,8 @@ TEST_CASE("whatever goes wrong after the branch moved, the apply says that the c
       {false, "chmod a-w .git/pickygit/ops.jsonl", "chmod u+w .git/pickygit/ops.jsonl",
        "cannot write .git/pickygit/ops.jsonl: "},
       {false, "echo x > locked.txt; chmod a-r locked.txt", "rm -f locked.txt", "git add failed: "},
-      {true, "rm .git/pickygit/plan.json; mkdir -p .git/pickygit/plan.json/x",
-       "rm -r .git/pickygit/plan.json", "cannot write .git/pickygit/plan.json: "},
+      {true, "mkdir -p .git/pickygit/plan.json.tmp/x", "rm -r .git/pickygit/plan.json.tmp",
+       "cannot write .git/pickygit/plan.json: "},
       {true, "git rev-parse HEAD > .git/MERGE_HEAD", "rm .git/MERGE_HEAD",
        "a merge is in progress"}};
   for (const Trouble& trouble : troubles) {

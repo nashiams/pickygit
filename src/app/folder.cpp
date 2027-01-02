@@ -66,12 +66,12 @@ std::error_code replace_text(const std::filesystem::path& path, const std::strin
   temp += ".tmp";
   std::error_code error;
   static_cast<void>(std::filesystem::remove(temp, error));
-  if (error) {
-    return error;
-  }
-  error = write_text(temp, text, std::ios::out);
+  error = error ? error : write_text(temp, text, std::ios::out);
   if (!error) {
-    std::filesystem::rename(temp, path, error);
+    static_cast<void>(patiently([&] {
+      std::filesystem::rename(temp, path, error);
+      return !error;
+    }));
   }
   if (error) {
     std::error_code ignored;
