@@ -33,7 +33,7 @@ Result<bool> finish_apply(const Repo& repo, const SavedFolder& saved) {
     return false;
   }
   return behind(repo, *applied).and_then([&](bool old) {
-    return (old ? sync_index(repo, start->front(), applied->tip) : Result<void>())
+    return (old ? sync_index(repo, start->base, applied->tip) : Result<void>())
         .and_then([&] { return saved.cut("ops.jsonl", log->rfind("\n{") + 1); })
         .transform([old] { return old; });
   });
