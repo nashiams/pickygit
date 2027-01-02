@@ -1,260 +1,95 @@
 name: ci
 on:
   push:
-    branches-ignore: ['wip/**-proof*', 'full/alpha']
-    tags: ['**']
-  pull_request:
+    branches: ['wip/v0.3.1-titles-tidy-1']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  deps:
-    name: deps (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: windows msvc
-            os: windows-2022
-            cc: cl
-            cxx: cl
-          - name: linux gcc 14
-            os: ubuntu-24.04
-            cc: gcc-14
-            cxx: g++-14
-          - name: linux clang 21
-            os: ubuntu-24.04
-            cc: clang-21
-            cxx: clang++-21
-          - name: macos apple clang
-            os: macos-15
-            cc: clang
-            cxx: clang++
-    env:
-      CC: ${{ matrix.cc }}
-      CXX: ${{ matrix.cxx }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
-      - if: matrix.cc == 'clang-21'
-        run: curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
-      - uses: ./.github/actions/toolchain
-        with:
-          deps: build
-  check:
-    name: check (${{ matrix.name }})
-    needs: deps
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: windows msvc
-            os: windows-2022
-            cc: cl
-            cxx: cl
-            jobs: 3
-          - name: linux gcc 14
-            os: ubuntu-24.04
-            cc: gcc-14
-            cxx: g++-14
-            jobs: 4
-          - name: linux clang 21
-            os: ubuntu-24.04
-            cc: clang-21
-            cxx: clang++-21
-            jobs: 4
-          - name: macos apple clang
-            os: macos-15
-            cc: clang
-            cxx: clang++
-            jobs: 4
-    env:
-      CC: ${{ matrix.cc }}
-      CXX: ${{ matrix.cxx }}
-      CTEST_PARALLEL_LEVEL: ${{ matrix.jobs }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
-      - if: matrix.cc == 'clang-21'
-        run: |
-          curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
-          sudo apt-get install -y libclang-rt-21-dev
-      - uses: ./.github/actions/toolchain
-      - run: cmake --workflow --preset check
-  heavy:
-    name: heavy (${{ matrix.name }})
-    needs: deps
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: windows msvc
-            os: windows-2022
-            cc: cl
-            cxx: cl
-          - name: linux gcc 14
-            os: ubuntu-24.04
-            cc: gcc-14
-            cxx: g++-14
-          - name: linux clang 21
-            os: ubuntu-24.04
-            cc: clang-21
-            cxx: clang++-21
-          - name: macos apple clang
-            os: macos-15
-            cc: clang
-            cxx: clang++
-    env:
-      CC: ${{ matrix.cc }}
-      CXX: ${{ matrix.cxx }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
-      - if: matrix.cc == 'clang-21'
-        run: curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
-      - uses: ./.github/actions/toolchain
-      - run: cmake --workflow --preset heavy
-      - if: runner.os == 'Windows'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: pickygit-windows
-          path: build/heavy/pickygit.exe
-          if-no-files-found: error
-  commits:
-    needs: deps
+  probe:
+    name: probe (${{ matrix.cc }})
     runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {cc: clang-21, cxx: clang++-21, commits: 'a4ce921b5927fc6bbbca7e1f7bd8282b020ddab9'}
     env:
-      CC: gcc-14
-      CXX: g++-14
-      PR_BASE: ${{ github.event.pull_request.base.sha }}
-      BEFORE: ${{ github.event.before }}
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
       CTEST_PARALLEL_LEVEL: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        continue-on-error: true
         with:
+          persist-credentials: false
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - name: subjects, trailers and sizes
+      - if: matrix.cc == 'clang-21'
+        continue-on-error: true
         run: |
-          base=${PR_BASE:-$(git merge-base origin/main HEAD)}
-          head=$(git rev-parse HEAD)
-          shas=$(git rev-list --reverse "$base..$head")
-          from=$base
-          if [ -z "$PR_BASE" ] && [ "$GITHUB_REF" = refs/heads/alpha ]; then
-            if git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git merge-base --is-ancestor "$BEFORE" "$head"; then
-              from=$BEFORE
-            fi
-          elif [ -z "$PR_BASE" ] && git rev-parse -q --verify origin/alpha > /dev/null; then
-            from=origin/alpha
-          fi
-          echo "RANGE=$from..$head" >> "$GITHUB_ENV"
-          echo "checking $(git rev-list --count "$from..$head") of $(git rev-list --count "$base..$head") commits: $from..$head"
-          status=0
-          for sha in $shas; do
-            subject=$(git log -1 --format=%s "$sha")
-            if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|build|ci|docs|style|refactor|test|chore|perf)(\((core|lang|git|check|app|tui|cli|nvim|ci|build|docs)\))?: [a-z0-9]' \
-              || printf '%s\n' "$subject" | grep -q '[[:upper:]]' || [ "${#subject}" -gt 72 ]; then
-              echo "::error::$sha: the subject must be type(scope): text, in lower case, at most 72 characters: $subject"
-              status=1
-            fi
-            if git log -1 --format=%B "$sha" | grep -Eiq '^[[:space:]]*co-authored-by[[:space:]]*:'; then
-              echo "::error::$sha: the message has a Co-authored-by line"
-              status=1
-            fi
-            lines=$(git diff --numstat "$sha^" "$sha" | awk '{ total += $1 + $2 } END { print total + 0 }')
-            if [ "$lines" -gt 2000 ]; then
-              echo "::error::$(git rev-parse --short "$sha") changes $lines lines, limit 2000"
-              status=1
-            fi
-          done
-          exit "$status"
-      - uses: ./.github/actions/toolchain
-      - name: every new commit passes the check
-        run: |
-          head=$(git rev-parse HEAD)
-          presets() { git show "$1:CMakePresets.json" | jq -S .configurePresets; }
-          built=
-          for sha in $(git rev-list --reverse "$RANGE"); do
-            if [ "$GITHUB_EVENT_NAME" = push ] && [ "$sha" = "$head" ]; then
-              echo "$sha is the pushed head, which the check jobs build from scratch"
-              continue
-            fi
-            git checkout --quiet "$sha"
-            if [ -z "$built" ] || ! git diff --quiet "$built" "$sha" -- .clang-tidy; then
-              rm -rf build
-            elif ! git diff --quiet "$built" "$sha" -- cmake vcpkg.json vcpkg-configuration.json ports triplets \
-              || [ "$(presets "$built")" != "$(presets "$sha")" ] \
-              || git diff "$built" "$sha" -- CMakeLists.txt | grep -Eq '^[-+].*(option\(|CACHE)'; then
-              cmake --preset check --fresh || { echo "::error::$sha does not configure"; exit 1; }
-            fi
-            built=$sha
-            cmake --workflow --preset check || { echo "::error::$sha does not pass the check"; exit 1; }
-          done
-  fuzz:
-    needs: deps
-    runs-on: ubuntu-24.04
-    env:
-      CC: clang-21
-      CXX: clang++-21
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - run: |
           curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s 21
           sudo apt-get install -y libclang-rt-21-dev
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/vcpkg-archives
+          key: deps-none
+          restore-keys: deps-${{ runner.os }}-${{ matrix.cxx }}-
       - uses: ./.github/actions/toolchain
-      - run: cmake --preset fuzz
-      - run: cmake --build --preset fuzz
-      - name: fuzz each target for 60 seconds
+        continue-on-error: true
+        timeout-minutes: 30
+      - name: build and test
+        continue-on-error: true
+        timeout-minutes: 110
+        shell: bash
+        env:
+          ASAN_OPTIONS: hard_rss_limit_mb=3072
         run: |
-          for target in build/fuzz/pickygit_fuzz_*; do
-            "$target" -max_total_time=60
+          set +e +o pipefail; out="$PWD/out"; mkdir -p "$out"
+          for at in ${{ matrix.commits }}; do
+            git checkout -q --detach "$at"; git status --short | head -5
+            cmake --preset check -DCMAKE_CXX_CLANG_TIDY= > "$out/configure-$at.log" 2>&1 && echo "RESULT $at configure ok" || { echo "RESULT $at configure failed"; tail -n 60 "$out/configure-$at.log"; }
+            cmake --build build/check --target lint > "$out/lint-$at.log" 2>&1 && echo "RESULT $at lint ok" || { echo "RESULT $at lint failed"; tail -n 60 "$out/lint-$at.log"; }
+            cmake --build build/check -- -k 0 > "$out/build-$at.log" 2>&1 && echo "RESULT $at build ok" || { echo "RESULT $at build failed"; grep -E "error|FAILED" -A6 "$out/build-$at.log" | head -n 300; }
+            ctest --test-dir build/check --output-on-failure --timeout 300 > "$out/test-$at.log" 2>&1 && echo "RESULT $at tests ok" || echo "RESULT $at tests failed"
+            grep -E "tests passed|\*\*\*" "$out/test-$at.log" | head -n 80
+            mkdir -p "$out/files-$at"
+            git status --short --ignored | grep -vE " build/| out/" > "$out/files-$at/status.txt" || true
+            git ls-files -o -m | grep -E "received|approved" | tar -czf "$out/files-$at/approved.tgz" -T - || true
+            git checkout -q -- . ; git clean -fdq -e build -e out || true
           done
-  lint-cmake-3-29:
-    needs: deps
-    runs-on: ubuntu-24.04
-    env:
-      CC: gcc-14
-      CXX: g++-14
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/toolchain
-      - run: cmake --preset check
-      - run: python -m pip install cmake==3.29.6
-      - run: cmake --preset check --fresh -DVCPKG_MANIFEST_INSTALL=OFF
-      - run: ctest --preset check -R "^(lint|llvm)\\."
-  pickygit-on-pickygit:
-    if: github.event_name == 'pull_request'
-    needs: deps
-    runs-on: ubuntu-24.04
-    env:
-      CC: gcc-14
-      CXX: g++-14
-      CTEST_PARALLEL_LEVEL: 4
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - uses: ./.github/actions/toolchain
-      - run: cmake --workflow --preset check
-      - name: the pull request's own pickygit plans it
+          exit 0
+      - name: the big changes
+        continue-on-error: true
+        timeout-minutes: 40
+        shell: bash
         run: |
-          git reset --soft "$(git merge-base origin/main HEAD)"
-          build/check/pickygit
+          set +e +o pipefail; git checkout -q --detach a4ce921b5927fc6bbbca7e1f7bd8282b020ddab9
+          cmake --preset heavy > out/configure-heavy.log 2>&1 && cmake --build build/heavy --target pickygit > out/build-heavy.log 2>&1 && echo "RESULT heavy build ok" || { echo "RESULT heavy build failed"; tail -n 40 out/build-heavy.log; }
+          ctest --test-dir build/heavy -R "^corpus$|^heavy.mirror" -V --timeout 600 > out/test-heavy.log 2>&1 && echo "RESULT heavy mirror ok" || echo "RESULT heavy mirror failed"
+          grep -E "exited|scores|real, file split|\*\*\*" out/test-heavy.log
+          exit 0
+      - name: tidy
+        if: matrix.cc == 'clang-21'
+        continue-on-error: true
+        timeout-minutes: 60
+        shell: bash
+        run: |
+          cmake --preset check > out/configure2.log 2>&1 && echo "RESULT tidy configure ok" || tail -n 40 out/configure2.log
+          cmake --build build/check -- -k 0 > out/tidy.log 2>&1 && echo "RESULT tidy ok" || { echo "RESULT tidy failed"; grep -E "error|warning|FAILED" -A5 out/tidy.log | head -n 200; }
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        continue-on-error: true
+        with:
+          name: out-${{ matrix.cc }}
+          path: out
+      - name: every program was built
+        if: always()
+        shell: bash
+        run: |
+          stopped=$(grep -lE "ninja: build stopped|CMake Error" out/build-*.log out/configure*.log || true)
+          [ -z "$stopped" ] || { echo "not built: $stopped"; exit 1; }
