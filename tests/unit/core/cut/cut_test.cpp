@@ -211,6 +211,21 @@ TEST_CASE("changes of one function stay together, methods of one class come apar
   CHECK(cuts_in({other}) == Shown{"tools.py:1/1-2", "tools.py:1/3-4"});
 }
 
+TEST_CASE("a change in a class stays with a change in a method below it") {
+  const Written file = marked("tools.py", R"( class Store:
+-    limit = 1
++    limit = 2
+     def load(path):
+-        opened = path
++        opened = path.strip()
+
+ def total(items):
+-    amount = 3
++    amount = 4
+)");
+  CHECK(cuts_in({file}) == Shown{"tools.py:1/1-4", "tools.py:1/5-6"});
+}
+
 TEST_CASE("a line removed below a closing bracket belongs to the function around it") {
   const Written file = marked("tools.zz", R"( fn load(path) {
 -    opened = path;
