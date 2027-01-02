@@ -209,7 +209,7 @@ void show_commit(State& state, std::size_t commit) {
 bool refilter(State& state) {
   const auto fits = [&state](std::uint32_t commit) {
     const PlanRow& row = state.plan[commit];
-    const std::array shown{true, !row.reviewed, row.facts.flag,
+    const std::array shown{true, !row.reviewed, row.facts.flag || row.note.starts_with('!'),
                            row.facts.reading == ReadingLevel::closely};
     return shown[state.filter];
   };

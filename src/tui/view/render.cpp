@@ -41,18 +41,20 @@ std::vector<Said> said(const PlanRow& shown) {
   for (const std::string& line : shown.facts.lines) {
     out.push_back({.flagged = shown.facts.flag && out.size() == noted, .text = line});
   }
-  const std::size_t yours = out.size();
+  const std::size_t theirs = out.size();
   for (const auto line : std::views::split(shown.note, '\n')) {
     if (!line.empty()) {
-      out.push_back({.text = std::string(line.begin(), line.end())});
+      out.push_back({.flagged = line.front() == '!', .text{line.begin(), line.end()}});
     }
   }
+  const std::size_t yours = out.size();
   for (const std::string& comment : shown.comments) {
     out.push_back({.text = "comment: " + comment});
   }
   out.push_back(shown.reviewed ? Said{.text = "reviewed · x unmarks it", .look = Look::good}
                                : Said{.text = "not reviewed yet · x marks it reviewed"});
   out[1].who = "pickygit";
+  out[theirs].who = "agent";
   out[yours].who = "you";
   return out;
 }
@@ -87,6 +89,7 @@ std::size_t note(Canvas& canvas, const Area& area, const State& state) {
   std::vector<Line> rows = laid(parts, area.width - 2, none);
   if (rows.size() > most) {
     parts.back().text += " …";
+    parts.back().who = "you";
     rows = laid(parts, area.width - 2, most - 2);
     const auto last = static_cast<std::ptrdiff_t>(std::min(rows.size(), most)) - 1;
     rows.erase(rows.begin() + last, rows.end() - 1);

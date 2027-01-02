@@ -58,8 +58,22 @@ TEST_CASE("the status, the list and the note follow what moves no line") {
   from_outside(session, Reword{1, "fix: a new title", "with a body"});
   CHECK(row(session, 20).starts_with("│#2   fix: a new title "));
   from_outside(session, SetNote{.commit = 1, .note = "read this first"});
-  CHECK(noted(session, "you       read this first"));
-  CHECK(noted(session, "          comment: why"));
+  CHECK(noted(session, "agent     read this first"));
+  CHECK(noted(session, "you       comment: why"));
+}
+
+TEST_CASE("a note that starts with ! flags its commit in the list, until the note changes") {
+  KeySession session = four();
+  const std::string draft = session.state.plan[1].title;
+  CHECK(row(session, 20).starts_with("│#2   " + draft));
+  from_outside(session, SetNote{.commit = 1, .note = "! look twice"});
+  CHECK(row(session, 20).starts_with("│#2 ! " + draft));
+  press(session, {"ctrl+s"});
+  choose(session, "flagged");
+  CHECK(session.state.listed == std::vector<std::uint32_t>{1});
+  from_outside(session, SetNote{.commit = 1, .note = "look!"});
+  CHECK(session.state.listed.size() == 4);
+  CHECK(row(session, 20).starts_with("│#2   " + draft));
 }
 
 TEST_CASE("the note stays while the status or the log has the focus, and not in the files panel") {
