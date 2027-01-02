@@ -63,7 +63,7 @@ TEST_CASE("a hook that refuses every title is heard for each commit, and nothing
     heard.push_back(refusal.lines[0]);
   }
   CHECK(heard ==
-        std::vector<std::string>{"no: Update golangci in test", "no: Update unused in .golangci",
+        std::vector<std::string>{"no: Update test in workflows", "no: Add timeout to .golangci",
                                  "no: Update flagErr in completions", "no: Add Fprintf to md_docs",
                                  "no: Update ShorthandDeprecated in yaml_docs"});
   const Result<std::string> result = apply(session, preparation);

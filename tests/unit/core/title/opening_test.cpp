@@ -37,15 +37,65 @@ TEST_CASE("a title names what most of the changed lines say, in any language") {
 TEST_CASE(
     "of names on as many lines the first wins, and in a hunk an added one is before a removed") {
   CHECK(tools({"+  open_cart()", "+  zip_order()"}, "") == "add open_cart to tools");
-  CHECK(tools({"+  zip open"}, "") == "add zip to tools");
-  CHECK(tools({"-  interval", "+  gamma"}, "interval gamma interval") == "update gamma in tools");
+  CHECK(tools({"+  zip(open(1))"}, "") == "add zip to tools");
+  CHECK(tools({"-  interval()", "+  gamma()"}, "interval gamma interval") ==
+        "update gamma in tools");
   CHECK(one({Change("src/tools.zig")
-                 .hunk(1, 1, {"-interval", "+1"})
-                 .hunk(9, 9, {"+gamma"})
+                 .hunk(1, 1, {"-interval()", "+1"})
+                 .hunk(9, 9, {"+gamma()"})
                  .over("interval")}) == "remove interval from tools");
   CHECK(one({Change("src/cli.zig").hunk(1, 1, {"+gamma"}).over(""),
-             Change("src/tools.zig").hunk(1, 1, {"+wait", "+gamma", "+1"}).over(""),
+             Change("src/tools.zig").hunk(1, 1, {"+wait()", "+gamma()", "+1"}).over(""),
              Change("src/wait.zig").hunk(1, 1, {"+wait"}).over("")}) == "add wait to tools");
+}
+
+TEST_CASE("only a word that the text uses as a name can be in a title") {
+  const auto said = [](const std::string& line) { return tools({"+" + line}, ""); };
+  for (const std::string line : {"  x.wait(5)", "a wait = 5", "wait=5", "a wait<b",
+                                 "#include <wait>", "wait: 5", "  - wait: 5", "\t\"wait: 5"}) {
+    CAPTURE(line);
+    CHECK(said(line) == "add wait to tools");
+  }
+  CHECK(said("then wait_all here") == "add wait_all to tools");
+  CHECK(said("then waitAll here") == "add waitAll to tools");
+  for (const std::string line :
+       {"then wait here", "go and wait.", "\"wait\"", "(wait)", "a wait: 5", "then WAIT",
+        "then Wait", "first-wait = 5", "--wait = 5", "wait-time = 5"}) {
+    CAPTURE(line);
+    CHECK(said(line) == "update tools");
+  }
+  CHECK(said("tools(5) ools") == "update tools");
+  CHECK(tools({"-wait(5)", "+6"}, "wait") == "remove wait from tools");
+  CHECK(tools({"+  retry(5)", "+ then wait", "+ and wait"}, "") == "add retry to tools");
+  CHECK(tools({"+  retry(5)", "+ then wait", "+  wait(5)"}, "") == "add wait to tools");
+}
+
+TEST_CASE("a line of more than 500 letters names nothing") {
+  const auto with = [](std::size_t digits) {
+    return tools({"+wait(" + std::string(digits, '1')}, "");
+  };
+  CHECK(with(494) == "add wait to tools");
+  CHECK(with(495) == "update tools");
+}
+
+TEST_CASE("a definition that is new or gone comes before a name on more lines") {
+  const auto with = [](const std::string& line) {
+    return tools({"+" + line, "+  wait(1)", "+  wait(2)"}, "");
+  };
+  for (const std::string line : {"fn take(a) {", "  def take(a):", "pub fn take("}) {
+    CAPTURE(line);
+    CHECK(with(line) == "add take to tools");
+  }
+  for (const std::string line : {"take(", "x.take(a) {", "a = take(b) {", "it 'can take(b) {",
+                                 "if (take(a)) {", "var take= {", "return take(a)"}) {
+    CAPTURE(line);
+    CHECK(with(line) == "add wait to tools");
+  }
+  CHECK(tools({"-fn take(a) {", "-  wait(1)", "-  wait(2)"}, "take wait wait wait") ==
+        "remove take from tools");
+  CHECK(tools({"-fn take(a) {", "+fn take(a, b) {", "+  wait(1)", "+  wait(2)", "+  wait(3)"},
+              "take") == "add wait to tools");
+  CHECK(tools({"+fn take(a) {", "+fn drop(a) {", "+  drop(b)"}, "") == "add drop to tools");
 }
 
 TEST_CASE("the title of a large change only names the file") {
@@ -59,9 +109,9 @@ TEST_CASE(
   CHECK(tools({"-  backoff(5);", "+  6;"}, "backoff(5);") == "remove backoff from tools");
   CHECK(tools({"-  backoff(5);", "+  6;"}, "backoff(5); backoff") == "update backoff in tools");
   CHECK(tools({"-  backoff(5);", "+  backoff(6);"}, "backoff(5);") == "update backoff in tools");
-  CHECK(tools({"-  backoff backoff", "+  backoff 6;"}, "backoff(5); backoff") ==
+  CHECK(tools({"-  backoff() backoff", "+  backoff(6);"}, "backoff(5); backoff") ==
         "update backoff in tools");
-  CHECK(tools({"-  backoff backoff", "+  6;"}, "backoff(5); backoff") ==
+  CHECK(tools({"-  backoff() backoff", "+  6;"}, "backoff(5); backoff") ==
         "remove backoff from tools");
 }
 
@@ -75,19 +125,20 @@ TEST_CASE("a name that one file lost is removed from that file, which the title 
 
 TEST_CASE(
     "names of two letters, numbers, words of other alphabets and the file's own are left out") {
-  CHECK(tools({"+  id 123 0x f2 tools Tools"}, "") == "update tools");
-  CHECK(tools({"+  12abc 0x80 9lives _ok"}, "") == "add _ok to tools");
-  CHECK(tools({"+  \u0436\u0434\u0430\u0442\u044C caf\u00E9s \u00E9tude"}, "") == "update tools");
-  CHECK(tools({"+  caf\u00E9s wait"}, "") == "add wait to tools");
-  CHECK(tools({"+  Zebra"}, "") == "add Zebra to tools");
-  CHECK(tools({"+  \u00C0bcd"}, "") == "update tools");
-  CHECK(tools({"+  up\x7Fwait"}, "") == "add wait to tools");
-  CHECK(tools({"+  \xFF wait"}, "\xFF") == "add wait to tools");
+  CHECK(tools({"+  id() 123 0x f2() tools() Tools()"}, "") == "update tools");
+  CHECK(tools({"+  12abc() 0x80 9lives() _ok"}, "") == "add _ok to tools");
+  CHECK(tools({"+  \u0436\u0434\u0430\u0442\u044C() caf\u00E9s() \u00E9tude()"}, "") ==
+        "update tools");
+  CHECK(tools({"+  caf\u00E9s() wait()"}, "") == "add wait to tools");
+  CHECK(tools({"+  Zebra()"}, "") == "add Zebra to tools");
+  CHECK(tools({"+  \u00C0bcd()"}, "") == "update tools");
+  CHECK(tools({"+  up\x7Fwait()"}, "") == "add wait to tools");
+  CHECK(tools({"+  \xFF wait()"}, "\xFF") == "add wait to tools");
   const auto parsed = [](const std::string& line) {
     return one({Change("src/parse_args.zig").hunk(1, 1, {line}).over("")});
   };
   CHECK(parsed("+ParseArgs parseArgs parse_args") == "update parse_args");
-  CHECK(parsed("+ParseArgs args") == "add args to parse_args");
+  CHECK(parsed("+ParseArgs args()") == "add args to parse_args");
 }
 
 TEST_CASE(
@@ -95,7 +146,8 @@ TEST_CASE(
   const auto with = [](std::size_t files, std::size_t holding) {
     std::vector<std::string> texts(holding, "return");
     texts.resize(files);
-    return one({Change("src/tools.zig").hunk(1, 1, {"+return wait"}).over("return wait", texts)});
+    return one(
+        {Change("src/tools.zig").hunk(1, 1, {"+return(wait(1))"}).over("return wait", texts)});
   };
   CHECK(with(3, 2) == "update return in tools");
   CHECK(with(3, 3) == "update wait in tools");
@@ -106,7 +158,7 @@ TEST_CASE(
 
 TEST_CASE("names are counted in every file of the commit, but taken from the one it names") {
   const ChangedFile main =
-      Change("src/tools.zig").hunk(1, 1, {"+retry", "+wait", "+x"}).over("wait retry");
+      Change("src/tools.zig").hunk(1, 1, {"+retry()", "+wait()", "+x"}).over("wait retry");
   CHECK(one({main}) == "update retry in tools");
   CHECK(one({main, Change("test/cli.zig").hunk(1, 1, {"+wait other", "+other"}).over("other")}) ==
         "update wait in tools");
@@ -114,8 +166,9 @@ TEST_CASE("names are counted in every file of the commit, but taken from the one
 
 TEST_CASE("a title of more than 72 letters names only the file") {
   const auto with = [](std::size_t letters, const Style& style) {
-    return one({Change("src/tools.zig").hunk(1, 1, {"+" + std::string(letters, 'a')}).over("")},
-               style);
+    return one(
+        {Change("src/tools.zig").hunk(1, 1, {"+" + std::string(letters, 'a') + "()"}).over("")},
+        style);
   };
   CHECK(with(59, Style{}) == "add " + std::string(59, 'a') + " to tools");
   CHECK(with(60, Style{}) == "update tools");
@@ -126,20 +179,20 @@ TEST_CASE("a title of more than 72 letters names only the file") {
 
 TEST_CASE(
     "new and deleted files keep their short titles, and a renamed one is named by its lines") {
-  CHECK(one({added("src/tools.zig").hunk(0, 1, {"+wait"}).over("")}) == "add tools");
-  CHECK(one({deleted("src/tools.zig").hunk(1, 0, {"-wait"}).over("wait")}) == "remove tools");
-  CHECK(one({Change("src/tools.zig").from("src/old.zig").hunk(1, 1, {"+wait"}).over("")}) ==
+  CHECK(one({added("src/tools.zig").hunk(0, 1, {"+wait()"}).over("")}) == "add tools");
+  CHECK(one({deleted("src/tools.zig").hunk(1, 0, {"-wait()"}).over("wait")}) == "remove tools");
+  CHECK(one({Change("src/tools.zig").from("src/old.zig").hunk(1, 1, {"+wait()"}).over("")}) ==
         "add wait to tools");
-  CHECK(one({Change("src/mod.zig").hunk(1, 1, {"+wait"}).over("")}, Style{.capital = true}) ==
+  CHECK(one({Change("src/mod.zig").hunk(1, 1, {"+wait()"}).over("")}, Style{.capital = true}) ==
         "Add wait to mod");
-  CHECK(one({Change("src/mod.zig").hunk(1, 1, {"+wait"}).over("")},
+  CHECK(one({Change("src/mod.zig").hunk(1, 1, {"+wait()"}).over("")},
             Style{.conventional = true, .capital = true}) == "feat: add wait to mod");
-  CHECK(one({Change("src/fuzz/mod.zig").hunk(1, 1, {"+fuzz wait"}).over("")},
+  CHECK(one({Change("src/fuzz/mod.zig").hunk(1, 1, {"+fuzz() wait()"}).over("")},
             Style{.folders = {{"mod", {"a", "b", "c", "d"}}}}) == "add wait to fuzz");
 }
 
 TEST_CASE("a binary file, a link and a file stored elsewhere are named without their lines") {
-  const auto change = [] { return Change("src/tools.zig").hunk(1, 1, {"+wait"}); };
+  const auto change = [] { return Change("src/tools.zig").hunk(1, 1, {"+wait()"}); };
   CHECK(one({change().over("")}) == "add wait to tools");
   CHECK(one({change().binary(true).over("")}) == "update tools");
   CHECK(one({change().link(true).over("")}) == "update tools");
@@ -148,9 +201,9 @@ TEST_CASE("a binary file, a link and a file stored elsewhere are named without t
 
 TEST_CASE("a file cut across commits is read as it stands at each of them") {
   const ChangedFile file = Change("src/tools.zig")
-                               .hunk(1, 1, {"-old", "+wait"})
-                               .hunk(9, 9, {"+wait"})
-                               .hunk(19, 19, {"-old"})
+                               .hunk(1, 1, {"-old()", "+wait()"})
+                               .hunk(9, 9, {"+wait()"})
+                               .hunk(19, 19, {"-old()"})
                                .over("old old");
   CHECK(titled({file}, placed({0, 1, 2})) == std::vector<std::string>{"add wait to tools",
                                                                       "update wait in tools",

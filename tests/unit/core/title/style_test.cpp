@@ -78,17 +78,8 @@ TEST_CASE("only the eleven types count as a type, in any case, with an optional 
   }
 }
 
-TEST_CASE("a pull request number at the end is dropped before the shape is read") {
-  CHECK(!shaped("fix: (#1)"));
-  CHECK(!shaped("fix: (#5890)"));
-  CHECK(!shaped("fix(x): (#12)"));
-  CHECK(shaped("fix: (#)"));
-  CHECK(shaped("fix: (#1x)"));
-  CHECK(shaped("fix: (#/)"));
-  CHECK(shaped("fix: (#:)"));
-  CHECK(shaped("fix: (#12"));
+TEST_CASE("a pull request number at the end changes nothing about the shape") {
   CHECK(shaped("fix: a (#12)"));
-  CHECK(shaped("fix: (#12) (#13)"));
   CHECK(!shaped("(#12)"));
 }
 

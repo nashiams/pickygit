@@ -64,6 +64,18 @@ TEST_CASE("a draft says what happened to the main file, and names it without its
                                             .scopes = {}}) == "Update parser");
 }
 
+TEST_CASE("a title that names nothing but a changed file says which folder it is in") {
+  CHECK(one({text("examples/naval/setup.toml")}) == "update setup in naval");
+  CHECK(one({edit("cli/src/setup.rs")}) == "update setup in cli");
+  CHECK(one({edit("setup/setup.rs")}) == "update setup");
+  CHECK(one({text("setup.toml")}) == "update setup");
+  CHECK(one({created("naval/setup.toml")}) == "add setup");
+  CHECK(one({Change("naval/setup.toml").from("naval/old.toml")}) == "rename setup");
+  const std::string name(56, 'a');
+  CHECK(one({text("naval/" + name + ".md")}) == "update " + name + " in naval");
+  CHECK(one({text("navals/" + name + ".md")}) == "update " + name);
+}
+
 TEST_CASE("a file cut across commits is added in its first commit and removed in its last") {
   Plan made = placed({0});
   made.commits.resize(2);
@@ -92,10 +104,10 @@ TEST_CASE("each commit gets its own draft, and pieces outside commits count for 
 TEST_CASE("the main file has the most changed lines, in any kind of file, and is a test last") {
   const std::vector<ChangedFile> files{text("docs/guide.txt", 2), edit("src/parser_test.cpp", 5),
                                        edit("src/b.cpp"), edit("src/a.cpp")};
-  CHECK(one(files) == "update guide");
+  CHECK(one(files) == "update guide in docs");
   std::vector<ChangedFile> more = files;
   more.push_back(Change("src/c.cpp").hunk(1, 1, {"-x", "+y"}));
-  CHECK(one(more) == "update guide");
+  CHECK(one(more) == "update guide in docs");
   more.push_back(Change("src/d.cpp").hunk(1, 1, {"-x", "+y", "+z"}));
   CHECK(one(more) == "update d");
   CHECK(one({edit("src/b.cpp"), edit("src/a.cpp")}) == "update a");
@@ -114,9 +126,9 @@ TEST_CASE("a name that history shows in four folders gives way to the name of it
   CHECK(one({edit("app/websrc/handler.rs")}, learned) == "update websrc");
   CHECK(one({edit("src/handler.rs")}, learned) == "update handler");
   CHECK(one({edit("handler.zig")}, learned) == "update handler");
-  CHECK(one({edit("pkg/router/handlers.zig")}, learned) == "update handlers");
-  CHECK(one({edit("pkg/router/main.go")}, learned) == "update main");
-  CHECK(one({edit("pkg/router/index.ts")}, learned) == "update index");
+  CHECK(one({edit("pkg/router/handlers.zig")}, learned) == "update handlers in router");
+  CHECK(one({edit("pkg/router/main.go")}, learned) == "update main in router");
+  CHECK(one({edit("pkg/router/index.ts")}, learned) == "update index in router");
 }
 
 TEST_CASE("files that stand in one folder, or in a commit of over 100 files, make no name vague") {
@@ -128,15 +140,15 @@ TEST_CASE("files that stand in one folder, or in a commit of over 100 files, mak
   };
   CHECK(after({"a/handler.zig", "b/handler.zig"}, 2) == "update router");
   CHECK(after({"a/handler.zig", "b/handler.zig"}, 100) == "update router");
-  CHECK(after({"a/handler.zig", "b/handler.zig"}, 101) == "update handler");
-  CHECK(after({"a/handler.zig", "a/handler.go", "a/handler.zig"}, 2) == "update handler");
+  CHECK(after({"a/handler.zig", "b/handler.zig"}, 101) == "update handler in router");
+  CHECK(after({"a/handler.zig", "a/handler.go", "a/handler.zig"}, 2) == "update handler in router");
 }
 
 TEST_CASE("an asset commit is named by its folder") {
   CHECK(one({new_asset("public/aa-fonts/a.woff"), new_asset("public/aa-fonts/b.woff")}) ==
         "add aa-fonts");
   CHECK(one({new_asset("public/aa-fonts/a.woff"), text("public/aa-fonts/OFL.txt", 3)}) ==
-        "update OFL");
+        "update OFL in aa-fonts");
   CHECK(one({new_asset("public/aa-fonts/a.woff"), edit("src/fonts.ts")}) == "update fonts");
   CHECK(one({new_asset("logo.png")}) == "add logo");
   CHECK(one({new_asset("public/aa-fonts/a.woff")}, conventional()) == "feat: add aa-fonts");
@@ -144,10 +156,25 @@ TEST_CASE("an asset commit is named by its folder") {
 
 TEST_CASE("without history a conventional draft's type is test for tests, and else feat") {
   CHECK(one({edit("src/parser_test.cpp")}, conventional()) == "test: update parser_test");
-  CHECK(one({edit("docs/a_test.py")}, conventional()) == "test: update a_test");
+  CHECK(one({edit("docs/a_test.py")}, conventional()) == "test: update a_test in docs");
   CHECK(one({edit("src/parser_test.cpp", 5), edit("src/parser.cpp")}, conventional()) ==
         "feat: update parser");
   CHECK(one({text("intro.md")}, conventional()) == "feat: update intro");
+}
+
+TEST_CASE("a new file is a feature where its kind of file mostly gets a type of code change") {
+  Style learned = conventional();
+  for (const std::string type : {"feat", "fix", "perf", "refactor"}) {
+    CAPTURE(type);
+    learned.types = {{"zig", {{type, 1}}}};
+    CHECK(one({created("src/pool.zig")}, learned) == "feat: add pool");
+    CHECK(one({edit("src/pool.zig")}, learned) == type + ": update pool");
+  }
+  for (const std::string type : {"build", "chore", "ci", "docs", "revert", "style", "test"}) {
+    CAPTURE(type);
+    learned.types = {{"zig", {{type, 1}}}};
+    CHECK(one({created("src/pool.zig")}, learned) == type + ": add pool");
+  }
 }
 
 TEST_CASE("a draft's type is the one history gave most to files with its main file's ending") {
@@ -160,13 +187,13 @@ TEST_CASE("a draft's type is the one history gave most to files with its main fi
   CHECK(one({edit("src/parser.zig")}, learned) == "fix: update parser");
   CHECK(one({created("src/parser.zig")}, learned) == "feat: add parser");
   CHECK(one({created("docs/guide.md")}, learned) == "docs: add guide");
-  CHECK(one({text("docs/guide.md")}, learned) == "docs: update guide");
+  CHECK(one({text("docs/guide.md")}, learned) == "docs: update guide in docs");
   CHECK(one({text("flake.lock")}, learned) == "fix: update flake");
-  CHECK(one({text("lib.d/Makefile")}, learned) == "build: update Makefile");
+  CHECK(one({text("lib.d/Makefile")}, learned) == "build: update Makefile in lib.d");
   CHECK(one({text(".gitignore")}, learned) == "chore: update .gitignore");
   CHECK(one({edit("src/a.zig", 3), text("notes.md")}, learned) == "fix: update a");
   CHECK(one({edit("src/parser.zig"), edit("src/lexer.odin", 2)}, learned) == "feat: update lexer");
-  CHECK(one({edit("test/parser.zig")}, learned) == "test: update parser");
+  CHECK(one({edit("test/parser.zig")}, learned) == "test: update parser in test");
   CHECK(one({text("test/notes.md", 2), edit("src/parser.zig")}, learned) == "fix: update parser");
 }
 
@@ -176,7 +203,7 @@ TEST_CASE("a scope is the newest one of the main file, else of its folder, and n
   style.scopes = {{"src/a.cpp", "file"}, {"src/", "folder"}, {"", "root"}, {"a.json", "deps"}};
   CHECK(one({edit("src/a.cpp"), edit("src/b.cpp")}, style) == "feat(file): update a");
   CHECK(one({edit("src/a.cpp"), edit("src/b.cpp", 2)}, style) == "feat(folder): update b");
-  CHECK(one({edit("src/x/y.cpp")}, style) == "feat: update y");
+  CHECK(one({edit("src/x/y.cpp")}, style) == "feat: update y in x");
   CHECK(one({edit("x.cpp")}, style) == "feat(root): update x");
   CHECK(one({Change("lib/z.cpp").from("src/a.cpp").hunk(1, 1, {"-a", "+b"})}, style) ==
         "feat(file): rename z");
