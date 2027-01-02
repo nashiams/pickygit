@@ -13,11 +13,12 @@ struct Links {
 }
 namespace pickygit::order_detail {
 using plan_detail::Graph;
+using Visits = std::vector<std::pair<std::uint32_t, std::uint32_t>>;
 inline constexpr std::size_t largest_loop = 16;
 Graph all_of(std::span<const Graph> steps);
 Graph between(const Graph& waits, std::span<const std::uint32_t> group);
 Graph reversed(const Graph& next);
-std::vector<std::uint32_t> finish_order(const Graph& next);
+Visits finish_order(const Graph& next, std::span<const std::uint32_t> starts);
 std::vector<std::uint32_t> loops_of(const Graph& waits, std::span<const std::uint32_t> group);
 Graph kept_of(std::span<const Graph> steps, std::span<const std::uint32_t> group);
 std::vector<std::int64_t> reach_counts(const Graph& next);
